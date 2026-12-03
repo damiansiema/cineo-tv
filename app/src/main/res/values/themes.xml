@@ -1,0 +1,8 @@
+<resources>
+
+    <style name="Theme.TvPlayerPoc" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <!-- dark window from the very first frame (no white flash before Compose draws) -->
+        <item name="android:windowBackground">@color/cineo_black</item>
+        <item name="android:colorBackground">@color/cineo_black</item>
+    </style>
+</resources>

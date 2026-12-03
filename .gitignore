@@ -1,0 +1,43 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.kotlin/
+/.idea/
+*.log
+*.hprof
+__pycache__/
+
+# --- secrets / per-device runtime state (never commit) ---
+provider_credentials.json
+*_session.json
+watch_history.json
+providers_config.json
+*.jks
+*.keystore
+
+# --- build artefacts / temp ---
+*.apk
+/cineo_logo.png
+CLAUDE.md
+build/
+.gradle/
+*.aab
+*.pyc
+*.tmp
+*.orig
+*.rej
+
+# --- local-only reference material ---
+/pl/

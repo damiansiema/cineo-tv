@@ -1,0 +1,426 @@
+package com.tvplayer.poc.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+
+enum class ButtonKind { Primary, Secondary, Danger }
+
+/** Pill button. Unfocused: quiet surface. Focused: inverted (white) + scale + strong border = unmistakable on a TV. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun TvButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    kind: ButtonKind = ButtonKind.Secondary,
+    enabled: Boolean = true,
+    compact: Boolean = false,
+) {
+    val shape = RoundedCornerShape(50)
+    val (bg, fg) = when (kind) {
+        ButtonKind.Primary -> Ink.Accent to Color(0xFF0A0B0F)
+        ButtonKind.Secondary -> Ink.SurfaceHigh to Ink.TextPrimary
+        ButtonKind.Danger -> Ink.SurfaceHigh to Ink.Danger
+    }
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.07f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = bg,
+            contentColor = fg,
+            focusedContainerColor = if (kind == ButtonKind.Danger) Ink.Danger else Color.White,
+            focusedContentColor = if (kind == ButtonKind.Danger) Color.White else Color.Black,
+            pressedContainerColor = Ink.TextSecondary,
+            pressedContentColor = Color.Black,
+            disabledContainerColor = Ink.Surface,
+            disabledContentColor = Ink.TextTertiary,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Ink.Border), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
+        ),
+    ) {
+        Text(
+            text,
+            style = Typo.Label.copy(color = Color.Unspecified), // colour comes from the Surface (inverts on focus)
+            modifier = Modifier.padding(horizontal = if (compact) 18.dp else 28.dp, vertical = if (compact) 8.dp else 13.dp),
+        )
+    }
+}
+
+/**
+ * Clickable card (posters, episodes). Plain `clickable(indication = null)` + our own drawing, so no platform ripple /
+ * focus rectangle. Unfocused: a quiet 0.75 dp edge. Focused: a clear white rim and a slight spring scale - no glow.
+ */
+@Composable
+fun TvCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    radius: Dp = 14.dp,
+    focusedScale: Float = 1f, // focus = white rim only, no scaling (no bounce)
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(radius)
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) focusedScale else 1f, FocusTween, label = "cardScale")
+    val rim by animateFloatAsState(if (focused) 1f else 0f, FocusTween, label = "cardRim")
+    val edgeBrush = remember { glassEdgeBrush(0.7f) }
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Box(
+        modifier
+            .onFocusChanged { focused = it.hasFocus || it.isFocused }
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(shape)
+            .background(if (focused) Ink.SurfaceHigh else Ink.Surface)
+            .clickable(interactionSource = interaction, indication = null) { if (enabled) onClick() },
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.tv.material3.LocalContentColor provides Ink.TextPrimary) {
+            content()
+        }
+        // quiet edge (fades out) + white focus rim (fades in): drawn only, constant geometry, no extra layout nodes
+        Box(
+            Modifier.matchParentSize().drawBehind {
+                val r = rim
+                val corner = radius.toPx()
+                val q = 0.75.dp.toPx()
+                drawRoundRect(edgeBrush, Offset(q / 2, q / 2), Size(size.width - q, size.height - q), CornerRadius(corner - q / 2), style = Stroke(q), alpha = 1f - r)
+                if (r > 0.01f) {
+                    val w = 2.dp.toPx()
+                    drawRoundRect(Color.White, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(corner - w / 2), style = Stroke(w), alpha = 0.95f * r)
+                }
+            },
+        )
+    }
+}
+
+/** Non-interactive panel: subtle surface with a hairline border. */
+@Composable
+fun Panel(modifier: Modifier = Modifier, radius: Dp = 16.dp, padding: Dp = 20.dp, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .background(Ink.Surface, RoundedCornerShape(radius))
+            .border(BorderStroke(1.dp, Ink.Border), RoundedCornerShape(radius))
+            .padding(padding),
+        content = content,
+    )
+}
+
+@Composable
+fun Pill(text: String, tint: Color, modifier: Modifier = Modifier, minWidth: Dp = 0.dp) {
+    Box(
+        modifier
+            .widthIn(min = minWidth)
+            .background(tint.copy(alpha = 0.16f), RoundedCornerShape(7.dp))
+            .border(BorderStroke(1.dp, tint.copy(alpha = 0.35f)), RoundedCornerShape(7.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = Typo.Caption, color = tint)
+    }
+}
+
+/** Focusable on/off switch with a clearly visible focus ring (the stock tv Switch has almost none). */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun TvToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(50)
+    var focused by remember { mutableStateOf(false) }
+    val track by animateColorAsState(if (checked) Ink.Success else Color(0xFF3A3D48), tween(180), label = "track")
+    val thumbX by animateDpAsState(if (checked) 24.dp else 0.dp, tween(180), label = "thumb")
+    Surface(
+        onClick = { onCheckedChange(!checked) },
+        modifier = modifier.onFocusChanged { focused = it.hasFocus || it.isFocused },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
+    ) {
+        // own ring: the Surface border is not reliably drawn around custom content
+        Box(
+            Modifier
+                .padding(2.dp)
+                .border(BorderStroke(3.dp, if (focused) Color.White else Color.Transparent), shape)
+                .padding(5.dp),
+        ) {
+            Box(Modifier.size(width = 56.dp, height = 32.dp).background(track, shape).padding(3.dp)) {
+                Box(Modifier.offset(x = thumbX).size(26.dp).background(Color.White, CircleShape))
+            }
+        }
+    }
+}
+
+/**
+ * Single-line text field with a visible focus state. D-pad: UP/DOWN always leave the field (so it never traps
+ * focus); LEFT/RIGHT leave it only if [leaveHorizontally] (URL field next to a button), otherwise they move the cursor.
+ * IME: [imeAction] Next/Done is handled via [onNext]/[onDone] (default: move focus down).
+ */
+@Composable
+fun AppTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    modifier: Modifier = Modifier,
+    secret: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Done,
+    leaveHorizontally: Boolean = false,
+    onNext: (() -> Unit)? = null,
+    onDone: (() -> Unit)? = null,
+) {
+    val focusManager = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = Typo.Body,
+        cursorBrush = SolidColor(Color.White),
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (secret) KeyboardType.Password else keyboardType,
+            imeAction = imeAction,
+        ),
+        keyboardActions = KeyboardActions(
+            onNext = { onNext?.invoke() ?: focusManager.moveFocus(FocusDirection.Down) },
+            onDone = { onDone?.invoke() ?: focusManager.moveFocus(FocusDirection.Down) },
+        ),
+        modifier = modifier
+            .onPreviewKeyEvent { e ->
+                if (e.type == KeyEventType.KeyDown) {
+                    val dir = when (e.key) {
+                        Key.DirectionDown -> FocusDirection.Down
+                        Key.DirectionUp -> FocusDirection.Up
+                        Key.DirectionRight -> if (leaveHorizontally) FocusDirection.Right else null
+                        else -> null
+                    }
+                    if (dir != null) { focusManager.moveFocus(dir); true } else false
+                } else false
+            }
+            .onFocusChanged { focused = it.isFocused }
+            .background(Ink.Surface, shape)
+            .border(
+                BorderStroke(if (focused) 2.5.dp else 1.dp, if (focused) Color.White else Ink.BorderStrong),
+                shape,
+            )
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) Text(hint, style = Typo.Body, color = Ink.TextTertiary, maxLines = 1)
+                inner()
+            }
+        },
+    )
+}
+
+/**
+ * Cineo logo: the orange diamond-with-play symbol; when [showWordmark] the CINEO wordmark fades/slides in beside it.
+ * [symbolHeight] is the height of both parts (the wordmark drawable shares the symbol's 100-unit height).
+ */
+@Composable
+fun CineoLogo(modifier: Modifier = Modifier, showWordmark: Boolean = true, symbolHeight: Dp = 48.dp) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        // the "C" mark is 28 dp inside a symbolHeight-sized slot, so the icon column of the dock stays aligned
+        Box(Modifier.size(symbolHeight), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(com.tvplayer.poc.R.drawable.ic_cineo_logo),
+                contentDescription = "Cineo",
+                modifier = Modifier.size(symbolHeight * 0.74f),
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showWordmark,
+            enter = androidx.compose.animation.fadeIn(tween(220, delayMillis = 60)) + androidx.compose.animation.expandHorizontally(tween(260)),
+            exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkHorizontally(tween(160)),
+        ) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(com.tvplayer.poc.R.drawable.ic_cineo_wordmark),
+                contentDescription = null,
+                modifier = Modifier.height(symbolHeight),
+            )
+        }
+    }
+}
+
+/** Rotating arc used as the loading indicator. */
+@Composable
+fun Spinner(modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = Color.White) {
+    val t = rememberInfiniteTransition(label = "spin")
+    val angle by t.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "angle")
+    Canvas(modifier.size(size).rotate(angle)) {
+        val w = this.size.minDimension * 0.11f
+        drawArc(
+            color = color.copy(alpha = 0.18f), startAngle = 0f, sweepAngle = 360f, useCenter = false,
+            topLeft = Offset(w / 2, w / 2), size = Size(this.size.width - w, this.size.height - w), style = Stroke(w),
+        )
+        drawArc(
+            color = color, startAngle = 0f, sweepAngle = 90f, useCenter = false,
+            topLeft = Offset(w / 2, w / 2), size = Size(this.size.width - w, this.size.height - w),
+            style = Stroke(w, cap = StrokeCap.Round),
+        )
+    }
+}
+
+/** Soft pulsing text for "Szukanie..." states. */
+@Composable
+fun PulseText(text: String, modifier: Modifier = Modifier, color: Color = Ink.TextSecondary) {
+    val t = rememberInfiniteTransition(label = "pulse")
+    val a by t.animateFloat(0.45f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "alpha")
+    Text(text, style = Typo.BodySecondary, color = color, modifier = modifier.alpha(a))
+}
+
+/** Play triangle / pause bars drawn on a canvas (no emoji glyph surprises across TV fonts). */
+@Composable
+fun PlayPauseGlyph(playing: Boolean, modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = Color.White) {
+    Canvas(modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        if (playing) {
+            val barW = w * 0.28f
+            drawRoundRect(color, Offset(w * 0.12f, h * 0.08f), Size(barW, h * 0.84f), androidx.compose.ui.geometry.CornerRadius(barW / 4))
+            drawRoundRect(color, Offset(w * 0.60f, h * 0.08f), Size(barW, h * 0.84f), androidx.compose.ui.geometry.CornerRadius(barW / 4))
+        } else {
+            val p = Path().apply {
+                moveTo(w * 0.22f, h * 0.06f); lineTo(w * 0.94f, h * 0.5f); lineTo(w * 0.22f, h * 0.94f); close()
+            }
+            drawPath(p, color)
+        }
+    }
+}
+
+@Composable
+fun FullScreenBase(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxSize().background(Ink.Base)) { content() }
+}
+
+
+/** Horizontal category pill: matte at rest, softly lit when selected, flat white / light when focused. */
+@Composable
+fun CategoryChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onFocusChange: (Boolean) -> Unit = {},
+) {
+    LiquidPill(
+        onClick = onClick,
+        modifier = modifier,
+        selected = selected,
+        restFill = GlassBase.copy(alpha = 0.88f),
+        selectedFill = Color.White.copy(alpha = 0.92f),
+        selectedContent = Color(0xFF0A0B0F),
+        selectedRim = 0f,
+        // focused: the active chip is pure white; an inactive one a lighter matte grey with a clear rim
+        focusedFill = if (selected) Color.White else Color(0xFF2A2E3A),
+        focusedContent = if (selected) Color(0xFF0A0B0F) else Color.White,
+        focusedRim = if (selected) 0f else 0.28f,
+        focusedScale = 1.02f,
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+        onFocusChange = onFocusChange,
+    ) { c ->
+        Text(label, color = c, style = Typo.Label, maxLines = 1)
+    }
+}
+
+/** Pulsing placeholder (skeleton) block. */
+@Composable
+fun SkeletonBox(modifier: Modifier = Modifier, radius: Dp = 14.dp) {
+    val t = rememberInfiniteTransition(label = "skeleton")
+    val a by t.animateFloat(0.35f, 0.85f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "alpha")
+    Box(modifier.alpha(a).background(Ink.SurfaceHigh, RoundedCornerShape(radius)))
+}
+
+/** Apple-style metadata line: `2026  ·  ★ 6.4  ·  Film` - calm light-grey text, only the star is warm gold (no boxed badge). */
+@Composable
+fun MetaLine(year: String, rating: Double, kind: String, modifier: Modifier = Modifier, extra: String? = null) {
+    val grey = Color(0xFFB4B7C2)
+    val gold = Color(0xFFFFC857)
+    val sep = "  ·  "
+    val text = androidx.compose.ui.text.buildAnnotatedString {
+        var first = true
+        fun gap() { if (!first) append(sep); first = false }
+        if (year.isNotBlank()) { gap(); append(year) }
+        if (rating > 0) {
+            gap()
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = gold)); append("★"); pop()
+            append(" %.1f".format(rating))
+        }
+        if (kind.isNotBlank()) { gap(); append(kind) }
+        if (!extra.isNullOrBlank()) { gap(); append(extra) }
+    }
+    Text(text, style = Typo.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = grey, maxLines = 1, modifier = modifier)
+}

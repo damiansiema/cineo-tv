@@ -1,0 +1,361 @@
+package com.tvplayer.poc
+
+import android.content.ContextWrapper
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
+import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import androidx.tv.material3.Text
+import com.tvplayer.poc.ui.ButtonKind
+import com.tvplayer.poc.ui.Ink
+import com.tvplayer.poc.ui.Panel
+import com.tvplayer.poc.ui.PlayPauseGlyph
+import com.tvplayer.poc.ui.Pill
+import com.tvplayer.poc.ui.Spinner
+import com.tvplayer.poc.ui.TvButton
+import com.tvplayer.poc.ui.Typo
+import kotlinx.coroutines.delay
+
+private const val SEEK_STEP_MS = 10_000L
+private const val SEEK_BIG_STEP_MS = 30_000L
+private const val OVERLAY_HIDE_MS = 4_000L
+private const val PROGRESS_SAVE_MS = 7_000L
+
+private fun fmt(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    val h = s / 3600; val m = (s % 3600) / 60; val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+}
+
+private fun describeError(e: PlaybackException): String {
+    val cause = e.cause
+    return when {
+        cause is HttpDataSource.InvalidResponseCodeException -> "Serwer odrzucił żądanie (HTTP ${cause.responseCode})."
+        e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+            e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Brak połączenia z serwerem źródła."
+        e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "Serwer zwrócił błąd HTTP."
+        e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+            e.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> "Ten format nie jest obsługiwany na tym urządzeniu."
+        else -> e.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ')
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+/** [info] = what is being played (title/season/episode); null for the Debug test stream (no title, no history). */
+fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var attempt by remember { mutableIntStateOf(0) }
+    val player = remember(source, attempt) {
+        val dataSourceFactory = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(source.headers)
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .build()
+            .apply {
+                // resume: start at the saved position of exactly this movie / episode (null = from the beginning)
+                val resumeMs = info?.let { WatchHistory.resumePosition(it.movie, it.season, it.episode) }
+                if (resumeMs != null) Log.d(PythonBridge.TAG, "Player: resuming ${info.heading} at ${resumeMs}ms")
+                setMediaItem(MediaItem.fromUri(source.url), resumeMs ?: C.TIME_UNSET)
+                playWhenReady = true
+                prepare()
+            }
+    }
+    var error by remember(player) { mutableStateOf<PlaybackException?>(null) }
+    var isPlaying by remember(player) { mutableStateOf(false) }
+    var buffering by remember(player) { mutableStateOf(true) }
+    var ended by remember(player) { mutableStateOf(false) }
+    var position by remember(player) { mutableLongStateOf(0L) }
+    var duration by remember(player) { mutableLongStateOf(0L) }
+    var buffered by remember(player) { mutableLongStateOf(0L) }
+    var interaction by remember { mutableIntStateOf(0) }
+    var overlayVisible by remember { mutableStateOf(true) }
+
+    /** Writes the current position to the watch history (ignored by WatchHistory until >= 5 s watched). */
+    fun saveProgress() {
+        if (info == null || error != null) return
+        val d = player.duration
+        if (d != C.TIME_UNSET && d > 0) WatchHistory.record(info, player.currentPosition, d)
+    }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+                if (!playing) saveProgress() // pause, end of stream, buffering
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                buffering = state == Player.STATE_BUFFERING
+                ended = state == Player.STATE_ENDED
+            }
+            override fun onPlayerError(e: PlaybackException) {
+                Log.w(PythonBridge.TAG, "Player error for ${source.url}: ${e.errorCodeName}", e)
+                error = e
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            saveProgress() // leaving the player (Back / navigation) - must happen before release()
+            player.release()
+        }
+    }
+    // periodic save while playing, and when the app goes to the background
+    LaunchedEffect(player) {
+        while (true) {
+            delay(PROGRESS_SAVE_MS)
+            if (player.isPlaying) saveProgress()
+        }
+    }
+    val lifecycle = remember(context) {
+        generateSequence(context) { (it as? ContextWrapper)?.baseContext }.firstOrNull { it is ComponentActivity }
+            .let { (it as? ComponentActivity)?.lifecycle }
+    }
+    DisposableEffect(player, lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) saveProgress() }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+    LaunchedEffect(player) {
+        while (true) {
+            position = player.currentPosition
+            duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+            buffered = player.bufferedPosition
+            delay(250)
+        }
+    }
+    // the controls stay visible while paused / buffering / ended / failed, otherwise fade out after a few seconds
+    LaunchedEffect(interaction, isPlaying, buffering, ended, error) {
+        overlayVisible = true
+        if (isPlaying && !buffering && !ended && error == null) {
+            delay(OVERLAY_HIDE_MS)
+            overlayVisible = false
+        }
+    }
+    BackHandler(onBack = onBack)
+
+    val rootFocus = remember { FocusRequester() }
+    val errorFocus = remember { FocusRequester() }
+    LaunchedEffect(error) {
+        withFrameNanos { }
+        runCatching { if (error != null) errorFocus.requestFocus() else rootFocus.requestFocus() }
+    }
+
+    fun togglePlay() {
+        interaction++
+        when {
+            ended -> { player.seekTo(0); player.play() }
+            player.playWhenReady -> player.pause()
+            else -> player.play()
+        }
+    }
+    fun seekBy(delta: Long) {
+        interaction++
+        val target = (player.currentPosition + delta).coerceAtLeast(0)
+        player.seekTo(if (duration > 0) target.coerceAtMost(duration) else target)
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onPreviewKeyEvent { e ->
+                if (error != null || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key) {
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> { togglePlay(); true }
+                    Key.MediaPlay -> { interaction++; player.play(); true }
+                    Key.MediaPause -> { interaction++; player.pause(); true }
+                    Key.DirectionLeft -> { seekBy(-SEEK_STEP_MS); true }
+                    Key.DirectionRight -> { seekBy(SEEK_STEP_MS); true }
+                    Key.MediaRewind -> { seekBy(-SEEK_BIG_STEP_MS); true }
+                    Key.MediaFastForward -> { seekBy(SEEK_BIG_STEP_MS); true }
+                    Key.DirectionUp, Key.DirectionDown -> { interaction++; true }
+                    else -> false
+                }
+            }
+            .focusRequester(rootFocus)
+            .focusable(),
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    useController = false              // our own Compose overlay below
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    isFocusable = false
+                    keepScreenOn = true
+                }
+            },
+            update = { it.player = player },
+            onRelease = { it.player = null },
+        )
+
+        AnimatedVisibility(
+            visible = overlayVisible && error == null,
+            enter = fadeIn(), exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            ControlsOverlay(info?.heading ?: source.title, source, position, duration, buffered, isPlaying, ended)
+        }
+
+        if (buffering && error == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(96.dp).background(Color(0x99000000), CircleShape), contentAlignment = Alignment.Center) {
+                    Spinner(size = 44.dp)
+                }
+            }
+        }
+
+        if (error != null) {
+            Box(Modifier.fillMaxSize().background(Ink.Scrim), contentAlignment = Alignment.Center) {
+                Panel(Modifier.width(640.dp)) {
+                    Text("Nie można odtworzyć źródła", style = Typo.Headline)
+                    Spacer(Modifier.height(8.dp))
+                    Text(describeError(error!!), style = Typo.Body)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        listOf(source.provider, source.host).filter { it.isNotBlank() }.joinToString("  ·  "),
+                        style = Typo.Caption,
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    Row {
+                        TvButton("Wróć do źródeł", onBack, Modifier.focusRequester(errorFocus), kind = ButtonKind.Primary)
+                        Spacer(Modifier.width(12.dp))
+                        TvButton("Spróbuj ponownie", { attempt++ })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ControlsOverlay(
+    heading: String,
+    source: StreamSource,
+    position: Long,
+    duration: Long,
+    buffered: Long,
+    playing: Boolean,
+    ended: Boolean,
+) {
+    Box(Modifier.fillMaxSize()) {
+        // top: what is playing
+        Column(
+            Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent)))
+                .padding(start = 56.dp, end = 56.dp, top = 32.dp, bottom = 48.dp),
+        ) {
+            Text(heading, style = Typo.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (source.quality.isNotBlank()) Pill(source.quality, Ink.Accent)
+                if (source.language.isNotBlank()) Pill(source.language, Ink.Success)
+                val where = listOf(source.provider, source.host).filter { it.isNotBlank() }.joinToString(" · ")
+                if (where.isNotBlank()) Text(where, style = Typo.Caption, modifier = Modifier.align(Alignment.CenterVertically))
+            }
+        }
+
+        // centre: paused / ended indicator
+        if (!playing) {
+            Box(Modifier.align(Alignment.Center).size(96.dp).background(Color(0x99000000), CircleShape), contentAlignment = Alignment.Center) {
+                PlayPauseGlyph(playing = false, size = 40.dp, modifier = Modifier.padding(start = 4.dp))
+            }
+        }
+
+        // bottom: progress + hints
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
+                .padding(start = 56.dp, end = 56.dp, top = 56.dp, bottom = 36.dp),
+        ) {
+            val total = duration.coerceAtLeast(1)
+            val played = (position.toFloat() / total).coerceIn(0f, 1f)
+            val buf = (buffered.toFloat() / total).coerceIn(0f, 1f)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PlayPauseGlyph(playing = playing && !ended, size = 22.dp)
+                Spacer(Modifier.width(16.dp))
+                Text(fmt(position), style = Typo.Label, modifier = Modifier.width(72.dp))
+                Box(Modifier.weight(1f).height(8.dp).background(Color(0x40FFFFFF), RoundedCornerShape(4.dp))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(buf).background(Color(0x59FFFFFF), RoundedCornerShape(4.dp)))
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(played), contentAlignment = Alignment.CenterEnd) {
+                        Box(Modifier.fillMaxSize().background(Color.White, RoundedCornerShape(4.dp)))
+                        Box(Modifier.size(18.dp).background(Color.White, CircleShape))
+                    }
+                }
+                Text(
+                    if (duration > 0) fmt(duration) else "—",
+                    style = Typo.Label.copy(color = Ink.TextSecondary),
+                    modifier = Modifier.width(88.dp).padding(start = 16.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "◀ ▶  przewijanie 10 s        OK  pauza / wznów        Wstecz  lista źródeł",
+                style = Typo.Caption.copy(color = Ink.TextTertiary),
+                modifier = Modifier.padding(start = 38.dp),
+            )
+        }
+    }
+}

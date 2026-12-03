@@ -1,0 +1,130 @@
+package com.tvplayer.poc
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
+import com.tvplayer.poc.ui.TileImage
+import com.tvplayer.poc.ui.Ink
+import com.tvplayer.poc.ui.Pill
+import com.tvplayer.poc.ui.SkeletonBox
+import com.tvplayer.poc.ui.TvCard
+import com.tvplayer.poc.ui.Typo
+
+private val posterShape = RoundedCornerShape(14.dp)
+
+/** 2:3 poster with caption. [width] = null fills the available width (grid cells). */
+@Composable
+fun PosterCard(
+    item: Movie,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp? = 150.dp,
+    typeBadge: Boolean = false,
+) {
+    Column(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()) {
+        TvCard(onClick, modifier.fillMaxWidth().aspectRatio(2f / 3f), radius = 14.dp) {
+            Box(Modifier.fillMaxSize()) {
+                if (item.posterUrl != null) {
+                    val w = width ?: 190.dp
+                    TileImage(item.posterUrl, item.title, w, w * 1.5f, Modifier.fillMaxSize().clip(posterShape))
+                } else {
+                    Text(item.title, style = Typo.Caption, modifier = Modifier.align(Alignment.Center).padding(12.dp))
+                }
+                if (typeBadge) {
+                    Pill(
+                        if (item.isTv) "Serial" else "Film",
+                        if (item.isTv) Ink.Accent else Ink.TextPrimary,
+                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(item.title, style = Typo.Label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
+        Text(
+            listOf(item.year, if (item.isTv) "Serial" else "Film").filter { it.isNotBlank() }.joinToString(" · "),
+            style = Typo.Caption,
+            modifier = Modifier.padding(horizontal = 2.dp),
+        )
+    }
+}
+
+@Composable
+fun SkeletonPoster(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        SkeletonBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+        Spacer(Modifier.height(14.dp))
+        SkeletonBox(Modifier.fillMaxWidth(0.8f).height(14.dp), radius = 6.dp)
+        Spacer(Modifier.height(6.dp))
+        SkeletonBox(Modifier.fillMaxWidth(0.4f).height(12.dp), radius = 6.dp)
+    }
+}
+
+private fun formatRemaining(ms: Long): String {
+    val min = (ms / 60_000L).toInt().coerceAtLeast(1)
+    return if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+}
+
+/** "Kontynuuj oglądanie" card: 16:9 backdrop with a thin progress bar at the bottom, title and S/E + time left below. */
+@Composable
+fun ContinueCard(entry: WatchEntry, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 280.dp) {
+    Column(Modifier.width(width)) {
+        TvCard(onClick, modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 14.dp) {
+            Box(Modifier.fillMaxSize()) {
+                val image = entry.backdropPath?.let { "https://image.tmdb.org/t/p/w500$it" }
+                    ?: entry.posterPath?.let { "https://image.tmdb.org/t/p/w342$it" }
+                if (image != null) {
+                    TileImage(image, entry.title, width, width * 9 / 16, Modifier.fillMaxSize().clip(posterShape))
+                } else {
+                    Text(entry.title, style = Typo.Caption, modifier = Modifier.align(Alignment.Center).padding(12.dp))
+                }
+                // soft dark gradient at the bottom so the progress bar reads on any thumbnail
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))),
+                )
+                // progress: Cineo orange gradient floating above the bottom edge, on a translucent track
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .padding(start = 14.dp, end = 14.dp, bottom = 11.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color.White.copy(alpha = 0.22f)),
+                ) {
+                    Box(
+                        Modifier.fillMaxHeight().fillMaxWidth(entry.progress.coerceAtLeast(0.03f))
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Brush.horizontalGradient(listOf(Ink.AccentSoft, Ink.Accent, Ink.AccentDeep))),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(entry.title, style = Typo.Label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
+        val left = "zostało ${formatRemaining(entry.remainingMs)}"
+        Text(
+            if (entry.isTv && entry.season != null && entry.episode != null) "S${entry.season}E${entry.episode}  ·  $left" else "Film  ·  $left",
+            style = Typo.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp),
+        )
+    }
+}

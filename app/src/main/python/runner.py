@@ -1,0 +1,585 @@
+"""Entry point called from Kotlin. Always returns a JSON string."""
+import json
+import os
+import sys
+import time
+import traceback
+
+
+def run_smoke_test():
+    result = {"ok": False, "python": sys.version.split()[0], "steps": []}
+    try:
+        shim = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kodi_shim")
+        if shim not in sys.path:
+            sys.path.insert(0, shim)
+        result["steps"].append("kodi_shim added to sys.path")
+
+        import xbmc
+        import xbmcaddon
+        import xbmcvfs
+        import xbmcgui  # noqa: F401
+        xbmc.log("smoke test start", xbmc.LOGINFO)
+        addon = xbmcaddon.Addon("plugin.video.poc")
+        addon.setSetting("k", "v")
+        result["steps"].append("shim imports OK; Addon setting=%s" % addon.getSetting("k"))
+        result["translatePath"] = xbmcvfs.translatePath("special://temp/x")
+
+        import requests
+        from bs4 import BeautifulSoup
+        r = requests.get("https://example.com", timeout=10)
+        title = BeautifulSoup(r.text, "html.parser").title
+        result["http"] = {
+            "status": r.status_code,
+            "title": title.string if title else None,
+            "bytes": len(r.content),
+        }
+        result["steps"].append("HTTP GET OK")
+        result["log"] = list(xbmc.log_buffer)
+        result["ok"] = True
+    except Exception as e:
+        result["error"] = "%s: %s" % (type(e).__name__, e)
+        result["traceback"] = traceback.format_exc()
+    return json.dumps(result, indent=2, ensure_ascii=False)
+
+
+def get_test_streams():
+    """Return JSON list of StreamSource(title, url, quality, headers)."""
+    try:
+        streams = [
+            {
+                "title": "Apple bipbop (HLS)",
+                "url": "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8",
+                "quality": "auto",
+                "headers": {"User-Agent": "TvPlayerPoc/1.0"},
+            },
+            {
+                "title": "Mux test (HLS)",
+                "url": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+                "quality": "auto",
+                "headers": {},
+            },
+        ]
+        return json.dumps({"ok": True, "streams": streams})
+    except Exception as e:
+        return json.dumps({"ok": False, "error": str(e), "traceback": traceback.format_exc()})
+
+
+# ---------------------------------------------------------------------------
+# Provider management (config / list / install / delete)
+# Config file (providers_config.json): {"disabled": ["ext:my_provider"]}
+# Provider id: builtin -> module name, external -> "ext:" + file name without .py
+# ---------------------------------------------------------------------------
+LOG_TAG = "TVPlayer"
+
+
+def _log(msg):
+    """Log to Android logcat (tag TVPlayer) when running on device, to stderr otherwise."""
+    try:
+        from java import jclass
+        jclass("android.util.Log").d(LOG_TAG, "[py] " + msg)
+    except Exception:
+        sys.stderr.write("[%s][py] %s\n" % (LOG_TAG, msg))
+
+
+def _log_tb(prefix, tb):
+    """Log a (possibly long) traceback line by line (logcat truncates long entries)."""
+    for line in tb.rstrip().splitlines():
+        _log("%s | %s" % (prefix, line))
+
+
+def _load_disabled(config_path):
+    """Set of disabled provider ids. A broken/unreadable config is LOGGED (not silently ignored)."""
+    if not config_path:
+        return set()
+    try:
+        if os.path.isfile(config_path):
+            with open(config_path, "r", encoding="utf-8") as f:
+                return set(str(x) for x in json.load(f).get("disabled", []))
+        _log("config %s does not exist -> nothing disabled" % config_path)
+    except Exception as e:
+        _log("config %s unreadable (%s: %s) -> nothing disabled!" % (config_path, type(e).__name__, e))
+        _log_tb("config", traceback.format_exc())
+    return set()
+
+
+def _is_disabled(disabled, provider_id, *aliases):
+    """Canonical id (module name / 'ext:<file>') is authoritative, but tolerate hand-edited configs:
+    also match '<id>.py' and, for external providers, the bare file name (without 'ext:')."""
+    names = {provider_id, provider_id + ".py"}
+    if provider_id.startswith("ext:"):
+        names.update((provider_id[4:], provider_id[4:] + ".py"))
+    names.update(a for a in aliases if a)
+    lowered = {d.lower() for d in disabled}
+    return any(n.lower() in lowered for n in names)
+
+
+def _builtin_names():
+    import pkgutil
+    import providers as pkg
+    return sorted(m.name for m in pkgutil.iter_modules(pkg.__path__)
+                  if not m.name.startswith("_") and m.name != "base_provider")
+
+
+def _external_names(directory):
+    if not directory or not os.path.isdir(directory):
+        return []
+    return sorted(f[:-3] for f in os.listdir(directory) if f.endswith(".py") and not f.startswith("_"))
+
+
+def list_providers(external_providers_dir, config_path=None):
+    try:
+        disabled = _load_disabled(config_path)
+        items = [{"id": n, "name": n, "type": "builtin", "filename": n + ".py",
+                  "enabled": not _is_disabled(disabled, n), "requires_config": _needs_config(n)}
+                 for n in _builtin_names()]
+        items += [{"id": "ext:" + n, "name": n, "type": "external", "filename": n + ".py",
+                   "enabled": not _is_disabled(disabled, "ext:" + n),
+                   "requires_config": _needs_config("ext:" + n, external_providers_dir)}
+                  for n in _external_names(external_providers_dir)]
+        return json.dumps({"ok": True, "providers": items})
+    except Exception as e:
+        return json.dumps({"ok": False, "error": str(e), "traceback": traceback.format_exc()})
+
+
+def _needs_config(provider_id, directory=None):
+    """A provider that reads login/password declares it by using the module attribute CREDENTIALS_FILE;
+    the UI then shows a gear icon for it. Detected from the source text (the module is not executed)."""
+    try:
+        if provider_id.startswith("ext:") and directory:
+            with open(os.path.join(directory, provider_id[4:] + ".py"), "r", encoding="utf-8") as f:
+                return "CREDENTIALS_FILE" in f.read()
+    except Exception:
+        pass
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Per-provider credentials (<filesDir>/provider_credentials.json)
+# Kept SEPARATE from providers_config.json ("disabled" list). Example:
+#   {"my_provider": {"login": "jan", "password": "..."}}
+# Runner exposes the file path to providers via the module attribute
+# CREDENTIALS_FILE (set before search()/resolve() are invoked).
+# ---------------------------------------------------------------------------
+CREDENTIALS_FILENAME = "provider_credentials.json"
+
+
+def _credentials_path_hint(directory):
+    """Credential file lives in filesDir: dirname of either the config file path
+    (files/providers_config.json) or the external providers dir (files/providers)."""
+    if not directory:
+        return ""
+    return os.path.join(os.path.dirname(os.path.abspath(directory)), CREDENTIALS_FILENAME)
+
+
+def _read_credentials(credentials_path):
+    if not credentials_path or not os.path.isfile(credentials_path):
+        return {}
+    try:
+        with open(credentials_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception as e:
+        _log("credentials %s unreadable (%s: %s)" % (credentials_path, type(e).__name__, e))
+        return {}
+
+
+def get_provider_credentials(provider_id, credentials_path):
+    """JSON for the UI (masking the password); always ok:true, empty strings when unset."""
+    try:
+        entry = _read_credentials(credentials_path).get(provider_id) or {}
+        masked = dict(entry)
+        if masked.get("password"):
+            masked["password_set"] = True
+            masked["password"] = ""
+        else:
+            masked["password_set"] = False
+        return json.dumps({"ok": True, "credentials": masked}, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": str(e), "traceback": traceback.format_exc()})
+
+
+def set_provider_credentials(provider_id, login, password, credentials_path):
+    """Save (or clear, when both empty) login/password for a provider. Atomic write."""
+    try:
+        data = _read_credentials(credentials_path)
+        if not login and not password:
+            data.pop(provider_id, None)
+            removed = True
+        else:
+            prev = data.get(provider_id) or {}
+            entry = {"login": str(login or "")}
+            # empty password keeps the previously stored one (UI sends masked field back)
+            entry["password"] = str(password) if password else prev.get("password", "")
+            data[provider_id] = entry
+            removed = False
+        if credentials_path:
+            os.makedirs(os.path.dirname(credentials_path), exist_ok=True)
+            tmp = credentials_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, credentials_path)
+        _log("set_provider_credentials id=%r removed=%s (login=%r)" % (provider_id, removed, login))
+        return json.dumps({"ok": True, "removed": removed})
+    except Exception as e:
+        return json.dumps({"ok": False, "error": str(e), "traceback": traceback.format_exc()})
+
+
+def set_provider_enabled(provider_id, enabled, config_path):
+    try:
+        disabled = _load_disabled(config_path)
+        if enabled:
+            disabled.discard(provider_id)
+        else:
+            disabled.add(provider_id)
+        tmp = config_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"disabled": sorted(disabled)}, f)
+        os.replace(tmp, config_path)  # atomic: a concurrent reader never sees a half-written file
+        _log("set_provider_enabled id=%r enabled=%s -> disabled=%s" % (provider_id, bool(enabled), sorted(disabled)))
+        return json.dumps({"ok": True, "id": provider_id, "enabled": bool(enabled)})
+    except Exception as e:
+        return json.dumps({"ok": False, "error": str(e), "traceback": traceback.format_exc()})
+
+
+def _safe_filename(name):
+    import re
+    base = os.path.basename(name or "")
+    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9_.-]*\.py$", base):
+        raise ValueError("invalid provider filename: %r (need [A-Za-z0-9_.-]+.py, not starting with _)" % name)
+    return base
+
+
+MAX_PROVIDER_BYTES = 512 * 1024
+
+
+def install_provider_from_url(url, external_providers_dir):
+    """Download a .py provider from url, syntax-check it (compile only, never executed here), save it."""
+    try:
+        from urllib.parse import urlparse
+        import requests
+        if urlparse(url).scheme not in ("http", "https"):
+            raise ValueError("URL must start with http:// or https://")
+        fname = _safe_filename(urlparse(url).path)
+        r = requests.get(url, timeout=15, headers={"User-Agent": "TvPlayerPoc/1.0"})
+        r.raise_for_status()
+        if len(r.content) > MAX_PROVIDER_BYTES:
+            raise ValueError("file too large (%d bytes)" % len(r.content))
+        source = r.content.decode("utf-8")
+        compile(source, fname, "exec")
+        os.makedirs(external_providers_dir, exist_ok=True)
+        existed = os.path.exists(os.path.join(external_providers_dir, fname))
+        with open(os.path.join(external_providers_dir, fname), "w", encoding="utf-8") as f:
+            f.write(source)
+        return json.dumps({"ok": True, "filename": fname, "replaced": existed, "bytes": len(source)})
+    except SyntaxError as e:
+        return json.dumps({"ok": False, "error": "SyntaxError: %s (line %s)" % (e.msg, e.lineno)})
+    except Exception as e:
+        return json.dumps({"ok": False, "error": "%s: %s" % (type(e).__name__, e),
+                           "traceback": traceback.format_exc()})
+
+
+def install_provider_from_text(filename, source, external_providers_dir):
+    """Same checks as install_provider_from_url, for source already downloaded by the app (repo.json flow).
+    Compile-only validation (never executed here); atomic write; overwrites a file of the same name."""
+    try:
+        fname = _safe_filename(filename)
+        if len(source.encode("utf-8")) > MAX_PROVIDER_BYTES:
+            raise ValueError("file too large")
+        compile(source, fname, "exec")
+        os.makedirs(external_providers_dir, exist_ok=True)
+        target = os.path.join(external_providers_dir, fname)
+        existed = os.path.exists(target)
+        tmp = target + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(source)
+        os.replace(tmp, target)
+        return json.dumps({"ok": True, "filename": fname, "replaced": existed})
+    except SyntaxError as e:
+        return json.dumps({"ok": False, "error": "SyntaxError: %s (line %s)" % (e.msg, e.lineno)})
+    except Exception as e:
+        return json.dumps({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
+
+
+def delete_provider(filename, external_providers_dir):
+    try:
+        fname = _safe_filename(filename)
+        path = os.path.join(external_providers_dir, fname)
+        if not os.path.isfile(path):
+            raise FileNotFoundError(fname)
+        os.remove(path)
+        return json.dumps({"ok": True, "filename": fname})
+    except Exception as e:
+        return json.dumps({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
+
+
+# ---------------------------------------------------------------------------
+# Dynamic providers
+# ---------------------------------------------------------------------------
+PROVIDER_TIMEOUT = 10  # seconds, shared deadline for all providers (they run in parallel)
+
+
+def _load_builtin_providers(errors, skip=(), skipped=None, credentials_path=None):
+    import importlib
+    import pkgutil
+    import providers as pkg
+    found = []
+    for mod in pkgutil.iter_modules(pkg.__path__):
+        if mod.name.startswith("_") or mod.name == "base_provider":
+            continue
+        if _is_disabled(skip, mod.name):
+            if skipped is not None:
+                skipped.append(mod.name)
+            continue
+        try:
+            found.append((mod.name, importlib.import_module("providers." + mod.name)))
+        except Exception as e:
+            errors.append({"provider": mod.name, "error": "load: %s: %s" % (type(e).__name__, e),
+                           "traceback": traceback.format_exc()})
+    for _, mod in found:
+        _expose_credentials(mod, credentials_path)
+    return found
+
+
+def _load_external_providers(directory, errors, skip=(), skipped=None, credentials_path=None):
+    import importlib.util
+    found = []
+    if not directory or not os.path.isdir(directory):
+        return found
+    for fname in sorted(os.listdir(directory)):
+        if not fname.endswith(".py") or fname.startswith("_"):
+            continue
+        name = fname[:-3]
+        if _is_disabled(skip, "ext:" + name):
+            if skipped is not None:
+                skipped.append("ext:" + name)
+            continue
+        try:
+            spec = importlib.util.spec_from_file_location("ext_provider_" + name, os.path.join(directory, fname))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            found.append(("ext:" + name, mod))
+        except Exception as e:
+            errors.append({"provider": "ext:" + name, "error": "load: %s: %s" % (type(e).__name__, e),
+                           "traceback": traceback.format_exc()})
+    for _, mod in found:
+        _expose_credentials(mod, credentials_path)
+    return found
+
+
+def _expose_credentials(mod, credentials_path):
+    """Providers read login/password through module attr CREDENTIALS_FILE (optional;
+    modules that don't declare/use it are unaffected)."""
+    if credentials_path:
+        try:
+            setattr(mod, "CREDENTIALS_FILE", credentials_path)
+        except Exception:
+            pass
+
+
+def _resolve_search(mod):
+    cls = getattr(mod, "Provider", None)
+    if cls is not None:
+        return cls().search
+    fn = getattr(mod, "search", None)
+    if callable(fn):
+        return fn
+    raise AttributeError("module has neither Provider class nor search()")
+
+
+def _normalize(item, provider_name, provider_id=None):
+    url = item.get("url")
+    if not url:
+        raise ValueError("source without url: %r" % (item,))
+    h = item.get("headers") or {}
+    return {
+        "title": str(item.get("title", "")),
+        "url": str(url),
+        "quality": str(item.get("quality", "")),
+        "language": str(item.get("language", "")),
+        "host": str(item.get("host", "")),
+        "provider": str(item.get("provider") or provider_name),
+        "headers": {str(k): str(v) for k, v in dict(h).items()},
+        "needs_resolve": bool(item.get("needs_resolve", False)),
+        "resolve_data": dict(item.get("resolve_data") or {}),
+        # added by the runner (not part of the provider contract): module id used by resolve_stream()
+        "provider_id": provider_id or provider_name,
+    }
+
+
+def _episode_kwargs(search, season, episode):
+    """season/episode are OPTIONAL: they are passed only to providers whose search() accepts them
+    (named parameters `season` / `episode`, or **kwargs). Older providers keep the 6-argument contract."""
+    if season is None and episode is None:
+        return {}
+    import inspect
+    try:
+        params = inspect.signature(search).parameters
+    except (TypeError, ValueError):
+        return {}
+    if any(p.kind == p.VAR_KEYWORD for p in params.values()):
+        return {"season": season, "episode": episode}
+    kw = {}
+    if "season" in params:
+        kw["season"] = season
+    if "episode" in params:
+        kw["episode"] = episode
+    return kw
+
+
+def _timed_search(search, args, kwargs=None):
+    """Run one provider's search; returns (items, elapsed_seconds). Runs inside the worker thread."""
+    t0 = time.time()
+    items = search(*args, **(kwargs or {}))
+    return items, time.time() - t0
+
+
+def find_streams(tmdb_id, imdb_id, title, original_title, year, media_type, external_providers_dir,
+                 config_path=None, season=None, episode=None):
+    """Run all providers (built-in + external dir) in parallel; always returns JSON.
+
+    media_type: "movie" or "tv". For "tv", optional season/episode (ints) are passed to providers whose
+    search() accepts them; every returned source carries `episode_aware` (False = the provider ignored
+    season/episode, so its sources are not guaranteed to be for that episode)."""
+    from concurrent.futures import ThreadPoolExecutor, wait
+    result = {"ok": False, "streams": [], "errors": [], "providers": [], "skipped": []}
+    t_start = time.time()
+    try:
+        _log("find_streams: tmdb_id=%r imdb_id=%r title=%r original_title=%r year=%r media_type=%r season=%r episode=%r"
+             % (tmdb_id, imdb_id, title, original_title, year, media_type, season, episode))
+        _log("find_streams: external_providers_dir=%r config_path=%r" % (external_providers_dir, config_path))
+        errors = result["errors"]
+        skipped = result["skipped"]
+        disabled = _load_disabled(config_path)
+        _log("find_streams: disabled in config = %s" % sorted(disabled))
+        _log("find_streams: builtin available = %s" % _builtin_names())
+        _log("find_streams: external files = %s" % _external_names(external_providers_dir))
+        credentials_path = _credentials_path_hint(config_path or external_providers_dir)
+        _log("find_streams: credentials file = %r (exists=%s)"
+             % (credentials_path, os.path.isfile(credentials_path or "")))
+        mods = (_load_builtin_providers(errors, disabled, skipped, credentials_path)
+                + _load_external_providers(external_providers_dir, errors, disabled, skipped, credentials_path))
+        result["providers"] = [n for n, _ in mods]
+        _log("find_streams: running providers = %s" % result["providers"])
+        _log("find_streams: SKIPPED (disabled) = %s" % skipped)
+        for e in errors:
+            _log("find_streams: load error %s: %s" % (e["provider"], e["error"]))
+            if e.get("traceback"):
+                _log_tb("load " + e["provider"], e["traceback"])
+
+        executor = ThreadPoolExecutor(max_workers=max(1, len(mods)))
+        futures = {}
+        args = (tmdb_id, imdb_id, title, original_title, year, media_type)
+        aware = {}
+        for name, mod in mods:
+            try:
+                search = _resolve_search(mod)
+            except Exception as e:
+                errors.append({"provider": name, "error": "%s: %s" % (type(e).__name__, e)})
+                _log("find_streams: %s has no search(): %s" % (name, e))
+                continue
+            kwargs = _episode_kwargs(search, season, episode)
+            aware[name] = bool(kwargs) or (season is None and episode is None)
+            if season is not None or episode is not None:
+                _log("find_streams: %s %s season/episode (%s)" % (name, "RECEIVES" if kwargs else "ignores", sorted(kwargs)))
+            futures[executor.submit(_timed_search, search, args, kwargs)] = name
+
+        done, not_done = wait(list(futures), timeout=PROVIDER_TIMEOUT)
+        for fut in done:
+            name = futures[fut]
+            try:
+                items, elapsed = fut.result()
+                items = items or []
+                for item in items:
+                    norm = _normalize(item, name, name)
+                    norm["episode_aware"] = aware.get(name, True)
+                    result["streams"].append(norm)
+                _log("find_streams: provider %s -> %d sources in %.2fs" % (name, len(items), elapsed))
+            except Exception as e:
+                tb = traceback.format_exc()
+                errors.append({"provider": name, "error": "%s: %s" % (type(e).__name__, e), "traceback": tb})
+                _log("find_streams: provider %s FAILED: %s: %s" % (name, type(e).__name__, e))
+                _log_tb("search " + name, tb)
+        for fut in not_done:
+            fut.cancel()
+            errors.append({"provider": futures[fut], "error": "timeout after %ss" % PROVIDER_TIMEOUT})
+            _log("find_streams: provider %s TIMEOUT after %ss" % (futures[fut], PROVIDER_TIMEOUT))
+        executor.shutdown(wait=False)
+        result["ok"] = True
+        _log("find_streams: done, %d sources, %d errors, %d skipped, %.2fs total"
+             % (len(result["streams"]), len(errors), len(skipped), time.time() - t_start))
+    except Exception as e:
+        result["error"] = "%s: %s" % (type(e).__name__, e)
+        result["traceback"] = traceback.format_exc()
+        _log("find_streams: UNEXPECTED ERROR %s" % result["error"])
+        _log_tb("find_streams", result["traceback"])
+    return json.dumps(result, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------------------
+# Step 2: resolve
+# ---------------------------------------------------------------------------
+def _load_provider_module(provider_id, external_providers_dir):
+    import importlib
+    import importlib.util
+    if provider_id.startswith("ext:"):
+        name = provider_id[4:]
+        path = os.path.join(external_providers_dir or "", _safe_filename(name + ".py"))
+        if not os.path.isfile(path):
+            raise FileNotFoundError("external provider not found: %s" % provider_id)
+        spec = importlib.util.spec_from_file_location("ext_provider_" + name, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    if provider_id not in _builtin_names():
+        raise FileNotFoundError("builtin provider not found: %s" % provider_id)
+    return importlib.import_module("providers." + provider_id)
+
+
+def _resolve_fn(mod):
+    cls = getattr(mod, "Provider", None)
+    if cls is not None and callable(getattr(cls, "resolve", None)):
+        return cls().resolve
+    fn = getattr(mod, "resolve", None)
+    if callable(fn):
+        return fn
+    return lambda source: source
+
+
+def resolve_stream(provider_name, source_json, external_providers_dir, timeout=10):
+    """Step 2: resolve a needs_resolve source into the final StreamSource. Always returns JSON.
+
+    provider_name = provider id (builtin module name or "ext:<file>"), i.e. source["provider_id"].
+    """
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
+    try:
+        source = json.loads(source_json) if isinstance(source_json, str) else dict(source_json)
+        _log("resolve_stream: provider=%r timeout=%ss title=%r url=%r resolve_data=%r"
+             % (provider_name, timeout, source.get("title"), source.get("url"), source.get("resolve_data")))
+        t0 = time.time()
+        mod = _load_provider_module(provider_name, external_providers_dir)
+        _expose_credentials(mod, _credentials_path_hint(external_providers_dir))
+        fn = _resolve_fn(mod)
+        executor = ThreadPoolExecutor(max_workers=1)
+        fut = executor.submit(fn, dict(source))
+        try:
+            resolved = fut.result(timeout=timeout)
+        except FutTimeout:
+            fut.cancel()
+            _log("resolve_stream: provider %s TIMEOUT after %ss" % (provider_name, timeout))
+            return json.dumps({"ok": False, "error": "Timeout: resolve trwał dłużej niż %ss" % timeout})
+        finally:
+            executor.shutdown(wait=False)
+        if not isinstance(resolved, dict):
+            raise TypeError("resolve() must return a dict, got %s" % type(resolved).__name__)
+        merged = dict(source)
+        merged.update(resolved)
+        final = _normalize(merged, merged.get("provider") or provider_name, provider_name)
+        final["needs_resolve"] = False
+        _log("resolve_stream: provider %s OK in %.2fs -> url=%r quality=%r header_keys=%s"
+             % (provider_name, time.time() - t0, final["url"], final["quality"], sorted(final["headers"])))
+        return json.dumps({"ok": True, "source": final}, ensure_ascii=False)
+    except Exception as e:
+        tb = traceback.format_exc()
+        _log("resolve_stream: provider %s FAILED: %s: %s" % (provider_name, type(e).__name__, e))
+        _log_tb("resolve " + str(provider_name), tb)
+        return json.dumps({"ok": False, "error": "%s: %s" % (type(e).__name__, e), "traceback": tb})

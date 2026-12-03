@@ -1,0 +1,73 @@
+package com.tvplayer.poc
+
+import android.util.Log
+import com.chaquo.python.Python
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** Single place that calls runner.py for provider search/resolve; logs everything under tag "TVPlayer". */
+object PythonBridge {
+    const val TAG = "TVPlayer"
+
+    /** runner.find_streams on Dispatchers.IO. */
+    suspend fun findStreams(movie: Movie, paths: ProviderPaths, season: Int? = null, episode: Int? = null): StreamsResult = withContext(Dispatchers.IO) {
+        val imdb = movie.imdbId.ifBlank { null }
+        val original = movie.originalTitle.ifBlank { movie.title }
+        val year = movie.year.toIntOrNull()
+        Log.d(
+            TAG,
+            "findStreams -> tmdb_id=${movie.id} imdb_id=$imdb title='${movie.title}' original_title='$original' " +
+                "year=$year media_type=${movie.mediaType} season=$season episode=$episode externalDir=${paths.externalDir.absolutePath} " +
+                "config=${paths.configFile.absolutePath} (config exists=${paths.configFile.exists()})",
+        )
+        if (paths.configFile.exists()) Log.d(TAG, "findStreams config content: ${paths.configFile.readText()}")
+        if (imdb == null) Log.w(TAG, "findStreams: imdb_id is EMPTY for tmdb_id=${movie.id} ('${movie.title}')")
+        val t0 = System.currentTimeMillis()
+        val json = Python.getInstance().getModule("runner").callAttr(
+            "find_streams",
+            movie.id, imdb, movie.title, original, year, movie.mediaType,
+            paths.externalDir.absolutePath, paths.configFile.absolutePath, season, episode,
+        ).toString()
+        val raw = JSONObject(json)
+        val result = parseStreamsResult(json)
+        val perProvider = result.streams.groupingBy { it.providerId.ifBlank { it.provider } }.eachCount()
+        Log.d(
+            TAG,
+            "findStreams <- ${result.streams.size} sources in ${System.currentTimeMillis() - t0}ms; " +
+                "running=${raw.optJSONArray("providers")}; skipped(disabled)=${raw.optJSONArray("skipped")}; " +
+                "perProvider=$perProvider",
+        )
+        result.errors.forEach { Log.w(TAG, "findStreams provider error: ${it.provider}: ${it.error}") }
+        result
+    }
+
+    /** runner.resolve_stream on Dispatchers.IO. Throws with a readable message on error/timeout. */
+    suspend fun resolve(src: StreamSource, paths: ProviderPaths, timeoutSec: Int = 10): StreamSource =
+        withContext(Dispatchers.IO) {
+            val providerId = src.providerId.ifBlank { src.provider }
+            Log.d(
+                TAG,
+                "resolve -> provider=$providerId title='${src.title}' url=${src.url} " +
+                    "resolve_data=${src.resolveData} timeout=${timeoutSec}s",
+            )
+            val t0 = System.currentTimeMillis()
+            val json = Python.getInstance().getModule("runner").callAttr(
+                "resolve_stream", providerId, src.rawJson, paths.externalDir.absolutePath, timeoutSec,
+            ).toString()
+            val root = JSONObject(json)
+            if (!root.optBoolean("ok")) {
+                val msg = root.optString("error", "nieznany błąd resolve")
+                Log.w(TAG, "resolve <- FAILED provider=$providerId in ${System.currentTimeMillis() - t0}ms: $msg")
+                root.optString("traceback").takeIf { it.isNotBlank() }?.let { Log.w(TAG, "resolve traceback:\n$it") }
+                error(msg)
+            }
+            val out = parseSource(root.getJSONObject("source"))
+            Log.d(
+                TAG,
+                "resolve <- OK provider=$providerId in ${System.currentTimeMillis() - t0}ms url=${out.url} " +
+                    "quality=${out.quality} headerKeys=${out.headers.keys}",
+            )
+            out
+        }
+}

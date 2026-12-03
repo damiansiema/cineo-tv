@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cineo_black">#FF0A0B0F</color>
+    <color name="cineo_amber">#FFFFB347</color>
+    <color name="cineo_orange">#FFFF9500</color>
+    <color name="cineo_orange_deep">#FFFF5E00</color>
+    <color name="cineo_icon_bg">#FF0D0F14</color>
+</resources>

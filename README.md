@@ -1,0 +1,121 @@
+# Cineo
+
+Minimalistyczny odtwarzacz wideo na **Android TV**, napisany w Kotlinie i Jetpack Compose for TV. Źródła obrazu
+dostarczają zewnętrzne **wtyczki w Pythonie** (Chaquopy), które instalujesz z własnych repozytoriów - aplikacja
+nie zawiera żadnych wbudowanych.
+
+> Wersja Beta 1.0. Interfejs po polsku.
+
+## Funkcje
+
+- **Katalog TMDb** - strona główna z banerem, filmy i seriale według kategorii, wyszukiwarka, szczegóły z sezonami i odcinkami.
+- **Media3 / ExoPlayer** - własna nakładka pod pilota: przewijanie, znaczniki jakości i języka, karta błędu.
+- **Kontynuuj oglądanie** - pozycja wznowienia zapisywana lokalnie dla każdego tytułu.
+- **Repozytoria wtyczek** - dodajesz `repo.json` po adresie (albo samą domenę wpisaną pilotem), wtyczki pobierają się
+  do prywatnej pamięci aplikacji, a przycisk **Aktualizuj** pobiera najnowsze wersje.
+- Obsługa pilota (D-pad): pływający pasek nawigacji, przewidywalny fokus, bez ciężkich efektów GPU.
+
+## Instalacja na Android TV
+
+Najprościej przez aplikację **Downloader** (AFTVnews) ze Sklepu Play.
+
+1. Zainstaluj **Downloader** ze Sklepu Play na telewizorze.
+2. Zezwól Downloaderowi na instalację z nieznanych źródeł: **Ustawienia → Aplikacje → Bezpieczeństwo i ograniczenia →
+   Nieznane źródła** (na części telewizorów: **Ustawienia → Prywatność → Instaluj nieznane aplikacje**) i włącz
+   przełącznik przy *Downloader*.
+3. Uruchom Downloader i w polu adresu wpisz kod: `DO_UZUPELNIENIA` (6 cyfr), potem **Go**.
+   Zamiast kodu możesz wpisać bezpośredni adres pliku APK z zakładki **Releases** tego repozytorium.
+4. Po pobraniu wybierz **Zainstaluj**, a potem **Otwórz**. Plik APK możesz usunąć, gdy Downloader o to zapyta.
+
+Aplikacja jest podpisana kluczem debug (wersja testowa), więc aktualizacje instaluj tą samą drogą, nad istniejącą.
+
+## Budowanie ze źródeł
+
+Wymagania: Android SDK (compileSdk 37), JDK 17+ oraz lokalny **Python 3.11** (potrzebny krokowi budowania Chaquopy).
+
+1. Utwórz `local.properties` obok `settings.gradle.kts`:
+   ```properties
+   sdk.dir=/ścieżka/do/Android/Sdk
+   TMDB_TOKEN=<twój "API Read Access Token" z TMDb>
+   ```
+   Darmowy token wygenerujesz na <https://www.themoviedb.org/settings/api>. Trafia do `BuildConfig.TMDB_TOKEN`;
+   `local.properties` jest w `.gitignore` - nigdy go nie commituj.
+2. Wskaż Gradle interpreter Pythona 3.11 (jednorazowo, w `~/.gradle/gradle.properties`):
+   ```properties
+   buildPython=/ścieżka/do/python3.11
+   ```
+3. Zbuduj i zainstaluj:
+   ```bash
+   ./gradlew assembleRelease        # wydanie podpisane kluczem debug - tylko do testów
+   adb install -r app/build/outputs/apk/release/app-release.apk
+   ```
+
+## Repozytoria wtyczek
+
+W zakładce **Dostawcy** wpisz adres repozytorium albo samą domenę: `example.com` zamieni się na
+`https://example.com/repo.json`. Działa też bezpośredni link do pojedynczego pliku `.py`.
+
+> Wtyczka to dowolny kod Pythona uruchamiany na Twoim urządzeniu. Instaluj wyłącznie ze źródeł, którym ufasz.
+
+### Format `repo.json`
+
+```json
+{
+  "name": "Moje wtyczki",
+  "version": 1,
+  "providers": [
+    {
+      "id": "my_provider",
+      "name": "Moja wtyczka",
+      "version": 1,
+      "url": "https://example.com/providers/my_provider.py"
+    }
+  ]
+}
+```
+
+`url` może być bezwzględny albo względny wobec `repo.json`. Nazwa pliku musi pasować do
+`[A-Za-z0-9][A-Za-z0-9_.-]*.py`, maksymalny rozmiar to 512 KB. Każdy plik jest przed zapisem sprawdzany składniowo
+(tylko `compile()`, kod nie jest wykonywany). **Aktualizuj** pobiera ponownie wszystkie zapisane repozytoria
+i nadpisuje pliki.
+
+### Kontrakt wtyczki (`providers/base_provider.py`)
+
+Wtyczka to moduł Pythona z klasą `Provider(BaseProvider)` albo funkcją `search(...)`:
+
+```python
+from providers.base_provider import BaseProvider, make_source
+
+class Provider(BaseProvider):
+    def search(self, tmdb_id, imdb_id, title, original_title, year, media_type,
+               season=None, episode=None):          # season/episode opcjonalne (media_type == "tv")
+        return [make_source(
+            title="Przykład", url="https://example.com/video.m3u8",
+            quality="1080p", language="PL", host="example.com", provider="my_provider",
+            headers={},                              # nagłówki HTTP dla odtwarzacza
+        )]
+
+    def resolve(self, source):                       # opcjonalny 2. krok, gdy needs_resolve=True
+        return source
+```
+
+- Każde źródło ma pola `title, url, quality, language, host, provider, headers` oraz opcjonalne
+  `needs_resolve` / `resolve_data` (wtyczki dwuetapowe).
+- Wtyczki działają równolegle ze wspólnym limitem 10 s; awaria jednej nie psuje pozostałych.
+- `season` i `episode` trafiają do `search()` tylko wtedy, gdy wtyczka je deklaruje.
+- Wtyczka wymagająca logowania odczytuje atrybut modułu `CREDENTIALS_FILE` (ustawiany przez aplikację) - wtedy w
+  zakładce Dostawcy pojawia się dla niej przycisk ustawień. Dane logowania leżą lokalnie, jawnym tekstem.
+
+## Struktura projektu
+
+```
+app/src/main/java/com/tvplayer/poc/   interfejs Compose, klient TMDb, odtwarzacz, menedżer wtyczek
+app/src/main/python/                  runner.py (jedyny punkt wejścia), providers/base_provider.py (kontrakt)
+```
+
+Pakiet i `applicationId` to `com.tvplayer.poc` (bez zmian, dla zgodności aktualizacji).
+
+## Zastrzeżenie
+
+Cineo jest odtwarzaczem i hostem wtyczek. Nie dostarcza, nie hostuje ani nie poleca żadnych treści; za zainstalowane
+wtyczki i zgodność z obowiązującym prawem odpowiadasz samodzielnie.

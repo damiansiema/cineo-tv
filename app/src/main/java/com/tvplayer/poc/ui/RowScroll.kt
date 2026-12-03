@@ -1,0 +1,36 @@
+package com.tvplayer.poc.ui
+
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * Predictable horizontal focus scrolling for a LazyRow placed inside [content]: an item that is already fully visible
+ * never moves the list; one clipped on the left is aligned to [leading] (off the dock), one clipped on the right
+ * is brought in with a [trailing] margin. Applies only to scrollables below it (the parent vertical list keeps its own spec).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun RowBringIntoView(leading: Dp, trailing: Dp = 48.dp, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val spec = remember(leading, trailing, density) {
+        val lead = with(density) { leading.toPx() }
+        val trail = with(density) { trailing.toPx() }
+        object : BringIntoViewSpec {
+            override val scrollAnimationSpec = tween<Float>(durationMillis = 140)
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
+                offset < lead - 1f -> offset - lead
+                offset + size > containerSize - trail + 1f -> (offset + size) - (containerSize - trail)
+                else -> 0f
+            }
+        }
+    }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
+}
