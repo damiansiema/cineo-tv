@@ -33,6 +33,20 @@ private fun JSONObject.orThrow(): JSONObject {
     return this
 }
 
+/** Reads at most [limit] bytes (InputStream.readNBytes needs API 33+; this works on every Android). */
+private fun java.io.InputStream.readUpTo(limit: Long): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(8 * 1024)
+    var total = 0L
+    while (total < limit) {
+        val n = read(buf, 0, minOf(buf.size.toLong(), limit - total).toInt())
+        if (n < 0) break
+        out.write(buf, 0, n)
+        total += n
+    }
+    return out.toByteArray()
+}
+
 object ProviderManager {
     suspend fun list(p: ProviderPaths): List<ProviderInfo> {
         val arr = callRunner("list_providers", p.externalDir.absolutePath, p.configFile.absolutePath).orThrow().getJSONArray("providers")
@@ -105,7 +119,7 @@ object ProviderManager {
         Net.client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) error("HTTP ${r.code} dla $url")
             val body = r.body ?: error("Pusta odpowiedź: $url")
-            val bytes = body.byteStream().readNBytes((maxBytes + 1).toInt())
+            val bytes = body.byteStream().readUpTo(maxBytes + 1)
             if (bytes.size > maxBytes) error("Plik za duży: $url")
             String(bytes, Charsets.UTF_8)
         }
