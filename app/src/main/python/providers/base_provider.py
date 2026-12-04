@@ -15,6 +15,9 @@ Optional two-step fields (default: single-step, backward compatible):
     needs_resolve (bool, default False) - url is only a placeholder/intermediate, call resolve() on click
     resolve_data (dict, default {})      - provider-specific payload for the second step (item id, intermediate URL...)
 
+Login/password: the runner sets the module attribute `CREDENTIALS` to this provider's own entry
+({"login": ..., "password": ...}, or {} when nothing is saved) before search()/resolve() run.
+
 Second step: `BaseProvider.resolve(source) -> dict` (or a module-level `resolve(source)`), returning the
 final source dict (real `url`, optionally updated `headers`/`quality`/`language`...). Default: returns source unchanged.
 """

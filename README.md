@@ -47,13 +47,21 @@ W zakładce **Dostawcy** wpisz adres repozytorium albo samą domenę: `example.c
       "id": "my_provider",
       "name": "Moja wtyczka",
       "version": 1,
-      "url": "https://example.com/providers/my_provider.py"
+      "url": "https://example.com/providers/my_provider.py",
+      "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
     }
   ]
 }
 ```
 
-`url` może być bezwzględny albo względny wobec `repo.json`. Nazwa pliku musi pasować do
+`url` może być bezwzględny albo względny wobec `repo.json`, ale zawsze musi prowadzić do `https://` (zwykłe `http://`
+jest odrzucane, bo w sieci można by podmienić kod wtyczki). Opcjonalne pola wpisu:
+
+- `version` (liczba) - **Aktualizuj** pobiera plik ponownie tylko wtedy, gdy wersja się zmieniła,
+- `sha256` (hex) - suma kontrolna pliku; jeśli pobrany plik się nie zgadza, nie zostanie zainstalowany.
+  Policzysz ją poleceniem `sha256sum my_provider.py`.
+
+Plik o tej samej nazwie zainstalowany już z innego repozytorium nie zostanie nadpisany. Nazwa pliku musi pasować do
 `[A-Za-z0-9][A-Za-z0-9_.-]*.py`, maksymalny rozmiar to 512 KB. Każdy plik jest przed zapisem sprawdzany składniowo
 (tylko `compile()`, kod nie jest wykonywany). **Aktualizuj** pobiera ponownie wszystkie zapisane repozytoria
 i nadpisuje pliki.
@@ -80,16 +88,20 @@ class Provider(BaseProvider):
 
 - Każde źródło ma pola `title, url, quality, language, host, provider, headers` oraz opcjonalne
   `needs_resolve` / `resolve_data` (wtyczki dwuetapowe).
-- Wtyczki działają równolegle ze wspólnym limitem 10 s; awaria jednej nie psuje pozostałych.
+- Wtyczki działają równolegle ze wspólnym limitem 10 s; awaria jednej nie psuje pozostałych. Każde wywołanie
+  `requests` bez podanego `timeout` dostaje domyślnie 8 s, żeby zawieszona wtyczka nie blokowała wątku w nieskończoność.
 - `season` i `episode` trafiają do `search()` tylko wtedy, gdy wtyczka je deklaruje.
-- Wtyczka wymagająca logowania odczytuje atrybut modułu `CREDENTIALS_FILE` (ustawiany przez aplikację) - wtedy w
-  zakładce Dostawcy pojawia się dla niej przycisk ustawień. Dane logowania leżą lokalnie, jawnym tekstem.
+- Wtyczka wymagająca logowania odczytuje atrybut modułu `CREDENTIALS` - słownik `{"login": ..., "password": ...}`
+  zawierający **tylko jej własne** dane (pusty, gdy nic nie zapisano). Wtedy w zakładce Dostawcy pojawia się dla niej
+  przycisk ustawień. Starszy atrybut `CREDENTIALS_FILE` (ścieżka do wspólnego pliku) nadal działa. Dane logowania leżą
+  lokalnie, jawnym tekstem, i nie trafiają do kopii zapasowej Androida.
 
 ## Struktura projektu
 
 ```
 app/src/main/java/com/tvplayer/poc/   interfejs Compose, klient TMDb, odtwarzacz, menedżer wtyczek
 app/src/main/python/                  runner.py (jedyny punkt wejścia), providers/base_provider.py (kontrakt)
+tests/                                testy runner.py (bez Androida): python3.11 -m pytest tests
 ```
 
 Pakiet i `applicationId` to `com.tvplayer.poc` (bez zmian, dla zgodności aktualizacji).
