@@ -50,6 +50,8 @@ import com.tvplayer.poc.ui.TvToggle
 import com.tvplayer.poc.ui.Typo
 import kotlinx.coroutines.launch
 
+private const val DEFAULT_REPO = "cineo-tv.pages.dev"
+
 /**
  * Providers management. Two modes: full screen (opened from the sources screen; [onBack] set) and as the
  * "Providery" tab of the shell ([onBack] = null, [entryRequester] = the shell's entry point, inset by [startPadding]).
@@ -88,12 +90,12 @@ fun ProvidersScreen(
     }
     LaunchedEffect(Unit) { refresh() }
 
-    fun install() {
-        if (busy || url.isBlank()) return
+    fun install(target: String = url) {
+        if (busy || target.isBlank()) return
         busy = true; status = false to "Instalowanie…"
         scope.launch {
             status = try {
-                val m = ProviderManager.install(paths, url)
+                val m = ProviderManager.install(paths, target)
                 url = ""
                 repoCount = ProviderManager.repos(paths).size
                 false to m
@@ -151,13 +153,19 @@ fun ProvidersScreen(
                     onDone = { focusManager.moveFocus(FocusDirection.Right) },
                 )
                 Spacer(Modifier.width(16.dp))
-                TvButton("Zainstaluj", ::install, Modifier.focusRequester(installFocus), kind = ButtonKind.Primary, enabled = !busy)
+                TvButton("Zainstaluj", { install() }, Modifier.focusRequester(installFocus), kind = ButtonKind.Primary, enabled = !busy)
             }
             status?.let { (isErr, msg) ->
                 Spacer(Modifier.height(10.dp))
                 Text(msg, style = Typo.Caption, color = if (isErr) Ink.Danger else Ink.Success, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
+
+        Spacer(Modifier.height(12.dp))
+        TvButton("Zainstaluj domyślne repozytorium", {
+            url = DEFAULT_REPO
+            install(DEFAULT_REPO)
+        }, enabled = !busy)
 
         Spacer(Modifier.height(16.dp))
         Text("WYKRYCI DOSTAWCY", style = Typo.Overline)
