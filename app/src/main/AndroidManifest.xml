@@ -14,7 +14,7 @@
 
     <application
         android:name="com.chaquo.python.android.PyApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:banner="@drawable/tv_banner"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
