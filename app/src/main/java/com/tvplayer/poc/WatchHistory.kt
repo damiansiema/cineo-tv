@@ -13,80 +13,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** What is being played: the catalog item plus (for series) the chosen season/episode. */
-data class PlaybackInfo(val movie: Movie, val season: Int?, val episode: Int?) {
-    /** Player heading: "Incepcja" or "Mentalista S1E1". */
-    val heading: String
-        get() = if (movie.isTv && season != null && episode != null) "${movie.title} S${season}E${episode}" else movie.title
-}
-
-/**
- * One "continue watching" entry. A series has exactly one entry: the episode being watched, or - once that one is
- * finished - the next aired episode ([upNext]). A finished movie is replaced by its next released part ([upNext]).
- */
-data class WatchEntry(
-    val tmdbId: Int,
-    val mediaType: String, // "movie" | "tv"
-    val title: String,
-    val originalTitle: String,
-    val year: String,
-    val posterPath: String?,
-    val backdropPath: String?,
-    val season: Int?,
-    val episode: Int?,
-    val positionMs: Long,
-    val durationMs: Long,
-    val updatedAt: Long,
-    /** Not started yet: the episode after the finished one, or the sequel of a finished movie. */
-    val upNext: Boolean = false,
-) {
-    val isTv get() = mediaType == "tv"
-    /** Watched to the end, and the next episode is not known yet (TMDb unreachable at that moment). */
-    val finished get() = !upNext && durationMs > 0 && progress >= WatchHistory.FINISHED_FRACTION
-    val progress get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    val remainingMs get() = (durationMs - positionMs).coerceAtLeast(0)
-
-    /** A catalog item good enough to open the sources screen (imdb_id is fetched there when needed). */
-    fun toMovie() = Movie(
-        id = tmdbId, title = title, overview = "", posterPath = posterPath, backdropPath = backdropPath,
-        rating = 0.0, year = year, originalTitle = originalTitle, mediaType = mediaType,
-    )
-
-    fun toJson() = JSONObject().apply {
-        put("tmdbId", tmdbId); put("mediaType", mediaType); put("title", title); put("originalTitle", originalTitle)
-        put("year", year); put("posterPath", posterPath ?: JSONObject.NULL); put("backdropPath", backdropPath ?: JSONObject.NULL)
-        put("season", season ?: JSONObject.NULL); put("episode", episode ?: JSONObject.NULL)
-        put("positionMs", positionMs); put("durationMs", durationMs); put("updatedAt", updatedAt)
-        put("upNext", upNext)
-    }
-
-    companion object {
-        fun fromJson(o: JSONObject) = WatchEntry(
-            tmdbId = o.getInt("tmdbId"),
-            mediaType = o.getString("mediaType"),
-            title = o.optString("title"),
-            originalTitle = o.optString("originalTitle"),
-            year = o.optString("year"),
-            posterPath = if (o.isNull("posterPath")) null else o.optString("posterPath"),
-            backdropPath = if (o.isNull("backdropPath")) null else o.optString("backdropPath"),
-            season = if (o.isNull("season")) null else o.optInt("season"),
-            episode = if (o.isNull("episode")) null else o.optInt("episode"),
-            positionMs = o.optLong("positionMs"),
-            durationMs = o.optLong("durationMs"),
-            updatedAt = o.optLong("updatedAt"),
-            upNext = o.optBoolean("upNext"),
-        )
-    }
-}
-
 /**
  * Local watch history in `<filesDir>/watch_history.json`, newest first. [entries] is Compose state, so the
  * "Kontynuuj oglądanie" row updates by itself. File writes happen on a background thread (atomic: tmp + rename).
  */
 object WatchHistory {
-    const val MIN_POSITION_MS = 5_000L   // shorter than this is not "started"
-    const val FINISHED_FRACTION = 0.92f  // beyond this a movie is "watched" and leaves the list
-    private const val MAX_ENTRIES = 30
+    const val MIN_POSITION_MS = HistoryLogic.MIN_POSITION_MS
+    const val FINISHED_FRACTION = HistoryLogic.FINISHED_FRACTION
 
     private var file: File? = null
     private val io = Executors.newSingleThreadExecutor()
@@ -96,6 +29,14 @@ object WatchHistory {
 
     var entries by mutableStateOf<List<WatchEntry>>(emptyList())
         private set
+
+    /** Progress (0..1) of every episode ever played, key "tvId:season:episode"; drives the marks on the episode list. */
+    var episodes by mutableStateOf<Map<String, Float>>(emptyMap())
+        private set
+    private var episodesFile: File? = null
+
+    fun episodeKey(tvId: Int, season: Int, episode: Int) = HistoryLogic.episodeKey(tvId, season, episode)
+    fun episodeProgress(tvId: Int, season: Int, episode: Int): Float? = episodes[episodeKey(tvId, season, episode)]
 
     @Synchronized
     fun init(filesDir: File) {
@@ -110,47 +51,49 @@ object WatchHistory {
             Log.w(PythonBridge.TAG, "WatchHistory: unreadable ${f.name}, starting empty", t)
             emptyList()
         }
-        Log.d(PythonBridge.TAG, "WatchHistory: loaded ${entries.size} entries")
+        val ef = File(filesDir, "watch_episodes.json").also { episodesFile = it }
+        episodes = try {
+            if (ef.isFile) JSONObject(ef.readText()).let { o -> o.keys().asSequence().associateWith { o.getDouble(it).toFloat() } } else emptyMap()
+        } catch (t: Throwable) {
+            Log.w(PythonBridge.TAG, "WatchHistory: unreadable ${ef.name}, starting empty", t)
+            emptyMap()
+        }
+        Log.d(PythonBridge.TAG, "WatchHistory: loaded ${entries.size} entries, ${episodes.size} episodes")
         // episodes finished while TMDb was unreachable: try to find what comes next again
         entries.filter { it.isTv && it.finished }.forEach { findNextEpisode(it) }
     }
 
-    /** Saved position to resume at for exactly this movie / episode, or null when there is nothing worth resuming. */
-    fun resumePosition(movie: Movie, season: Int?, episode: Int?): Long? {
-        val e = entries.firstOrNull { it.tmdbId == movie.id && it.mediaType == movie.mediaType } ?: return null
-        if (movie.isTv && (e.season != season || e.episode != episode)) return null
-        if (e.durationMs <= 0 || e.positionMs < MIN_POSITION_MS || e.progress >= FINISHED_FRACTION) return null
-        return e.positionMs
-    }
+    fun resumePosition(movie: Movie, season: Int?, episode: Int?): Long? = HistoryLogic.resumePosition(entries, movie, season, episode)
 
-    /**
-     * Record playback progress. Ignored until the user watched [MIN_POSITION_MS] and the duration is known.
-     * Past [FINISHED_FRACTION] a movie is removed and its sequel (if released) takes its place; a series stays and
-     * moves on to the next aired episode (or leaves the list when the user has seen everything aired so far).
-     */
+    /** Records playback progress (see [HistoryLogic.record]). */
     @Synchronized
     fun record(info: PlaybackInfo, positionMs: Long, durationMs: Long) {
-        if (durationMs <= 0 || positionMs < MIN_POSITION_MS) return
+        val change = HistoryLogic.record(entries, info, positionMs, durationMs, System.currentTimeMillis()) ?: return
         val m = info.movie
-        val others = entries.filterNot { it.tmdbId == m.id && it.mediaType == m.mediaType }
-        val fraction = positionMs.toFloat() / durationMs
-        val done = fraction >= FINISHED_FRACTION
-        entries = if (!m.isTv && done) {
-            findSequel(m.id)
-            others
-        } else {
-            listOf(
-                WatchEntry(
-                    tmdbId = m.id, mediaType = m.mediaType, title = m.title, originalTitle = m.originalTitle,
-                    year = m.year, posterPath = m.posterPath, backdropPath = m.backdropPath,
-                    season = if (m.isTv) info.season else null, episode = if (m.isTv) info.episode else null,
-                    positionMs = positionMs.coerceAtMost(durationMs), durationMs = durationMs,
-                    updatedAt = System.currentTimeMillis(),
-                ),
-            ) + others
-        }.take(MAX_ENTRIES)
+        if (m.isTv && info.season != null && info.episode != null) {
+            setEpisode(episodeKey(m.id, info.season, info.episode), positionMs.toFloat() / durationMs)
+        }
+        apply(change)
+    }
+
+    /** "Oznacz jako obejrzane" on a Continue card. */
+    @Synchronized
+    fun markWatched(e: WatchEntry) {
+        if (e.isTv && e.season != null && e.episode != null) setEpisode(episodeKey(e.tmdbId, e.season, e.episode), 1f)
+        apply(HistoryLogic.markWatched(entries, e, System.currentTimeMillis()))
+    }
+
+    @Synchronized
+    fun remove(tmdbId: Int, mediaType: String) {
+        entries = entries.filterNot { it.tmdbId == tmdbId && it.mediaType == mediaType }
         persist()
-        if (m.isTv && done) entries.firstOrNull()?.let(::findNextEpisode)
+    }
+
+    private fun apply(change: HistoryLogic.Change) {
+        entries = change.entries
+        persist()
+        change.findNextAfter?.let(::findNextEpisode)
+        change.findSequelOf?.let(::findSequel)
     }
 
     private fun findNextEpisode(e: WatchEntry) {
@@ -162,18 +105,9 @@ object WatchHistory {
             try {
                 val next = Tmdb.nextEpisode(e.tmdbId, s, ep)
                 synchronized(this@WatchHistory) {
-                    // apply only if the entry is still this finished episode (not replaced by newer playback)
-                    val cur = entries.firstOrNull { it.tmdbId == e.tmdbId && it.mediaType == "tv" }
-                    if (cur == null || !cur.finished || cur.season != s || cur.episode != ep) return@synchronized
-                    val others = entries.filterNot { it === cur }
-                    entries = if (next == null) {
-                        Log.d(PythonBridge.TAG, "WatchHistory: ${e.title} is up to date after S${s}E$ep")
-                        others
-                    } else {
-                        Log.d(PythonBridge.TAG, "WatchHistory: ${e.title} next is S${next.first}E${next.second}")
-                        (listOf(cur.copy(season = next.first, episode = next.second, positionMs = 0, durationMs = 0, upNext = true)) + others)
-                            .sortedByDescending { it.updatedAt }
-                    }
+                    val updated = HistoryLogic.applyNextEpisode(entries, e.tmdbId, s, ep, next) ?: return@synchronized
+                    Log.d(PythonBridge.TAG, "WatchHistory: ${e.title} after S${s}E$ep -> ${next?.let { "S${it.first}E${it.second}" } ?: "up to date"}")
+                    entries = updated
                     persist()
                 }
             } catch (t: Throwable) {
@@ -191,16 +125,9 @@ object WatchHistory {
             try {
                 val next = Tmdb.sequel(movieId) ?: return@launch
                 synchronized(this@WatchHistory) {
-                    if (entries.any { it.tmdbId == next.id && it.mediaType == "movie" }) return@synchronized
+                    val updated = HistoryLogic.applySequel(entries, next, System.currentTimeMillis()) ?: return@synchronized
                     Log.d(PythonBridge.TAG, "WatchHistory: sequel of $movieId is ${next.title}")
-                    entries = (listOf(
-                        WatchEntry(
-                            tmdbId = next.id, mediaType = "movie", title = next.title, originalTitle = next.originalTitle,
-                            year = next.year, posterPath = next.posterPath, backdropPath = next.backdropPath,
-                            season = null, episode = null, positionMs = 0, durationMs = 0,
-                            updatedAt = System.currentTimeMillis(), upNext = true,
-                        ),
-                    ) + entries).take(MAX_ENTRIES)
+                    entries = updated
                     persist()
                 }
             } catch (t: Throwable) {
@@ -211,10 +138,20 @@ object WatchHistory {
         }
     }
 
-    @Synchronized
-    fun remove(tmdbId: Int, mediaType: String) {
-        entries = entries.filterNot { it.tmdbId == tmdbId && it.mediaType == mediaType }
-        persist()
+    private fun setEpisode(key: String, progress: Float) {
+        val m = HistoryLogic.withEpisode(episodes, key, progress)
+        episodes = m
+        val f = episodesFile ?: return
+        val json = JSONObject(m as Map<*, *>).toString()
+        io.execute {
+            try {
+                val tmp = File(f.parentFile, f.name + ".tmp")
+                tmp.writeText(json)
+                if (!tmp.renameTo(f)) { f.writeText(json); tmp.delete() }
+            } catch (t: Throwable) {
+                Log.w(PythonBridge.TAG, "WatchHistory: episodes write failed", t)
+            }
+        }
     }
 
     private fun persist() {

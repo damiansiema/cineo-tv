@@ -106,3 +106,37 @@ fun sortSources(sources: List<StreamSource>): List<StreamSource> = sources.sorte
         .thenBy { it.title.lowercase() }
         .thenBy { it.url }
 )
+
+/**
+ * Final subtitles for the whole list: "<provider lowercase> #N". Providers that
+ * already number their sources ("Name #5 (embed)") keep that number;
+ * the others get sequential numbers per provider in list order ("name #1");
+ * "(embed)" markers are carried over.
+ */
+internal fun sourceSubtitles(streams: List<StreamSource>): List<String> {
+    val counters = HashMap<String, Int>()
+    return streams.map { src ->
+        val prov = src.provider.ifBlank {
+            src.providerId.removePrefix("ext:").ifBlank { "źródło" }
+        }
+        val name = prov.lowercase()
+        val numbered = Regex("#\\s*([0-9]+)").find(src.title)
+        val num = numbered?.groupValues?.get(1)
+            ?: counters.merge(name, 1, Int::plus)?.toString()
+            ?: "1"
+        val embedTag = if (Regex("\\(embed\\)").containsMatchIn(src.title)) " (embed)" else ""
+        "$name #$num$embedTag"
+    }
+}
+
+/** Turns raw provider exceptions into something a human can act on. */
+internal fun humanizeProviderError(raw: String): String {
+    val e = raw.lowercase()
+    return when {
+        listOf("login", "logowan", "zalog", "hasł", "haslo", "password", "credential", "unauthor", "401", "403", "brak danych")
+            .any { it in e } -> "Brak logowania lub odmowa dostępu. Skonfiguruj dane (⚙) w ekranie Dostawcy."
+        "timeout" in e -> "Przekroczono czas oczekiwania."
+        listOf("host", "resolveurl", "hoster").any { it in e } -> "Błąd hostera: " + raw.lines().first().take(110)
+        else -> raw.lines().first().take(140)
+    }
+}

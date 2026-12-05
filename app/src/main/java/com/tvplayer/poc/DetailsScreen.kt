@@ -1,6 +1,19 @@
 package com.tvplayer.poc
 
 import android.util.Log
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalContext
+import com.tvplayer.poc.ui.GlassButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,9 +69,18 @@ import com.tvplayer.poc.ui.Typo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-/** [onPlay] gets season/episode for series (both null for movies). */
+/**
+ * [onPlay] gets season/episode for series (both null for movies). Below the main info (scroll down): cast
+ * ([onPerson]) and similar titles ([onItem]).
+ */
 @Composable
-fun DetailsScreen(movie: Movie, onPlay: (Movie, Int?, Int?) -> Unit, onBack: () -> Unit) {
+fun DetailsScreen(
+    movie: Movie,
+    onPlay: (Movie, Int?, Int?) -> Unit,
+    onBack: () -> Unit,
+    onItem: (Movie) -> Unit = {},
+    onPerson: (CastMember) -> Unit = {},
+) {
     BackHandler(onBack = onBack)
     var full by remember { mutableStateOf(movie) }
     LaunchedEffect(movie.id) {
@@ -70,8 +92,15 @@ fun DetailsScreen(movie: Movie, onPlay: (Movie, Int?, Int?) -> Unit, onBack: () 
             }
             .onFailure { Log.w(PythonBridge.TAG, "DetailsScreen: TMDb details failed for tmdb_id=${movie.id}", it) }
     }
+    var extras by remember { mutableStateOf<Tmdb.Extras?>(null) }
+    LaunchedEffect(movie.id) {
+        runCatching { Tmdb.extras(movie) }
+            .onSuccess { extras = it }
+            .onFailure { if (it is CancellationException) throw it else Log.w(PythonBridge.TAG, "DetailsScreen: extras failed", it) }
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val actions: @Composable () -> Unit = { DetailActions(movie, extras?.trailerKey) }
 
     Box(Modifier.fillMaxSize().background(Ink.Base)) {
         AsyncImage(
@@ -84,12 +113,92 @@ fun DetailsScreen(movie: Movie, onPlay: (Movie, Int?, Int?) -> Unit, onBack: () 
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Base, 0.45f to Ink.Base.copy(alpha = 0.92f), 1f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Ink.Base.copy(alpha = 0.96f))))
 
-        if (movie.isTv) SeriesDetails(movie, full, focus, onPlay) else MovieDetails(movie, full, focus, onPlay)
+        // one screen of main info; cast and similar titles below it (focus moving down scrolls them in)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val screen = maxHeight
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Box(Modifier.fillMaxWidth().height(screen)) {
+                    if (movie.isTv) SeriesDetails(movie, full, focus, onPlay, actions) else MovieDetails(movie, full, focus, onPlay, actions)
+                }
+                extras?.let { DetailExtras(it, onItem, onPerson) }
+            }
+        }
+    }
+}
+
+/** "Zwiastun" (when TMDb has one) and "Moja lista" next to the play button. */
+@Composable
+private fun DetailActions(movie: Movie, trailerKey: String?) {
+    val context = LocalContext.current
+    if (trailerKey != null) {
+        Spacer(Modifier.width(12.dp))
+        GlassButton("Zwiastun", { openTrailer(context, trailerKey) })
+    }
+    Spacer(Modifier.width(12.dp))
+    GlassButton(if (MyList.contains(movie)) "✓  Na mojej liście" else "+  Moja lista", { MyList.toggle(movie) })
+}
+
+/** Opens the trailer in the YouTube app (or any app / browser that handles the link). */
+private fun openTrailer(context: Context, key: String) {
+    val app = Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$key")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$key")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(app)
+    } catch (e: ActivityNotFoundException) {
+        try {
+            context.startActivity(web)
+        } catch (e2: ActivityNotFoundException) {
+            Toast.makeText(context, "Zainstaluj YouTube, aby obejrzeć zwiastun", Toast.LENGTH_LONG).show()
+        }
     }
 }
 
 @Composable
-private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPlay: (Movie, Int?, Int?) -> Unit) {
+private fun DetailExtras(extras: Tmdb.Extras, onItem: (Movie) -> Unit, onPerson: (CastMember) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Ink.Base).padding(bottom = 48.dp)) {
+        if (extras.cast.isNotEmpty()) {
+            Text("OBSADA", style = Typo.Overline, modifier = Modifier.padding(start = 56.dp, top = 8.dp))
+            LazyRow(
+                overscrollEffect = null,
+                contentPadding = PaddingValues(start = 52.dp, end = 48.dp, top = 12.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                items(extras.cast, key = { it.id }, contentType = { "person" }) { p -> PersonCard(p, onClick = { onPerson(p) }) }
+            }
+        }
+        if (extras.similar.isNotEmpty()) {
+            Text("PODOBNE", style = Typo.Overline, modifier = Modifier.padding(start = 56.dp, top = 12.dp))
+            LazyRow(
+                overscrollEffect = null,
+                contentPadding = PaddingValues(start = 52.dp, end = 48.dp, top = 12.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                items(extras.similar, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { m ->
+                    PosterCard(m, onClick = { onItem(m) }, width = 140.dp, typeBadge = true)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersonCard(p: CastMember, onClick: () -> Unit) {
+    Column(Modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        TvCard(onClick, Modifier.size(110.dp), radius = 55.dp) {
+            if (p.profileUrl != null) {
+                TileImage(p.profileUrl, p.name, 110.dp, 110.dp, Modifier.fillMaxSize().clip(CircleShape))
+            } else {
+                Box(Modifier.fillMaxSize(), Alignment.Center) { Text(p.name.take(1), style = Typo.Headline) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(p.name, style = Typo.Label.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (p.character.isNotBlank()) Text(p.character, style = Typo.Caption.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPlay: (Movie, Int?, Int?) -> Unit, actions: @Composable () -> Unit) {
     Row(Modifier.fillMaxSize().padding(horizontal = 56.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 48.dp)) {
             Text("FILM", style = Typo.Overline)
@@ -104,7 +213,10 @@ private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPla
             Spacer(Modifier.height(20.dp))
             Text(movie.overview.ifBlank { "Brak opisu w języku polskim." }, style = Typo.BodySecondary, maxLines = 6, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(32.dp))
-            LiquidButton("Odtwórz", { onPlay(full, null, null) }, Modifier.focusRequester(focus))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LiquidButton("Odtwórz", { onPlay(full, null, null) }, Modifier.focusRequester(focus))
+                actions()
+            }
         }
         if (movie.posterUrl != null) {
             AsyncImage(
@@ -121,9 +233,11 @@ private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPla
 
 /** Series: Season chips -> episode cards (Apple TV style) -> sources for the chosen episode. */
 @Composable
-private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPlay: (Movie, Int?, Int?) -> Unit) {
-    var season by remember { mutableIntStateOf(1) }
-    var episode by remember { mutableIntStateOf(1) }
+private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPlay: (Movie, Int?, Int?) -> Unit, actions: @Composable () -> Unit) {
+    // start where the user is in this series ("Kontynuuj oglądanie"), otherwise at S1E1
+    val resume = remember(movie.id) { WatchHistory.entries.firstOrNull { it.isTv && it.tmdbId == movie.id } }
+    var season by remember { mutableIntStateOf(resume?.season ?: 1) }
+    var episode by remember { mutableIntStateOf(resume?.episode ?: 1) }
     // pick the first real season once TMDb told us which exist
     LaunchedEffect(full.seasons) {
         if (full.seasons.isNotEmpty() && full.seasons.none { it.number == season }) { season = full.seasons.first().number; episode = 1 }
@@ -165,7 +279,10 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(620.dp),
         )
         Spacer(Modifier.height(10.dp))
-        LiquidButton("Odtwórz  S%d · O%d".format(season, episode), { onPlay(full, season, episode) }, Modifier.focusRequester(focus))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LiquidButton("Odtwórz  S%d · O%d".format(season, episode), { onPlay(full, season, episode) }, Modifier.focusRequester(focus))
+            actions()
+        }
 
         Spacer(Modifier.height(12.dp))
         Text("SEZON", style = Typo.Overline)
@@ -190,7 +307,11 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
             eps.isEmpty() -> Text("Brak odcinków w tym sezonie.", style = Typo.BodySecondary)
             else -> LazyRow(overscrollEffect = null, contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 itemsIndexed(eps, key = { _, e -> "$season:${e.number}" }, contentType = { _, _ -> "episode" }) { _, e ->
-                    EpisodeCard(e, selected = e.number == episode, onClick = { episode = e.number; onPlay(full, season, e.number) })
+                    EpisodeCard(
+                        e, selected = e.number == episode,
+                        progress = WatchHistory.episodes[WatchHistory.episodeKey(movie.id, season, e.number)],
+                        onClick = { episode = e.number; onPlay(full, season, e.number) },
+                    )
                 }
             }
         }
@@ -198,7 +319,7 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
 }
 
 @Composable
-private fun EpisodeCard(e: Episode, selected: Boolean, onClick: () -> Unit) {
+private fun EpisodeCard(e: Episode, selected: Boolean, progress: Float?, onClick: () -> Unit) {
     TvCard(onClick, Modifier.width(196.dp), radius = 12.dp) {
         Column {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Ink.SurfaceHigh)) {
@@ -206,6 +327,14 @@ private fun EpisodeCard(e: Episode, selected: Boolean, onClick: () -> Unit) {
                     TileImage(e.stillUrl, e.name, 196.dp, 110.dp, Modifier.fillMaxSize())
                 }
                 GlassTag("O${e.number}", Modifier.align(Alignment.TopStart).padding(7.dp), accent = if (selected) Ink.AccentSoft else null)
+                if (progress != null && progress >= WatchHistory.FINISHED_FRACTION) {
+                    GlassTag("✓ obejrzany", Modifier.align(Alignment.TopEnd).padding(7.dp), accent = Ink.Success)
+                } else if (progress != null && progress > 0.01f) {
+                    // started: thin progress bar along the bottom of the still
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.22f))) {
+                        Box(Modifier.fillMaxWidth(progress).height(4.dp).background(Ink.Accent))
+                    }
+                }
             }
             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                 Text(e.name.ifBlank { "Odcinek ${e.number}" }, style = Typo.Label.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)

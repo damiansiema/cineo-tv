@@ -87,6 +87,10 @@ private const val SEEK_STEP_MS = 10_000L
 private const val SEEK_BIG_STEP_MS = 30_000L
 private const val OVERLAY_HIDE_MS = 4_000L
 private const val PROGRESS_SAVE_MS = 7_000L
+/** Series only: the next-episode card shows this long before the end and counts down [NEXT_COUNTDOWN_S]. */
+private const val NEXT_CARD_BEFORE_END_MS = 30_000L
+private const val NEXT_LOOKUP_BEFORE_END_MS = 3 * 60_000L
+private const val NEXT_COUNTDOWN_S = 10
 
 private fun fmt(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
@@ -110,7 +114,13 @@ private fun describeError(e: PlaybackException): String {
 @OptIn(UnstableApi::class)
 @Composable
 /** [info] = what is being played (title/season/episode); null for the Debug test stream (no title, no history). */
-fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) {
+fun PlayerScreen(
+    source: StreamSource,
+    info: PlaybackInfo?,
+    onBack: () -> Unit,
+    /** Series: go to the given season / episode (the countdown at the end of an episode). */
+    onNextEpisode: ((Int, Int) -> Unit)? = null,
+) {
     // English source without provider subtitles: look up Polish ones first (<= 4 s, silent on failure)
     val wantAuto = source.subtitles.isEmpty() && isEnglishSource(source.language)
     val auto by produceState<List<SubtitleTrack>?>(if (wantAuto) null else emptyList(), source) {
@@ -122,12 +132,18 @@ fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) 
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { Spinner(size = 44.dp) }
         return
     }
-    PlayerContent(source.copy(subtitles = source.subtitles + ready), ready.mapNotNull { Uri.parse(it.url).host }.toSet(), info, onBack)
+    PlayerContent(source.copy(subtitles = source.subtitles + ready), ready.mapNotNull { Uri.parse(it.url).host }.toSet(), info, onBack, onNextEpisode)
 }
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun PlayerContent(source: StreamSource, autoSubtitleHosts: Set<String>, info: PlaybackInfo?, onBack: () -> Unit) {
+private fun PlayerContent(
+    source: StreamSource,
+    autoSubtitleHosts: Set<String>,
+    info: PlaybackInfo?,
+    onBack: () -> Unit,
+    onNextEpisode: ((Int, Int) -> Unit)?,
+) {
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
     val player = remember(source, attempt) {
@@ -173,6 +189,13 @@ private fun PlayerContent(source: StreamSource, autoSubtitleHosts: Set<String>, 
     var textTracks by remember(player) { mutableStateOf<List<TextOption>>(emptyList()) }
     var interaction by remember { mutableIntStateOf(0) }
     var overlayVisible by remember { mutableStateOf(true) }
+    // series: the next-episode countdown at the end of an episode
+    val isEpisode = info?.movie?.isTv == true && info.season != null && info.episode != null
+    var nextEpisode by remember(player) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var nextLookedUp by remember(player) { mutableStateOf(false) }
+    var nextCancelled by remember(player) { mutableStateOf(false) }
+    var countdown by remember(player) { mutableIntStateOf(NEXT_COUNTDOWN_S) }
+    var played by remember(player) { mutableStateOf(false) }
 
     /** Writes the current position to the watch history (ignored by WatchHistory until >= 5 s watched). */
     fun saveProgress() {
@@ -185,6 +208,8 @@ private fun PlayerContent(source: StreamSource, autoSubtitleHosts: Set<String>, 
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+                // the source works: start it again next time ("Kontynuuj oglądanie", next episode)
+                if (playing && !played) { played = true; info?.let { SourceMemory.remember(it.movie, source) } }
                 if (!playing) saveProgress() // pause, end of stream, buffering
             }
             override fun onPlaybackStateChanged(state: Int) {
@@ -236,13 +261,43 @@ private fun PlayerContent(source: StreamSource, autoSubtitleHosts: Set<String>, 
             overlayVisible = false
         }
     }
+    val remaining = if (duration > 0) duration - position else Long.MAX_VALUE
+    // look up the next episode near the end (once), then show the countdown card for the last seconds
+    LaunchedEffect(player, remaining <= NEXT_LOOKUP_BEFORE_END_MS || ended) {
+        if (!isEpisode || onNextEpisode == null || nextLookedUp || !(remaining <= NEXT_LOOKUP_BEFORE_END_MS || ended)) return@LaunchedEffect
+        nextLookedUp = true
+        nextEpisode = try {
+            Tmdb.nextEpisode(info!!.movie.id, info.season!!, info.episode!!)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            nextLookedUp = false
+            throw e
+        } catch (t: Throwable) {
+            Log.w(PythonBridge.TAG, "Player: next episode lookup failed", t)
+            null
+        }
+    }
+    val nextCard = NextEpisodeRules.showCard(nextEpisode != null, nextCancelled, error != null, remaining, ended, NEXT_CARD_BEFORE_END_MS)
+    LaunchedEffect(nextCard) {
+        if (!nextCard) { countdown = NEXT_COUNTDOWN_S; return@LaunchedEffect }
+        while (countdown > 0) { delay(1000); countdown-- }
+        nextEpisode?.let { (s, e) -> onNextEpisode?.invoke(s, e) }
+    }
+
     BackHandler(onBack = onBack)
+    BackHandler(enabled = nextCard) { nextCancelled = true }
 
     val rootFocus = remember { FocusRequester() }
     val errorFocus = remember { FocusRequester() }
-    LaunchedEffect(error) {
+    val nextFocus = remember { FocusRequester() }
+    LaunchedEffect(error, nextCard) {
         withFrameNanos { }
-        runCatching { if (error != null) errorFocus.requestFocus() else rootFocus.requestFocus() }
+        runCatching {
+            when {
+                error != null -> errorFocus.requestFocus()
+                nextCard -> nextFocus.requestFocus()
+                else -> rootFocus.requestFocus()
+            }
+        }
     }
 
     fun togglePlay() {
@@ -280,7 +335,8 @@ private fun PlayerContent(source: StreamSource, autoSubtitleHosts: Set<String>, 
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { e ->
-                if (error != null || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // a panel with buttons is open: let focus move between its buttons
+                if (error != null || nextCard || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (e.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> { togglePlay(); true }
                     Key.MediaPlay -> { interaction++; player.play(); true }
@@ -319,6 +375,21 @@ private fun PlayerContent(source: StreamSource, autoSubtitleHosts: Set<String>, 
             modifier = Modifier.fillMaxSize(),
         ) {
             ControlsOverlay(info?.heading ?: source.title, source, position, duration, buffered, isPlaying, ended, textTracks, ::cycleSubtitles)
+        }
+
+        if (nextCard) {
+            val (ns, ne) = nextEpisode!!
+            Panel(Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 120.dp).width(420.dp)) {
+                Text("NASTĘPNY ODCINEK", style = Typo.Overline)
+                Spacer(Modifier.height(6.dp))
+                Text("S${ns}E$ne  ·  za $countdown s", style = Typo.Headline)
+                Spacer(Modifier.height(14.dp))
+                Row {
+                    TvButton("Odtwórz teraz", { onNextEpisode?.invoke(ns, ne) }, Modifier.focusRequester(nextFocus), kind = ButtonKind.Primary)
+                    Spacer(Modifier.width(12.dp))
+                    TvButton("Anuluj", { nextCancelled = true })
+                }
+            }
         }
 
         if (buffering && error == null) {

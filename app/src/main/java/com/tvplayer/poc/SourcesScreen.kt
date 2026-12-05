@@ -62,6 +62,8 @@ class SourcesHolder {
     var focusIndex by mutableIntStateOf(0)
     var searchToken by mutableIntStateOf(0)   // bump to search again
     var loadedToken: Int = -1
+    /** The remembered source was tried once already (going back from the player shows the list, no second try). */
+    var autoTried = false
     val listState = LazyListState()
 }
 
@@ -74,6 +76,8 @@ fun SourcesScreen(
     onSelect: (StreamSource) -> Unit,
     onOpenProviders: () -> Unit,
     onBack: () -> Unit,
+    /** Start the source that played last time for this title right away, when its provider offers it again. */
+    autoPick: Boolean = false,
 ) {
     // Card headlines: movie title (movies) or title + S{se}E{ep} (series), e.g. "Mentalista S1E1".
     // Same for every source card of this movie; provider numbering goes to the subtitle.
@@ -114,8 +118,36 @@ fun SourcesScreen(
         }
     }
 
+    /** Plays a source: directly, or after the provider's resolve step (one at a time). */
+    fun play(src: StreamSource) {
+        if (resolving != null) return // block repeated clicks while resolving
+        resolveError = null
+        if (!src.needsResolve) {
+            onSelect(src)
+            return
+        }
+        resolving = src
+        scope.launch {
+            try {
+                onSelect(PythonBridge.resolve(src, paths))
+            } catch (t: Throwable) {
+                resolveError = "Nie udało się rozwiązać źródła (${src.provider}): " +
+                    (t.message ?: t.toString()).lines().first().take(200)
+            }
+            resolving = null
+        }
+    }
+
     val r = holder.result
     val searching = r == null && holder.failure == null
+
+    LaunchedEffect(r) {
+        if (!autoPick || r == null || holder.autoTried) return@LaunchedEffect
+        holder.autoTried = true
+        val src = SourceMemory.choose(SourceMemory.last(movie), r.streams) ?: return@LaunchedEffect
+        Log.d(PythonBridge.TAG, "SourcesScreen: auto-starting remembered source ${src.providerId} / ${src.host}")
+        play(src)
+    }
 
     Column(Modifier.fillMaxSize().background(Ink.Base).padding(horizontal = 56.dp, vertical = 32.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -178,24 +210,7 @@ fun SourcesScreen(
                             TvButton("Otwórz Dostawców", onOpenProviders, kind = ButtonKind.Primary)
                         }
                     } else {
-                        SourceList(res.streams, holder, seriesNote = movie.isTv, headline = headline, enabled = resolving == null) { src ->
-                            if (resolving != null) return@SourceList // block repeated clicks while resolving
-                            resolveError = null
-                            if (!src.needsResolve) {
-                                onSelect(src)
-                            } else {
-                                resolving = src
-                                scope.launch {
-                                    try {
-                                        onSelect(PythonBridge.resolve(src, paths))
-                                    } catch (t: Throwable) {
-                                        resolveError = "Nie udało się rozwiązać źródła (${src.provider}): " +
-                                            (t.message ?: t.toString()).lines().first().take(200)
-                                    }
-                                    resolving = null
-                                }
-                            }
-                        }
+                        SourceList(res.streams, holder, seriesNote = movie.isTv, headline = headline, enabled = resolving == null) { src -> play(src) }
                     }
                 }
                 // ---- right: provider errors, kept apart from playable sources ----
@@ -308,28 +323,6 @@ private fun SourceRow(
     }
 }
 
-/**
- * Final subtitles for the whole list: "<provider lowercase> #N". Providers that
- * already number their sources ("Name #5 (embed)") keep that number;
- * the others get sequential numbers per provider in list order ("name #1");
- * "(embed)" markers are carried over.
- */
-internal fun sourceSubtitles(streams: List<StreamSource>): List<String> {
-    val counters = HashMap<String, Int>()
-    return streams.map { src ->
-        val prov = src.provider.ifBlank {
-            src.providerId.removePrefix("ext:").ifBlank { "źródło" }
-        }
-        val name = prov.lowercase()
-        val numbered = Regex("#\\s*([0-9]+)").find(src.title)
-        val num = numbered?.groupValues?.get(1)
-            ?: counters.merge(name, 1, Int::plus)?.toString()
-            ?: "1"
-        val embedTag = if (Regex("\\(embed\\)").containsMatchIn(src.title)) " (embed)" else ""
-        "$name #$num$embedTag"
-    }
-}
-
 @Composable
 private fun ErrorBanner(message: String) {
     Row(
@@ -341,18 +334,6 @@ private fun ErrorBanner(message: String) {
         Text("⚠", style = Typo.Label, color = Ink.Danger)
         Spacer(Modifier.width(10.dp))
         Text(message, style = Typo.Label, color = Ink.Danger, maxLines = 3, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** Turns raw provider exceptions into something a human can act on. */
-internal fun humanizeProviderError(raw: String): String {
-    val e = raw.lowercase()
-    return when {
-        listOf("login", "logowan", "zalog", "hasł", "haslo", "password", "credential", "unauthor", "401", "403", "brak danych")
-            .any { it in e } -> "Brak logowania lub odmowa dostępu. Skonfiguruj dane (⚙) w ekranie Dostawcy."
-        "timeout" in e -> "Przekroczono czas oczekiwania."
-        listOf("host", "resolveurl", "hoster").any { it in e } -> "Błąd hostera: " + raw.lines().first().take(110)
-        else -> raw.lines().first().take(140)
     }
 }
 

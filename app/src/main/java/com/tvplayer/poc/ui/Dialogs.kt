@@ -16,6 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.runtime.remember
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.window.DialogProperties
 
 /**
@@ -28,7 +34,15 @@ fun TvDialog(onDismiss: () -> Unit, width: Dp = 620.dp, content: @Composable Col
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
-        Box(Modifier.fillMaxSize().background(Ink.Scrim), contentAlignment = Alignment.Center) {
+        // the press that opened the dialog (OK held on a card) must not click the dialog's first button
+        val gate = remember { FreshPressGate() }
+        Box(
+            Modifier.fillMaxSize().background(Ink.Scrim).onPreviewKeyEvent { e ->
+                val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+                ok && !gate.allow(e.type == KeyEventType.KeyDown, e.nativeKeyEvent.repeatCount)
+            },
+            contentAlignment = Alignment.Center,
+        ) {
             Column(
                 Modifier
                     .width(width)

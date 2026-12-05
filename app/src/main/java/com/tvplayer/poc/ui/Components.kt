@@ -132,6 +132,8 @@ fun TvCard(
     radius: Dp = 14.dp,
     focusedScale: Float = 1f, // focus = white rim only, no scaling (no bounce)
     enabled: Boolean = true,
+    /** Long press of OK (or the remote's Menu key): context actions. */
+    onLongClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
@@ -140,12 +142,35 @@ fun TvCard(
     val rim by animateFloatAsState(if (focused) 1f else 0f, FocusTween, label = "cardRim")
     val edgeBrush = remember { glassEdgeBrush(0.7f) }
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val longPress = remember { LongPress() }
     Box(
         modifier
             .onFocusChanged { focused = it.hasFocus || it.isFocused }
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
             .background(if (focused) Ink.SurfaceHigh else Ink.Surface)
+            .let { m ->
+                if (onLongClick == null) return@let m
+                // OK held: our own detection on the raw key events (one action per press, see LongPress)
+                m.onFocusChanged { if (!it.hasFocus) longPress.cancel() }
+                    .onPreviewKeyEvent { e ->
+                        val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+                        when {
+                            !enabled -> false
+                            e.key == Key.Menu -> { if (e.type == KeyEventType.KeyUp) onLongClick(); true }
+                            !ok -> false
+                            e.type == KeyEventType.KeyDown -> {
+                                if (longPress.down(e.nativeKeyEvent.repeatCount, e.nativeKeyEvent.eventTime) == LongPress.Action.LONG_CLICK) onLongClick()
+                                true
+                            }
+                            e.type == KeyEventType.KeyUp -> {
+                                if (longPress.up() == LongPress.Action.CLICK) onClick()
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+            }
             .clickable(interactionSource = interaction, indication = null) { if (enabled) onClick() },
     ) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.tv.material3.LocalContentColor provides Ink.TextPrimary) {

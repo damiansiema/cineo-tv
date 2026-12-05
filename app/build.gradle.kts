@@ -96,6 +96,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.tv.foundation)
     implementation(libs.androidx.tv.material)
+    implementation(libs.androidx.tvprovider)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.junit)
     testImplementation(libs.org.json) // android.jar stubs org.json in unit tests
