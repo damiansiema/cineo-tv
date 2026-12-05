@@ -142,12 +142,12 @@ def list_providers(external_providers_dir, config_path=None):
 
 
 def _needs_config(provider_id, directory=None):
-    """A provider that reads login/password declares it by using the module attribute CREDENTIALS_FILE;
+    """A provider that reads login/password declares it by using the module attribute CREDENTIALS (or CREDENTIALS_FILE);
     the UI then shows a gear icon for it. Detected from the source text (the module is not executed)."""
     try:
         if provider_id.startswith("ext:") and directory:
             with open(os.path.join(directory, provider_id[4:] + ".py"), "r", encoding="utf-8") as f:
-                return "CREDENTIALS_FILE" in f.read()
+                return "CREDENTIALS" in f.read()  # CREDENTIALS or CREDENTIALS_FILE
     except Exception:
         pass
     return False
@@ -257,8 +257,8 @@ def install_provider_from_url(url, external_providers_dir):
     try:
         from urllib.parse import urlparse
         import requests
-        if urlparse(url).scheme not in ("http", "https"):
-            raise ValueError("URL must start with http:// or https://")
+        if urlparse(url).scheme != "https":
+            raise ValueError("only https:// URLs are allowed (plain http can be modified in transit)")
         fname = _safe_filename(urlparse(url).path)
         r = requests.get(url, timeout=15, headers={"User-Agent": "TvPlayerPoc/1.0"})
         r.raise_for_status()
@@ -300,13 +300,31 @@ def install_provider_from_text(filename, source, external_providers_dir):
         return json.dumps({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
 
 
-def delete_provider(filename, external_providers_dir):
+def _write_json_atomic(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def delete_provider(filename, external_providers_dir, config_path=None, credentials_path=None):
+    """Delete an external provider file and forget its "disabled" flag and stored credentials."""
     try:
         fname = _safe_filename(filename)
         path = os.path.join(external_providers_dir, fname)
         if not os.path.isfile(path):
             raise FileNotFoundError(fname)
         os.remove(path)
+        name = fname[:-3]
+        if config_path and os.path.isfile(config_path):
+            disabled = _load_disabled(config_path)
+            left = {d for d in disabled if not _is_disabled({d}, "ext:" + name)}
+            if left != disabled:
+                _write_json_atomic(config_path, {"disabled": sorted(left)})
+        if credentials_path and os.path.isfile(credentials_path):
+            creds = _read_credentials(credentials_path)
+            if creds.pop(name, None) is not None:
+                _write_json_atomic(credentials_path, creds)
         return json.dumps({"ok": True, "filename": fname})
     except Exception as e:
         return json.dumps({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
@@ -316,6 +334,28 @@ def delete_provider(filename, external_providers_dir):
 # Dynamic providers
 # ---------------------------------------------------------------------------
 PROVIDER_TIMEOUT = 10  # seconds, shared deadline for all providers (they run in parallel)
+REQUESTS_DEFAULT_TIMEOUT = 8  # seconds, applied to every `requests` call made without an explicit timeout
+
+
+def _install_requests_default_timeout():
+    """Python threads cannot be killed: a provider stuck in requests.get() without a timeout would keep its
+    worker thread (and the connection) alive forever after find_streams() gave up on it. Give every
+    `requests` call that has no timeout a default one, so stuck providers end on their own."""
+    try:
+        import requests
+    except Exception:
+        return
+    if getattr(requests.Session.request, "_cineo_default_timeout", False):
+        return
+    original = requests.Session.request
+
+    def request(self, method, url, **kwargs):
+        if kwargs.get("timeout") is None:
+            kwargs["timeout"] = REQUESTS_DEFAULT_TIMEOUT
+        return original(self, method, url, **kwargs)
+
+    request._cineo_default_timeout = True
+    requests.Session.request = request
 
 
 def _load_builtin_providers(errors, skip=(), skipped=None, credentials_path=None):
@@ -335,8 +375,8 @@ def _load_builtin_providers(errors, skip=(), skipped=None, credentials_path=None
         except Exception as e:
             errors.append({"provider": mod.name, "error": "load: %s: %s" % (type(e).__name__, e),
                            "traceback": traceback.format_exc()})
-    for _, mod in found:
-        _expose_credentials(mod, credentials_path)
+    for name, mod in found:
+        _expose_credentials(mod, credentials_path, name)
     return found
 
 
@@ -361,17 +401,22 @@ def _load_external_providers(directory, errors, skip=(), skipped=None, credentia
         except Exception as e:
             errors.append({"provider": "ext:" + name, "error": "load: %s: %s" % (type(e).__name__, e),
                            "traceback": traceback.format_exc()})
-    for _, mod in found:
-        _expose_credentials(mod, credentials_path)
+    for name, mod in found:
+        _expose_credentials(mod, credentials_path, name)
     return found
 
 
-def _expose_credentials(mod, credentials_path):
-    """Providers read login/password through module attr CREDENTIALS_FILE (optional;
-    modules that don't declare/use it are unaffected)."""
+def _expose_credentials(mod, credentials_path, provider_id=None):
+    """Providers read login/password through module attributes (optional; modules that don't use them are
+    unaffected):
+      CREDENTIALS      - dict with ONLY this provider's entry ({"login": ..., "password": ...} or {}); preferred
+      CREDENTIALS_FILE - path of the shared credentials file (kept for older providers)"""
     if credentials_path:
         try:
             setattr(mod, "CREDENTIALS_FILE", credentials_path)
+            key = (provider_id or "")[4:] if (provider_id or "").startswith("ext:") else (provider_id or "")
+            entry = _read_credentials(credentials_path).get(key) if key else None
+            setattr(mod, "CREDENTIALS", dict(entry) if isinstance(entry, dict) else {})
         except Exception:
             pass
 
@@ -449,6 +494,7 @@ def find_streams(tmdb_id, imdb_id, title, original_title, year, media_type, exte
         _log("find_streams: external_providers_dir=%r config_path=%r" % (external_providers_dir, config_path))
         errors = result["errors"]
         skipped = result["skipped"]
+        _install_requests_default_timeout()
         disabled = _load_disabled(config_path)
         _log("find_streams: disabled in config = %s" % sorted(disabled))
         _log("find_streams: builtin available = %s" % _builtin_names())
@@ -557,7 +603,8 @@ def resolve_stream(provider_name, source_json, external_providers_dir, timeout=1
              % (provider_name, timeout, source.get("title"), source.get("url"), source.get("resolve_data")))
         t0 = time.time()
         mod = _load_provider_module(provider_name, external_providers_dir)
-        _expose_credentials(mod, _credentials_path_hint(external_providers_dir))
+        _install_requests_default_timeout()
+        _expose_credentials(mod, _credentials_path_hint(external_providers_dir), provider_name)
         fn = _resolve_fn(mod)
         executor = ThreadPoolExecutor(max_workers=1)
         fut = executor.submit(fn, dict(source))

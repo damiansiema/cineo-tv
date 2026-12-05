@@ -55,6 +55,12 @@ object Updater {
     /** [onResult] gets a status line (manual check only). */
     fun check(manual: Boolean, onResult: (String) -> Unit = {}) {
         if (checking || ui is UpdateUi.Downloading) return
+        // A build from Android Studio is signed with the developer's own debug key, and Android refuses to install
+        // the Releases APK (release key) over it ("conflicts with an existing package"). Don't offer it.
+        if (BuildConfig.DEBUG) {
+            if (manual) onResult("Wersja deweloperska (debug): aktualizacje z GitHub Releases są wyłączone")
+            return
+        }
         checking = true
         scope.launch {
             try {

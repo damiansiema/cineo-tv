@@ -57,7 +57,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -105,8 +105,9 @@ fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) 
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
     val player = remember(source, attempt) {
-        val dataSourceFactory = DefaultHttpDataSource.Factory()
-            .setAllowCrossProtocolRedirects(true)
+        // the app's shared OkHttp client: IPv4-first DNS (broken IPv6 on some TV boxes) and one connection pool;
+        // OkHttp follows http <-> https redirects by default
+        val dataSourceFactory = OkHttpDataSource.Factory(Net.client)
             .setDefaultRequestProperties(source.headers)
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))

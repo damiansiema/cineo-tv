@@ -13,7 +13,7 @@ data class ProviderInfo(
     val type: String, // "builtin" | "external"
     val filename: String,
     val enabled: Boolean,
-    val requiresConfig: Boolean = false, // gear icon: needs login/password (declared by the plugin via CREDENTIALS_FILE)
+    val requiresConfig: Boolean = false, // gear icon: needs login/password (declared by the plugin via CREDENTIALS / CREDENTIALS_FILE)
 )
 
 class ProviderPaths(filesDir: File) {
@@ -22,6 +22,26 @@ class ProviderPaths(filesDir: File) {
     val credentialsFile = File(filesDir, "provider_credentials.json")
     /** Added repository URLs (`{"repos": [...]}`), used by "Aktualizuj". */
     val reposFile = File(filesDir, "providers_repos.json")
+    /** What is installed from repositories: `{"<file>.py": {"version": 3, "sha256": "...", "repo": "https://..."}}`. */
+    val installedFile = File(filesDir, "providers_installed.json")
+}
+
+/** Writes through a temp file and a rename, so a reader never sees a half-written file. */
+internal fun File.writeTextAtomic(text: String) {
+    val tmp = File(path + ".tmp")
+    tmp.writeText(text)
+    if (!tmp.renameTo(this)) {
+        writeText(text)
+        tmp.delete()
+    }
+}
+
+internal fun sha256Hex(bytes: ByteArray): String =
+    java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+/** Only https: over plain http anyone on the network path (Wi-Fi, router, ISP) could swap the plugin code. */
+internal fun requireHttps(url: String) {
+    if (!url.startsWith("https://", ignoreCase = true)) error("Dozwolone są tylko adresy https:// ($url)")
 }
 
 private suspend fun callRunner(fn: String, vararg args: Any?): JSONObject = withContext(Dispatchers.IO) {
@@ -64,7 +84,10 @@ object ProviderManager {
         Log.d("TVPlayer", "ProviderManager.setEnabled saved; config now: ${p.configFile.readText()}")
     }
 
-    /** Short domain / URL typed with the remote -> full URL: trim, add https://, add /repo.json unless it ends in .json / .py. */
+    /**
+     * Short domain / URL typed with the remote -> full URL: trim, add https://, add /repo.json unless it ends in .json / .py.
+     * An explicit http:// is kept as typed, so that [install] can reject it with a clear message.
+     */
     fun normalizeUrl(input: String): String {
         var u = input.trim()
         if (u.isEmpty()) return u
@@ -81,6 +104,7 @@ object ProviderManager {
      */
     suspend fun install(p: ProviderPaths, input: String): String {
         val url = normalizeUrl(input)
+        requireHttps(url)
         if (!url.lowercase().endsWith(".json")) {
             return "Zainstalowano: " + callRunner("install_provider_from_url", url, p.externalDir.absolutePath).orThrow().getString("filename")
         }
@@ -89,7 +113,10 @@ object ProviderManager {
         return msg
     }
 
-    /** Re-downloads every saved repository (overwrites the .py files with the newest versions). */
+    /**
+     * Checks every saved repository and installs only what changed (new `version`, new `sha256`, or - for
+     * repositories without versions - different file content). Returns a per-repository report.
+     */
     suspend fun update(p: ProviderPaths): String {
         val repos = repos(p)
         if (repos.isEmpty()) error("Brak zapisanych repozytoriów")
@@ -109,47 +136,106 @@ object ProviderManager {
 
     private fun saveRepo(p: ProviderPaths, url: String) {
         val all = (repos(p) + url).distinct()
-        val tmp = File(p.reposFile.path + ".tmp")
-        tmp.writeText(JSONObject().put("repos", org.json.JSONArray(all)).toString())
-        tmp.renameTo(p.reposFile)
+        p.reposFile.writeTextAtomic(JSONObject().put("repos", org.json.JSONArray(all)).toString())
     }
 
-    private suspend fun download(url: String, maxBytes: Long): String = withContext(Dispatchers.IO) {
+    private fun installed(p: ProviderPaths): JSONObject =
+        runCatching { JSONObject(p.installedFile.readText()) }.getOrDefault(JSONObject())
+
+    private fun saveInstalled(p: ProviderPaths, o: JSONObject) = p.installedFile.writeTextAtomic(o.toString(1))
+
+    private suspend fun download(url: String, maxBytes: Long): ByteArray = withContext(Dispatchers.IO) {
         val req = okhttp3.Request.Builder().url(url).header("User-Agent", "TvPlayerPoc/1.0").header("Cache-Control", "no-cache").build()
         Net.client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) error("HTTP ${r.code} dla $url")
             val body = r.body ?: error("Pusta odpowiedź: $url")
             val bytes = body.byteStream().readUpTo(maxBytes + 1)
             if (bytes.size > maxBytes) error("Plik za duży: $url")
-            String(bytes, Charsets.UTF_8)
+            bytes
         }
     }
 
+    /**
+     * Installs the providers listed in [repoUrl]. Per entry (all optional except `url`):
+     *  - `sha256`: hex SHA-256 of the file; a mismatch rejects the file (guards against a swapped file on another host),
+     *  - `version`: when equal to the installed one (and sha256 unchanged), the file is not downloaded again.
+     * A file name already installed from a DIFFERENT repository is not overwritten (name clash).
+     */
     private suspend fun installRepo(p: ProviderPaths, repoUrl: String): String {
-        val manifest = JSONObject(download(repoUrl, 256 * 1024))
+        val manifest = JSONObject(String(download(repoUrl, 256 * 1024), Charsets.UTF_8))
         val arr = manifest.optJSONArray("providers") ?: error("repo.json bez listy \"providers\"")
         val name = manifest.optString("name", repoUrl)
-        var ok = 0
+        val state = installed(p)
+        val added = mutableListOf<String>()
+        val updated = mutableListOf<String>()
+        var unchanged = 0
+        val warnings = mutableListOf<String>()
         val errors = mutableListOf<String>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             val label = o.optString("name", o.optString("id", "#$i"))
             try {
                 val file = java.net.URI(repoUrl).resolve(o.getString("url")) // absolute or relative to repo.json
-                if (file.scheme != "http" && file.scheme != "https") error("niedozwolony adres")
-                val src = download(file.toString(), 512 * 1024)
-                callRunner("install_provider_from_text", file.path.substringAfterLast('/'), src, p.externalDir.absolutePath).orThrow()
-                ok++
+                requireHttps(file.toString())
+                val fname = file.path.substringAfterLast('/')
+                val version = if (o.has("version")) o.optInt("version", -1) else -1
+                val expectedSha = o.optString("sha256").trim().lowercase()
+                val prev = state.optJSONObject(fname)
+                val target = File(p.externalDir, fname)
+                val existedBefore = target.isFile
+
+                if (prev != null && prev.optString("repo") != repoUrl && existedBefore) {
+                    error("plik $fname jest już zainstalowany z innego repozytorium (${prev.optString("repo")})")
+                }
+                if (prev != null && existedBefore && version >= 0 && prev.optInt("version", -2) == version &&
+                    (expectedSha.isEmpty() || expectedSha == prev.optString("sha256"))
+                ) { unchanged++; continue }
+
+                val bytes = download(file.toString(), 512 * 1024)
+                val sha = sha256Hex(bytes)
+                if (expectedSha.isNotEmpty() && expectedSha != sha) {
+                    error("suma sha256 się nie zgadza - plik odrzucony (oczekiwano ${expectedSha.take(12)}…, jest ${sha.take(12)}…)")
+                }
+                if (prev != null && existedBefore && prev.optString("sha256") == sha) { unchanged++; continue }
+
+                callRunner("install_provider_from_text", fname, String(bytes, Charsets.UTF_8), p.externalDir.absolutePath).orThrow()
+                state.put(fname, JSONObject().put("version", version).put("sha256", sha).put("repo", repoUrl))
+                when {
+                    prev == null || !existedBefore -> added += "$label" + if (version >= 0) " v$version" else ""
+                    else -> {
+                        val from = prev.optInt("version", -1)
+                        updated += "$label " + if (version >= 0 && from >= 0) "v$from → v$version" else "(nowa treść)"
+                        if (version >= 0 && version == from) warnings += "$label zmienił się bez podbicia wersji"
+                    }
+                }
             } catch (t: kotlinx.coroutines.CancellationException) { throw t
             } catch (t: Throwable) { errors += "$label: " + (t.message ?: t.toString()).lines().first() }
         }
-        Log.d("TVPlayer", "ProviderManager.installRepo $repoUrl -> $ok/${arr.length()} errors=$errors")
-        if (ok == 0) error("Nie zainstalowano żadnego dostawcy ($name): " + errors.joinToString("; "))
-        return "$name: zainstalowano $ok z ${arr.length()}" + if (errors.isEmpty()) "" else " (błędy: ${errors.joinToString("; ")})"
+        saveInstalled(p, state)
+        Log.d("TVPlayer", "ProviderManager.installRepo $repoUrl -> added=$added updated=$updated unchanged=$unchanged warnings=$warnings errors=$errors")
+        if (added.isEmpty() && updated.isEmpty() && unchanged == 0) {
+            error("Nie zainstalowano żadnego dostawcy ($name): " + errors.joinToString("; "))
+        }
+        return buildString {
+            append("$name: ")
+            val parts = mutableListOf<String>()
+            if (added.isNotEmpty()) parts += "nowe: " + added.joinToString(", ")
+            if (updated.isNotEmpty()) parts += "zaktualizowane: " + updated.joinToString(", ")
+            if (unchanged > 0) parts += "bez zmian: $unchanged"
+            append(parts.joinToString("  ·  "))
+            if (warnings.isNotEmpty()) append("\nUwaga: " + warnings.joinToString("; "))
+            if (errors.isNotEmpty()) append("\nBłędy: " + errors.joinToString("; "))
+        }
     }
 
+    /** Deletes the file and forgets everything about it: "disabled" flag, stored login/password, installed version. */
     suspend fun delete(p: ProviderPaths, filename: String) {
-        callRunner("delete_provider", filename, p.externalDir.absolutePath).orThrow()
+        callRunner(
+            "delete_provider", filename, p.externalDir.absolutePath,
+            p.configFile.absolutePath, p.credentialsFile.absolutePath,
+        ).orThrow()
+        val state = installed(p)
+        if (state.has(filename)) { state.remove(filename); saveInstalled(p, state) }
     }
 
     /** External ids are "ext:<file>", but modules look their credentials up under the bare module name. */
