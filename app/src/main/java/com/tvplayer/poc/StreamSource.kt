@@ -2,6 +2,9 @@ package com.tvplayer.poc
 
 import org.json.JSONObject
 
+/** External subtitle file (WebVTT) offered by a provider. [lang] is a language code ("pl", "en"…). */
+data class SubtitleTrack(val url: String, val lang: String, val label: String)
+
 data class StreamSource(
     val title: String,
     val url: String,
@@ -19,6 +22,8 @@ data class StreamSource(
     val rawJson: String = "",
     /** False = the provider ignored season/episode (series-level sources, not guaranteed for the chosen episode). */
     val episodeAware: Boolean = true,
+    /** Optional external .vtt subtitles; empty when the provider returns none. */
+    val subtitles: List<SubtitleTrack> = emptyList(),
 )
 
 data class ProviderError(val provider: String, val error: String)
@@ -41,6 +46,12 @@ fun parseSource(o: JSONObject): StreamSource {
         providerId = o.optString("provider_id"),
         rawJson = o.toString(),
         episodeAware = o.optBoolean("episode_aware", true),
+        subtitles = o.optJSONArray("subtitles")?.let { a ->
+            List(a.length()) { i -> a.optJSONObject(i) }.filterNotNull().mapNotNull { t ->
+                val u = t.optString("url")
+                if (u.isBlank()) null else SubtitleTrack(u, t.optString("lang"), t.optString("label").ifBlank { t.optString("lang") })
+            }
+        } ?: emptyList(),
     )
 }
 

@@ -52,15 +52,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
@@ -109,14 +116,28 @@ fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) 
         // OkHttp follows http <-> https redirects by default
         val dataSourceFactory = OkHttpDataSource.Factory(Net.client)
             .setDefaultRequestProperties(source.headers)
+        // Polish subtitles (external .vtt or from the HLS manifest) are switched on automatically when present
+        val trackSelector = DefaultTrackSelector(context).apply {
+            setParameters(buildUponParameters().setPreferredTextLanguages("pl", "pol", "polish"))
+        }
         ExoPlayer.Builder(context)
+            .setTrackSelector(trackSelector)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .build()
             .apply {
                 // resume: start at the saved position of exactly this movie / episode (null = from the beginning)
                 val resumeMs = info?.let { WatchHistory.resumePosition(it.movie, it.season, it.episode) }
                 if (resumeMs != null) Log.d(PythonBridge.TAG, "Player: resuming ${info.heading} at ${resumeMs}ms")
-                setMediaItem(MediaItem.fromUri(source.url), resumeMs ?: C.TIME_UNSET)
+                val item = MediaItem.Builder().setUri(source.url)
+                    .setSubtitleConfigurations(source.subtitles.map { t ->
+                        MediaItem.SubtitleConfiguration.Builder(Uri.parse(t.url))
+                            .setMimeType(MimeTypes.TEXT_VTT)
+                            .setLanguage(t.lang.ifBlank { null })
+                            .setLabel(t.label.ifBlank { null })
+                            .build()
+                    })
+                    .build()
+                setMediaItem(item, resumeMs ?: C.TIME_UNSET)
                 playWhenReady = true
                 prepare()
             }
@@ -128,6 +149,7 @@ fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) 
     var position by remember(player) { mutableLongStateOf(0L) }
     var duration by remember(player) { mutableLongStateOf(0L) }
     var buffered by remember(player) { mutableLongStateOf(0L) }
+    var textTracks by remember(player) { mutableStateOf<List<TextOption>>(emptyList()) }
     var interaction by remember { mutableIntStateOf(0) }
     var overlayVisible by remember { mutableStateOf(true) }
 
@@ -148,6 +170,7 @@ fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) 
                 buffering = state == Player.STATE_BUFFERING
                 ended = state == Player.STATE_ENDED
             }
+            override fun onTracksChanged(tracks: Tracks) { textTracks = textOptions(tracks) }
             override fun onPlayerError(e: PlaybackException) {
                 Log.w(PythonBridge.TAG, "Player error for ${source.url}: ${e.errorCodeName}", e)
                 error = e
@@ -209,6 +232,22 @@ fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) 
             else -> player.play()
         }
     }
+    /** Cycles subtitles: track 1 -> track 2 -> ... -> off -> track 1. */
+    fun cycleSubtitles() {
+        interaction++
+        val opts = textTracks
+        if (opts.isEmpty()) return
+        val cur = opts.indexOfFirst { it.selected }
+        val params = player.trackSelectionParameters.buildUpon()
+        if (cur == opts.lastIndex) {
+            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        } else {
+            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                .addOverride(TrackSelectionOverride(opts[cur + 1].group, 0))
+        }
+        player.trackSelectionParameters = params.build()
+    }
     fun seekBy(delta: Long) {
         interaction++
         val target = (player.currentPosition + delta).coerceAtLeast(0)
@@ -229,7 +268,8 @@ fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) 
                     Key.DirectionRight -> { seekBy(SEEK_STEP_MS); true }
                     Key.MediaRewind -> { seekBy(-SEEK_BIG_STEP_MS); true }
                     Key.MediaFastForward -> { seekBy(SEEK_BIG_STEP_MS); true }
-                    Key.DirectionUp, Key.DirectionDown -> { interaction++; true }
+                    Key.DirectionDown, Key.Captions -> { cycleSubtitles(); true }
+                    Key.DirectionUp -> { interaction++; true }
                     else -> false
                 }
             }
@@ -257,7 +297,7 @@ fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) 
             enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
         ) {
-            ControlsOverlay(info?.heading ?: source.title, source, position, duration, buffered, isPlaying, ended)
+            ControlsOverlay(info?.heading ?: source.title, source, position, duration, buffered, isPlaying, ended, textTracks, ::cycleSubtitles)
         }
 
         if (buffering && error == null) {
@@ -300,6 +340,8 @@ private fun ControlsOverlay(
     buffered: Long,
     playing: Boolean,
     ended: Boolean,
+    textTracks: List<TextOption>,
+    onSubtitles: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         // top: what is playing
@@ -315,6 +357,19 @@ private fun ControlsOverlay(
                 if (source.language.isNotBlank()) Pill(source.language, Ink.Success)
                 val where = listOf(source.provider, source.host).filter { it.isNotBlank() }.joinToString(" · ")
                 if (where.isNotBlank()) Text(where, style = Typo.Caption, modifier = Modifier.align(Alignment.CenterVertically))
+            }
+        }
+
+        // top right: subtitles button (D-pad: Down cycles tracks -> off)
+        if (textTracks.isNotEmpty()) {
+            val cur = textTracks.firstOrNull { it.selected }
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 56.dp)
+                    .background(Color(0x99000000), RoundedCornerShape(50))
+                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onSubtitles)
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+            ) {
+                Text("▼  Napisy: ${cur?.label ?: "wyłączone"}", style = Typo.Label)
             }
         }
 
@@ -353,10 +408,21 @@ private fun ControlsOverlay(
             }
             Spacer(Modifier.height(12.dp))
             Text(
-                "◀ ▶  przewijanie 10 s        OK  pauza / wznów        Wstecz  lista źródeł",
+                "◀ ▶  przewijanie 10 s        OK  pauza / wznów        ▼  napisy        Wstecz  lista źródeł",
                 style = Typo.Caption.copy(color = Ink.TextTertiary),
                 modifier = Modifier.padding(start = 38.dp),
             )
         }
     }
 }
+
+/** One selectable text (subtitle) track. */
+private class TextOption(val group: androidx.media3.common.TrackGroup, val label: String, val selected: Boolean)
+
+private fun textOptions(tracks: Tracks): List<TextOption> =
+    tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }.map { g ->
+        val f = g.getTrackFormat(0)
+        val lang = f.language?.takeIf { it.isNotBlank() && it != "und" }
+            ?.let { java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale("pl")).replaceFirstChar(Char::uppercase) }
+        TextOption(g.mediaTrackGroup, f.label ?: lang ?: "Napisy", g.isSelected)
+    }

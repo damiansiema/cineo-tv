@@ -24,7 +24,7 @@ final source dict (real `url`, optionally updated `headers`/`quality`/`language`
 
 
 def make_source(title, url, quality="", language="", host="", provider="", headers=None,
-                needs_resolve=False, resolve_data=None):
+                needs_resolve=False, resolve_data=None, subtitles=None):
     return {
         "title": title,
         "url": url,
@@ -35,6 +35,7 @@ def make_source(title, url, quality="", language="", host="", provider="", heade
         "headers": dict(headers or {}),
         "needs_resolve": bool(needs_resolve),
         "resolve_data": dict(resolve_data or {}),
+        "subtitles": list(subtitles or []),   # optional: [{"url": ".vtt", "lang": "pl", "label": "Polski"}]
     }
 
 

@@ -143,3 +143,19 @@ def test_plugins_can_import_helper_library_and_see_updates(tmp_path):
     assert sys.path.count(os.path.abspath(str(pdir))) == 1      # no duplicates
     runner.install_provider_from_text("cineresolvers.py", "VALUE = 'v2'\n", str(pdir))
     assert run() == ["https://e/v2"]                             # updated library is re-imported
+
+
+def test_normalize_passes_subtitles_and_stays_compatible():
+    base = {"title": "t", "url": "https://e/v.m3u8"}
+    assert runner._normalize(base, "p")["subtitles"] == []                      # old providers: no field
+    assert runner._normalize(dict(base, subtitles=None), "p")["subtitles"] == []
+    assert runner._normalize(dict(base, subtitles="oops"), "p")["subtitles"] == []
+
+    subs = [{"url": "https://e/pl.vtt", "lang": "pl", "label": "Polski"},
+            {"url": "https://e/en.vtt", "lang": "en"},                         # label defaults to lang
+            {"url": "", "lang": "pl"}, {"lang": "pl"}, "junk", None,            # invalid entries are dropped
+            {"url": "ftp://e/x.vtt", "lang": "pl"}]
+    out = runner._normalize(dict(base, subtitles=subs), "p")
+    assert out["subtitles"] == [{"url": "https://e/pl.vtt", "lang": "pl", "label": "Polski"},
+                                {"url": "https://e/en.vtt", "lang": "en", "label": "en"}]
+    assert out["url"] == base["url"] and out["provider_id"] == "p"

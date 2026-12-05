@@ -463,6 +463,22 @@ def _resolve_search(mod):
     raise AttributeError("module has neither Provider class nor search()")
 
 
+def _normalize_subtitles(raw):
+    """Optional `subtitles`: list of {"url", "lang", "label"} (external .vtt). Invalid / empty entries are dropped."""
+    out = []
+    if not isinstance(raw, (list, tuple)):
+        return out
+    for t in raw:
+        if not isinstance(t, dict):
+            continue
+        url = str(t.get("url") or "").strip()
+        if not url.lower().startswith(("http://", "https://")):
+            continue
+        lang = str(t.get("lang") or "").strip()
+        out.append({"url": url, "lang": lang, "label": str(t.get("label") or "").strip() or lang})
+    return out
+
+
 def _normalize(item, provider_name, provider_id=None):
     url = item.get("url")
     if not url:
@@ -478,6 +494,7 @@ def _normalize(item, provider_name, provider_id=None):
         "headers": {str(k): str(v) for k, v in dict(h).items()},
         "needs_resolve": bool(item.get("needs_resolve", False)),
         "resolve_data": dict(item.get("resolve_data") or {}),
+        "subtitles": _normalize_subtitles(item.get("subtitles")),
         # added by the runner (not part of the provider contract): module id used by resolve_stream()
         "provider_id": provider_id or provider_name,
     }
