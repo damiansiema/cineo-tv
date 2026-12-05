@@ -21,8 +21,8 @@ android {
         applicationId = "com.tvplayer.poc"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.1.1-beta"
+        versionCode = 4
+        versionName = "1.1.2-beta"
 
         buildConfigField("String", "TMDB_TOKEN", "\"${localProps.getProperty("TMDB_TOKEN", "")}\"")
 
