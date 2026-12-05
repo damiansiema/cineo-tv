@@ -32,11 +32,23 @@ android {
 
     }
 
+    val releaseKeys = listOf("RELEASE_STORE_FILE", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD")
+    val hasReleaseKey = releaseKeys.all { !localProps.getProperty(it).isNullOrBlank() }
+    signingConfigs {
+        if (hasReleaseKey) create("release") {
+            storeFile = rootProject.file(localProps.getProperty("RELEASE_STORE_FILE"))
+            storePassword = localProps.getProperty("RELEASE_STORE_PASSWORD")
+            keyAlias = localProps.getProperty("RELEASE_KEY_ALIAS")
+            keyPassword = localProps.getProperty("RELEASE_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug") // test builds only
+            // never falls back to the debug key: without RELEASE_* in local.properties the release build fails (see below)
+            if (hasReleaseKey) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
@@ -47,6 +59,11 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+if (!listOf("RELEASE_STORE_FILE", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD").all { !localProps.getProperty(it).isNullOrBlank() }) {
+    tasks.matching { it.name.contains("Release") && (it.name.startsWith("assemble") || it.name.startsWith("bundle") || it.name.startsWith("package")) }
+        .configureEach { doFirst { throw GradleException("Brak RELEASE_STORE_FILE / RELEASE_STORE_PASSWORD / RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD w local.properties — build release wymaga klucza release.") } }
 }
 
 chaquopy {
