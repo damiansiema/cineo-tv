@@ -120,10 +120,41 @@ def _builtin_names():
                   if not m.name.startswith("_") and m.name != "base_provider")
 
 
+LIBRARY_FILENAMES = ("cineresolvers.py",)
+
+
+def _is_library(directory, fname):
+    """Helper libraries shipped through the repo next to the providers (hidden from the UI, never searched):
+    a file starting with '_', 'cineresolvers.py', or any module whose source sets IS_LIBRARY = True."""
+    import re
+    if fname.startswith("_") or fname in LIBRARY_FILENAMES:
+        return True
+    try:
+        with open(os.path.join(directory, fname), "r", encoding="utf-8") as f:
+            return re.search(r"^IS_LIBRARY\s*=\s*True\b", f.read(), re.M) is not None
+    except Exception:
+        return False
+
+
+def _expose_libraries(directory):
+    """Make helper libraries importable by plugins (`import cineresolvers`): the providers directory goes on sys.path
+    (once, appended so it can never shadow stdlib/site-packages), and cached library modules are dropped so that a
+    library updated through the repo is re-imported instead of served stale from sys.modules."""
+    if not directory or not os.path.isdir(directory):
+        return
+    d = os.path.abspath(directory)
+    if d not in sys.path:
+        sys.path.append(d)
+    for f in os.listdir(directory):
+        if f.endswith(".py") and _is_library(directory, f):
+            sys.modules.pop(f[:-3], None)
+
+
 def _external_names(directory):
     if not directory or not os.path.isdir(directory):
         return []
-    return sorted(f[:-3] for f in os.listdir(directory) if f.endswith(".py") and not f.startswith("_"))
+    return sorted(f[:-3] for f in os.listdir(directory)
+                  if f.endswith(".py") and not _is_library(directory, f))
 
 
 def list_providers(external_providers_dir, config_path=None):
@@ -244,8 +275,8 @@ def set_provider_enabled(provider_id, enabled, config_path):
 def _safe_filename(name):
     import re
     base = os.path.basename(name or "")
-    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9_.-]*\.py$", base):
-        raise ValueError("invalid provider filename: %r (need [A-Za-z0-9_.-]+.py, not starting with _)" % name)
+    if not re.match(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*\.py$", base) or ".." in base:
+        raise ValueError("invalid provider filename: %r (need [A-Za-z0-9_.-]+.py)" % name)
     return base
 
 
@@ -385,8 +416,9 @@ def _load_external_providers(directory, errors, skip=(), skipped=None, credentia
     found = []
     if not directory or not os.path.isdir(directory):
         return found
+    _expose_libraries(directory)
     for fname in sorted(os.listdir(directory)):
-        if not fname.endswith(".py") or fname.startswith("_"):
+        if not fname.endswith(".py") or _is_library(directory, fname):
             continue
         name = fname[:-3]
         if _is_disabled(skip, "ext:" + name):
@@ -570,6 +602,7 @@ def _load_provider_module(provider_id, external_providers_dir):
     if provider_id.startswith("ext:"):
         name = provider_id[4:]
         path = os.path.join(external_providers_dir or "", _safe_filename(name + ".py"))
+        _expose_libraries(external_providers_dir)
         if not os.path.isfile(path):
             raise FileNotFoundError("external provider not found: %s" % provider_id)
         spec = importlib.util.spec_from_file_location("ext_provider_" + name, path)
