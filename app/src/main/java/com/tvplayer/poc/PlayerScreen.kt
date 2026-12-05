@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -65,6 +66,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -109,13 +111,32 @@ private fun describeError(e: PlaybackException): String {
 @Composable
 /** [info] = what is being played (title/season/episode); null for the Debug test stream (no title, no history). */
 fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) {
+    // English source without provider subtitles: look up Polish ones first (<= 4 s, silent on failure)
+    val wantAuto = source.subtitles.isEmpty() && isEnglishSource(source.language)
+    val auto by produceState<List<SubtitleTrack>?>(if (wantAuto) null else emptyList(), source) {
+        if (wantAuto) value = SubtitleFetcher.polishFor(info)
+    }
+    val ready = auto
+    if (ready == null) {
+        BackHandler(onBack = onBack)
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { Spinner(size = 44.dp) }
+        return
+    }
+    PlayerContent(source.copy(subtitles = source.subtitles + ready), ready.mapNotNull { Uri.parse(it.url).host }.toSet(), info, onBack)
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun PlayerContent(source: StreamSource, autoSubtitleHosts: Set<String>, info: PlaybackInfo?, onBack: () -> Unit) {
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
     val player = remember(source, attempt) {
         // the app's shared OkHttp client: IPv4-first DNS (broken IPv6 on some TV boxes) and one connection pool;
         // OkHttp follows http <-> https redirects by default
-        val dataSourceFactory = OkHttpDataSource.Factory(Net.client)
-            .setDefaultRequestProperties(source.headers)
+        // provider headers (Referer/Cookie…) are NOT sent to the third-party host of auto-fetched subtitles
+        val dataSourceFactory = ResolvingDataSource.Factory(OkHttpDataSource.Factory(Net.client)) { spec ->
+            if (spec.uri.host in autoSubtitleHosts) spec else spec.withAdditionalHeaders(source.headers)
+        }
         // Polish subtitles (external .vtt or from the HLS manifest) are switched on automatically when present
         val trackSelector = DefaultTrackSelector(context).apply {
             setParameters(buildUponParameters().setPreferredTextLanguages("pl", "pol", "polish"))
@@ -131,7 +152,7 @@ fun PlayerScreen(source: StreamSource, info: PlaybackInfo?, onBack: () -> Unit) 
                 val item = MediaItem.Builder().setUri(source.url)
                     .setSubtitleConfigurations(source.subtitles.map { t ->
                         MediaItem.SubtitleConfiguration.Builder(Uri.parse(t.url))
-                            .setMimeType(MimeTypes.TEXT_VTT)
+                            .setMimeType(subtitleMime(t.url))
                             .setLanguage(t.lang.ifBlank { null })
                             .setLabel(t.label.ifBlank { null })
                             .build()
