@@ -132,6 +132,10 @@ fun ProvidersScreen(
                 TvButton("Aktualizuj", ::update, compact = true, enabled = !busy)
                 Spacer(Modifier.width(12.dp))
             }
+            TvButton("Sprawdź aktualizacje (v${BuildConfig.VERSION_NAME})", {
+                Updater.check(manual = true) { status = false to it }
+            }, compact = true, enabled = !Updater.checking)
+            Spacer(Modifier.width(12.dp))
             TvButton("Odśwież listę", {
                 scope.launch { refresh(); status = false to "Lista odświeżona" }
             }, compact = true)

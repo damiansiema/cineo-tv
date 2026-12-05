@@ -17,6 +17,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize().background(Ink.Base), shape = RectangleShape) {
                     val stack = remember { mutableStateListOf<Screen>(Screen.Shell) }
                     val shell = remember { ShellState() }
+                    LaunchedEffect(Unit) { Updater.checkOnStart() }
                     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
                     /** Leaving the shell: when we come back, put focus on the element that was focused. */
                     fun push(screen: Screen) { shell.restoreFocus = true; stack.add(screen) }
@@ -95,6 +97,7 @@ class MainActivity : ComponentActivity() {
                             is Screen.Player -> PlayerScreen(screen.source, screen.info, onBack = ::pop)
                         }
                     }
+                    UpdateDialog()
                 }
             }
         }
