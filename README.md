@@ -23,7 +23,7 @@ Najprościej przez aplikację **Downloader** (AFTVnews) ze Sklepu Play.
 2. Zezwól Downloaderowi na instalację z nieznanych źródeł: **Ustawienia → Aplikacje → Bezpieczeństwo i ograniczenia →
    Nieznane źródła** (na części telewizorów: **Ustawienia → Prywatność → Instaluj nieznane aplikacje**) i włącz
    przełącznik przy *Downloader*.
-3. Uruchom Downloader i w polu adresu wpisz kod: `8596694`, potem **Go**.
+3. Uruchom Downloader i w polu adresu wpisz kod: `3024684`, potem **Go**.
    Zamiast kodu możesz wpisać bezpośredni adres pliku APK z zakładki **Releases** tego repozytorium.
 4. Po pobraniu wybierz **Zainstaluj**, a potem **Otwórz**. Plik APK możesz usunąć, gdy Downloader o to zapyta.
 
