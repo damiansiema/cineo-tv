@@ -169,7 +169,6 @@ fun Modifier.rememberFocus(
 fun MainShell(
     shell: ShellState,
     onItem: (Movie) -> Unit,
-    onDebug: () -> Unit,
     onContinue: (WatchEntry) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
@@ -216,8 +215,7 @@ fun MainShell(
                     onBack = null,
                     entryRequester = shell.entry,
                     startPadding = ContentStart,
-                    onDebug = onDebug,
-                    autoFocus = shell.restoreFocus, // e.g. coming back from the Debug screen
+                    autoFocus = shell.restoreFocus, // e.g. coming back from Details / Sources / Player
                     onAutoFocused = { shell.restoreFocus = false },
                 )
             }

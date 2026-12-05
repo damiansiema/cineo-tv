@@ -30,13 +30,12 @@ import com.tvplayer.poc.ui.theme.TvPlayerPocTheme
 sealed interface Screen {
     /** The main shell: navigation rail + Home / Movies / Series / Search / Providers tabs. */
     data object Shell : Screen
-    data object Debug : Screen
     /** Full-screen Providers (opened from the sources screen); the same screen is also the "Dostawcy" tab. */
     data object Providers : Screen
     data class Details(val movie: Movie) : Screen
     /** [holder] keeps results/scroll/focus alive while the user is in the player or in Providers. */
     data class Sources(val movie: Movie, val holder: SourcesHolder, val season: Int?, val episode: Int?) : Screen
-    /** [info] = what is playing (title / season / episode) for the overlay and the watch history; null for the Debug stream. */
+    /** [info] = what is playing (title / season / episode) for the overlay and the watch history; null when there is no title (no history). */
     data class Player(val source: StreamSource, val info: PlaybackInfo?) : Screen
 }
 
@@ -74,12 +73,10 @@ class MainActivity : ComponentActivity() {
                             Screen.Shell -> MainShell(
                                 shell,
                                 onItem = { push(Screen.Details(it)) },
-                                onDebug = { push(Screen.Debug) },
                                 // "Kontynuuj oglądanie": straight to the sources of that movie / saved episode
                                 onContinue = { e -> push(Screen.Sources(e.toMovie(), SourcesHolder(), e.season, e.episode)) },
                             )
                             Screen.Providers -> ProvidersScreen(onBack = ::pop)
-                            Screen.Debug -> DebugScreen(onPlay = { stack.add(Screen.Player(it, null)) }, onBack = ::pop)
                             is Screen.Details -> DetailsScreen(
                                 screen.movie,
                                 onPlay = { m, season, episode -> stack.add(Screen.Sources(m, SourcesHolder(), season, episode)) },

@@ -61,7 +61,6 @@ fun ProvidersScreen(
     onBack: (() -> Unit)? = null,
     entryRequester: FocusRequester? = null,
     startPadding: Dp = 56.dp,
-    onDebug: (() -> Unit)? = null,
     autoFocus: Boolean = onBack != null,
     onAutoFocused: () -> Unit = {},
 ) {
@@ -124,21 +123,9 @@ fun ProvidersScreen(
                     style = Typo.BodySecondary,
                 )
             }
-            if (onDebug != null) {
-                TvButton("Debug", onDebug, compact = true)
-                Spacer(Modifier.width(12.dp))
-            }
-            if (repoCount > 0) {
-                TvButton("Aktualizuj", ::update, compact = true, enabled = !busy)
-                Spacer(Modifier.width(12.dp))
-            }
             TvButton("Sprawdź aktualizacje (v${BuildConfig.VERSION_NAME})", {
                 Updater.check(manual = true) { status = false to it }
             }, compact = true, enabled = !Updater.checking)
-            Spacer(Modifier.width(12.dp))
-            TvButton("Odśwież listę", {
-                scope.launch { refresh(); status = false to "Lista odświeżona" }
-            }, compact = true)
         }
         Spacer(Modifier.height(14.dp))
 
@@ -166,10 +153,15 @@ fun ProvidersScreen(
         }
 
         Spacer(Modifier.height(12.dp))
-        TvButton("Zainstaluj domyślne repozytorium", {
-            url = DEFAULT_REPO
-            install(DEFAULT_REPO)
-        }, enabled = !busy)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TvButton("Zainstaluj domyślne repozytorium", {
+                url = DEFAULT_REPO
+                install(DEFAULT_REPO)
+            }, enabled = !busy)
+            if (repoCount > 0) {
+                TvButton("Aktualizuj dostawców", ::update, enabled = !busy)
+            }
+        }
 
         Spacer(Modifier.height(16.dp))
         Text("WYKRYCI DOSTAWCY", style = Typo.Overline)
