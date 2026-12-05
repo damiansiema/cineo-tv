@@ -8,9 +8,14 @@ nie zawiera żadnych wbudowanych.
 
 ## Funkcje
 
-- **Katalog TMDb** - strona główna z banerem, filmy i seriale według kategorii, wyszukiwarka, szczegóły z sezonami i odcinkami.
-- **Media3 / ExoPlayer** - własna nakładka pod pilota: przewijanie, znaczniki jakości i języka, karta błędu.
-- **Kontynuuj oglądanie** - pozycja wznowienia zapisywana lokalnie dla każdego tytułu.
+- **Katalog TMDb** - strona główna z banerem, filmy i seriale według kategorii (doładowywane przy przewijaniu),
+  filtry (sortowanie, lata, ocena), wyszukiwarka, szczegóły z sezonami i odcinkami, obsadą, podobnymi tytułami
+  i zwiastunem (YouTube). **Moja lista** - tytuły zapisane ze szczegółów, osobny rząd na stronie głównej.
+- **Media3 / ExoPlayer** - własna nakładka pod pilota: przewijanie, znaczniki jakości i języka, karta błędu,
+  odliczanie do następnego odcinka w serialach.
+- **Kontynuuj oglądanie** - pozycja wznowienia zapisywana lokalnie; po obejrzanym odcinku karta przechodzi na
+  następny wyemitowany, po filmie pojawia się jego kontynuacja. Długie OK (lub Menu) na karcie: oznacz jako obejrzane
+  / usuń. Ostatnio działające źródło uruchamia się samo. Ten sam rząd trafia do „Play Next” na ekranie głównym TV.
 - **Repozytoria wtyczek** - dodajesz `repo.json` po adresie (albo samą domenę wpisaną pilotem), wtyczki pobierają się
   do prywatnej pamięci aplikacji, a przycisk **Aktualizuj** pobiera najnowsze wersje.
 - Obsługa pilota (D-pad): pływający pasek nawigacji, przewidywalny fokus, bez ciężkich efektów GPU.
@@ -102,6 +107,7 @@ class Provider(BaseProvider):
 app/src/main/java/com/tvplayer/poc/   interfejs Compose, klient TMDb, odtwarzacz, menedżer wtyczek
 app/src/main/python/                  runner.py (jedyny punkt wejścia), providers/base_provider.py (kontrakt)
 tests/                                testy runner.py (bez Androida): python3.11 -m pytest tests
+app/src/test/                         testy JVM parsowania TMDb (bez urządzenia): ./gradlew :app:testDebugUnitTest
 ```
 
 Pakiet i `applicationId` to `com.tvplayer.poc` (bez zmian, dla zgodności aktualizacji).

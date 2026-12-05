@@ -1,6 +1,14 @@
 package com.tvplayer.poc
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -33,17 +41,36 @@ sealed interface Screen {
     /** Full-screen Providers (opened from the sources screen); the same screen is also the "Dostawcy" tab. */
     data object Providers : Screen
     data class Details(val movie: Movie) : Screen
+    data class Person(val person: CastMember) : Screen
     /** [holder] keeps results/scroll/focus alive while the user is in the player or in Providers. */
-    data class Sources(val movie: Movie, val holder: SourcesHolder, val season: Int?, val episode: Int?) : Screen
+    /** [autoPick]: start the source that played last time for this title, when its provider offers it again. */
+    data class Sources(
+        val movie: Movie,
+        val holder: SourcesHolder,
+        val season: Int?,
+        val episode: Int?,
+        val autoPick: Boolean = false,
+    ) : Screen
     /** [info] = what is playing (title / season / episode) for the overlay and the watch history; null when there is no title (no history). */
     data class Player(val source: StreamSource, val info: PlaybackInfo?) : Screen
 }
 
 class MainActivity : ComponentActivity() {
+    /** A card of the TV home screen's "Play Next" row (cineo://watch/...), handled by the navigation below. */
+    private val deepLink = mutableStateOf<Uri?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        deepLink.value = intent.data
+    }
+
     @OptIn(ExperimentalTvMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) deepLink.value = intent?.data
         WatchHistory.init(applicationContext.filesDir)
+        SourceMemory.init(applicationContext.filesDir)
+        MyList.init(applicationContext.filesDir)
         SingletonImageLoader.setSafe { ctx ->
             ImageLoader.Builder(ctx)
                 .components { add(OkHttpNetworkFetcherFactory(callFactory = { Net.client })) }
@@ -61,6 +88,24 @@ class MainActivity : ComponentActivity() {
                     /** Leaving the shell: when we come back, put focus on the element that was focused. */
                     fun push(screen: Screen) { shell.restoreFocus = true; stack.add(screen) }
 
+                    // keep the launcher's "Play Next" row in step with "Kontynuuj oglądanie"
+                    LaunchedEffect(Unit) {
+                        snapshotFlow { WatchHistory.entries }.collectLatest { entries ->
+                            delay(1500) // playback saves often: sync once things settle
+                            withContext(Dispatchers.IO) { WatchNext.sync(applicationContext, entries) }
+                        }
+                    }
+                    // opened from that row: straight to the title, like a Continue card
+                    val link = deepLink.value
+                    LaunchedEffect(link) {
+                        val (type, id) = WatchNext.parse(link) ?: return@LaunchedEffect
+                        deepLink.value = null
+                        val e = WatchHistory.entries.firstOrNull { it.mediaType == type && it.tmdbId == id } ?: return@LaunchedEffect
+                        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+                        if (e.finished) push(Screen.Details(e.toMovie()))
+                        else push(Screen.Sources(e.toMovie(), SourcesHolder(), e.season, e.episode, autoPick = true))
+                    }
+
                     AnimatedContent(
                         targetState = stack.last(),
                         transitionSpec = {
@@ -77,7 +122,7 @@ class MainActivity : ComponentActivity() {
                                 // a finished episode whose successor is not known yet opens the series page instead
                                 onContinue = { e ->
                                     if (e.finished) push(Screen.Details(e.toMovie()))
-                                    else push(Screen.Sources(e.toMovie(), SourcesHolder(), e.season, e.episode))
+                                    else push(Screen.Sources(e.toMovie(), SourcesHolder(), e.season, e.episode, autoPick = true))
                                 },
                             )
                             Screen.Providers -> ProvidersScreen(onBack = ::pop)
@@ -85,7 +130,10 @@ class MainActivity : ComponentActivity() {
                                 screen.movie,
                                 onPlay = { m, season, episode -> stack.add(Screen.Sources(m, SourcesHolder(), season, episode)) },
                                 onBack = ::pop,
+                                onItem = { stack.add(Screen.Details(it)) },
+                                onPerson = { stack.add(Screen.Person(it)) },
                             )
+                            is Screen.Person -> PersonScreen(screen.person, onItem = { stack.add(Screen.Details(it)) }, onBack = ::pop)
                             is Screen.Sources -> SourcesScreen(
                                 screen.movie,
                                 screen.holder,
@@ -94,8 +142,20 @@ class MainActivity : ComponentActivity() {
                                 onSelect = { stack.add(Screen.Player(it, PlaybackInfo(screen.movie, screen.season, screen.episode))) },
                                 onOpenProviders = { stack.add(Screen.Providers) },
                                 onBack = ::pop,
+                                autoPick = screen.autoPick,
                             )
-                            is Screen.Player -> PlayerScreen(screen.source, screen.info, onBack = ::pop)
+                            is Screen.Player -> PlayerScreen(
+                                screen.source, screen.info, onBack = ::pop,
+                                // end of an episode: replace this episode's sources + player with the next one's,
+                                // starting the same provider again when it has the episode
+                                onNextEpisode = screen.info?.let { info ->
+                                    { season: Int, episode: Int ->
+                                        pop()
+                                        if (stack.lastOrNull() is Screen.Sources) pop()
+                                        stack.add(Screen.Sources(info.movie, SourcesHolder(), season, episode, autoPick = true))
+                                    }
+                                },
+                            )
                         }
                     }
                     UpdateDialog()

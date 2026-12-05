@@ -17,6 +17,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import com.tvplayer.poc.ui.TvDialog
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.DisposableEffect
@@ -97,6 +101,8 @@ class HomeTabState {
 fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onContinue: (WatchEntry) -> Unit) {
     val scope = rememberCoroutineScope()
     val history = WatchHistory.entries   // observable: the row appears / updates / disappears by itself
+    var menuFor by remember { mutableStateOf<WatchEntry?>(null) }
+    menuFor?.let { e -> ContinueMenu(e, onDismiss = { menuFor = null }) }
     // Dock -> content: when the hero is scrolled out of the lazy list its CTA is not composed (FocusRequester unattached).
     // Scroll back to the top so the entry element exists again, then focus it.
     DisposableEffect(state) {
@@ -112,6 +118,10 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
     LaunchedEffect(history) {
         val k = state.focus.key
         if (k != null && k.startsWith("c:") && history.none { "c:${it.mediaType}:${it.tmdbId}" == k }) state.focus.key = "hero"
+    }
+    LaunchedEffect(MyList.items) {
+        val k = state.focus.key
+        if (k != null && k.startsWith("l:") && MyList.items.none { "l:${it.mediaType}:${it.id}" == k }) state.focus.key = "hero"
     }
     LaunchedEffect(Unit) { if (state.rows == null && state.error == null) state.load() }
 
@@ -158,7 +168,32 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                 ContinueCard(
                                     e,
                                     onClick = { onContinue(e) },
+                                    onLongClick = { menuFor = e },
                                     modifier = Modifier.rememberFocus(shell, state.focus, "c:${e.mediaType}:${e.tmdbId}"),
+                                )
+                            }
+                        } }
+                    }
+                }
+            }
+            val myList = MyList.items
+            if (myList.isNotEmpty()) {
+                item(key = "mylist", contentType = "row") {
+                    Column {
+                        Text("Moja lista", style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
+                        RowBringIntoView(ContentStart) { LazyRow(
+                            state = state.rowState("mylist"),
+                            overscrollEffect = null,
+                            contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = 12.dp, bottom = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            items(myList, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { item ->
+                                PosterCard(
+                                    item,
+                                    onClick = { onItem(item) },
+                                    modifier = Modifier.rememberFocus(shell, state.focus, "l:${item.mediaType}:${item.id}"),
+                                    width = 140.dp,
+                                    typeBadge = true,
                                 )
                             }
                         } }
@@ -198,6 +233,37 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                     } }
                 }
             }
+        }
+    }
+}
+
+/** Long OK / Menu on a "Kontynuuj oglądanie" card. */
+@Composable
+private fun ContinueMenu(e: WatchEntry, onDismiss: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { focus.requestFocus() } }
+    TvDialog(onDismiss = onDismiss, width = 520.dp) {
+        Text(e.title, style = Typo.Headline, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (e.isTv && e.season != null && e.episode != null) {
+            Text("Sezon ${e.season}, odcinek ${e.episode}", style = Typo.BodySecondary)
+        }
+        Spacer(Modifier.height(20.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!e.upNext && !e.finished) {
+                TvButton(
+                    if (e.isTv) "Oznacz odcinek jako obejrzany" else "Oznacz jako obejrzany",
+                    { WatchHistory.markWatched(e); onDismiss() },
+                    Modifier.fillMaxWidth().focusRequester(focus),
+                    kind = ButtonKind.Primary,
+                )
+            }
+            TvButton(
+                "Usuń z listy",
+                { WatchHistory.remove(e.tmdbId, e.mediaType); onDismiss() },
+                Modifier.fillMaxWidth().let { if (e.upNext || e.finished) it.focusRequester(focus) else it },
+                kind = if (e.upNext || e.finished) ButtonKind.Primary else ButtonKind.Secondary,
+            )
+            TvButton("Anuluj", onDismiss, Modifier.fillMaxWidth())
         }
     }
 }

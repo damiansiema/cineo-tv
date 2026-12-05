@@ -43,56 +43,6 @@ data class Movie(
     val backdropUrl get() = backdropPath?.let { "https://image.tmdb.org/t/p/w780$it" }
 }
 
-enum class MediaKind(val mediaType: String) { MOVIE("movie"), TV("tv") }
-
-/** A category chip: [endpoint] is a TMDb v3 path with query (page is appended). */
-data class Category(val id: String, val label: String, val endpoint: String)
-
-object Catalog {
-    private fun movieGenre(id: String, label: String, genre: Int) = Category(
-        id, label, "discover/movie?language=pl-PL&sort_by=popularity.desc&with_genres=$genre&vote_count.gte=100",
-    )
-    private fun tvGenre(id: String, label: String, genre: Int) = Category(
-        id, label, "discover/tv?language=pl-PL&sort_by=popularity.desc&with_genres=$genre&vote_count.gte=50",
-    )
-
-    val movieCategories = listOf(
-        Category("popular", "Popularne", "movie/popular?language=pl-PL"),
-        Category("trending", "Na czasie", "trending/movie/week?language=pl-PL"),
-        Category("top", "Najlepiej oceniane", "movie/top_rated?language=pl-PL"),
-        Category("now", "W kinach", "movie/now_playing?language=pl-PL"),
-        movieGenre("action", "Akcja", 28),
-        movieGenre("comedy", "Komedia", 35),
-        movieGenre("drama", "Dramat", 18),
-        movieGenre("scifi", "Sci-Fi", 878),
-        movieGenre("crime", "Kryminał", 80),
-        movieGenre("thriller", "Thriller", 53),
-        movieGenre("animation", "Animacja", 16),
-        // Old films (public-domain era).
-        Category(
-            "classics", "Klasyki",
-            "discover/movie?language=pl-PL&sort_by=vote_count.desc&primary_release_date.lte=1970-12-31&vote_count.gte=500",
-        ),
-    )
-
-    // TMDb has no "Thriller" genre for TV: Mystery (9648) is the closest real one.
-    val tvCategories = listOf(
-        Category("popular", "Popularne", "tv/popular?language=pl-PL"),
-        Category("trending", "Na czasie", "trending/tv/week?language=pl-PL"),
-        Category("top", "Najlepiej oceniane", "tv/top_rated?language=pl-PL"),
-        Category("onair", "Emitowane", "tv/on_the_air?language=pl-PL"),
-        tvGenre("action", "Akcja i przygoda", 10759),
-        tvGenre("comedy", "Komedia", 35),
-        tvGenre("drama", "Dramat", 18),
-        tvGenre("scifi", "Sci-Fi i fantasy", 10765),
-        tvGenre("crime", "Kryminał", 80),
-        tvGenre("mystery", "Tajemnica", 9648),
-        tvGenre("animation", "Animacja", 16),
-    )
-
-    fun categories(kind: MediaKind) = if (kind == MediaKind.MOVIE) movieCategories else tvCategories
-}
-
 object Tmdb {
     private val client get() = Net.client
 
@@ -111,31 +61,8 @@ object Tmdb {
 
     private fun String?.clean() = this?.takeIf { it.isNotEmpty() && it != "null" }
 
-    /** [defaultType] is used when a result has no `media_type` (everything but trending/all and search/multi). */
     private fun parseItems(root: JSONObject, defaultType: String?): List<Movie> =
-        parseArray(root.optJSONArray("results") ?: return emptyList(), defaultType)
-
-    private fun parseArray(results: org.json.JSONArray, defaultType: String?): List<Movie> {
-        val out = ArrayList<Movie>(results.length())
-        for (i in 0 until results.length()) {
-            val o = results.getJSONObject(i)
-            val type = o.optString("media_type").clean() ?: defaultType ?: continue
-            if (type != "movie" && type != "tv") continue // people etc.
-            val tv = type == "tv"
-            out += Movie(
-                id = o.getInt("id"),
-                title = o.optString(if (tv) "name" else "title"),
-                overview = o.optString("overview"),
-                posterPath = o.optString("poster_path").clean(),
-                backdropPath = o.optString("backdrop_path").clean(),
-                rating = o.optDouble("vote_average", 0.0),
-                year = o.optString(if (tv) "first_air_date" else "release_date").take(4),
-                originalTitle = o.optString(if (tv) "original_name" else "original_title"),
-                mediaType = type,
-            )
-        }
-        return out
-    }
+        TmdbParse.items(root.optJSONArray("results") ?: return emptyList(), defaultType)
 
     private fun defaultTypeOf(endpoint: String): String? = when {
         endpoint.startsWith("trending/all") || endpoint.startsWith("search/multi") -> null
@@ -192,40 +119,31 @@ object Tmdb {
         return item.copy(originalTitle = o.optString("original_title", item.title), imdbId = imdb)
     }
 
-    /**
-     * The episode after S[season]E[episode] that has already aired, or null when the user is up to date.
-     * Uses the real seasons (no specials) and TMDb's last_episode_to_air, so announced-but-unaired episodes are skipped.
-     */
-    suspend fun nextEpisode(tvId: Int, season: Int, episode: Int): Pair<Int, Int>? {
-        val o = get("tv/$tvId?language=pl-PL")
-        val arr = o.optJSONArray("seasons") ?: return null
-        val counts = List(arr.length()) { arr.getJSONObject(it) }
-            .map { it.optInt("season_number") to it.optInt("episode_count") }
-            .filter { it.first > 0 && it.second > 0 }
-            .sortedBy { it.first }
-        val inSeason = counts.firstOrNull { it.first == season }?.second ?: 0
-        val next = if (episode < inSeason) season to episode + 1
-        else counts.firstOrNull { it.first > season }?.let { it.first to 1 } ?: return null
-        val last = o.optJSONObject("last_episode_to_air") ?: return next
-        val lastAired = last.optInt("season_number") to last.optInt("episode_number")
-        val aired = next.first < lastAired.first || (next.first == lastAired.first && next.second <= lastAired.second)
-        return if (aired) next else null
-    }
+    /** The next aired episode after S[season]E[episode], or null when the user is up to date (see [TmdbParse.nextEpisode]). */
+    suspend fun nextEpisode(tvId: Int, season: Int, episode: Int): Pair<Int, Int>? =
+        TmdbParse.nextEpisode(get("tv/$tvId?language=pl-PL"), season, episode)
 
     /** The next released part of the movie's collection (e.g. the sequel), or null when there is none. */
     suspend fun sequel(movieId: Int): Movie? {
         val collection = get("movie/$movieId?language=pl-PL").optJSONObject("belongs_to_collection")?.optInt("id") ?: return null
         val parts = get("collection/$collection?language=pl-PL").optJSONArray("parts") ?: return null
-        val dates = HashMap<Int, String>()
-        for (i in 0 until parts.length()) parts.getJSONObject(i).let { dates[it.optInt("id")] = it.optString("release_date") }
-        val today = java.time.LocalDate.now().toString() // ISO yyyy-MM-dd compares correctly as text
-        val ordered = parseArray(parts, "movie")
-            .filter { dates[it.id].orEmpty().isNotBlank() }
-            .sortedBy { dates[it.id] }
-        val i = ordered.indexOfFirst { it.id == movieId }
-        if (i < 0) return null
-        return ordered.getOrNull(i + 1)?.takeIf { dates[it.id]!! <= today }
+        return TmdbParse.sequel(movieId, parts, java.time.LocalDate.now().toString())
     }
+
+    /** What the details screen shows under the main info: cast, a YouTube trailer and similar titles. */
+    data class Extras(val cast: List<CastMember>, val trailerKey: String?, val similar: List<Movie>)
+
+    suspend fun extras(item: Movie): Extras {
+        val type = if (item.isTv) "tv" else "movie"
+        val o = get("$type/${item.id}?language=pl-PL&append_to_response=credits,videos,recommendations&include_video_language=pl,en")
+        var similar = o.optJSONObject("recommendations")?.optJSONArray("results")?.let { TmdbParse.items(it, type) }.orEmpty()
+        if (similar.isEmpty()) similar = runCatching { page("$type/${item.id}/similar?language=pl-PL", 1).items }.getOrDefault(emptyList())
+        return Extras(TmdbParse.cast(o.optJSONObject("credits")), TmdbParse.trailerKey(o.optJSONObject("videos")), similar)
+    }
+
+    /** Movies and series an actor played in, most popular first. */
+    suspend fun personCredits(personId: Int): List<Movie> =
+        TmdbParse.personCredits(get("person/$personId/combined_credits?language=pl-PL"))
 
     suspend fun episodes(tvId: Int, season: Int): List<Episode> {
         val arr = get("tv/$tvId/season/$season?language=pl-PL").optJSONArray("episodes") ?: return emptyList()

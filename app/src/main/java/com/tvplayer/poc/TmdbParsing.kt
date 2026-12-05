@@ -1,0 +1,133 @@
+package com.tvplayer.poc
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** A cast member on the details screen. */
+data class CastMember(val id: Int, val name: String, val character: String, val profilePath: String?) {
+    val profileUrl get() = profilePath?.let { "https://image.tmdb.org/t/p/w185$it" }
+}
+
+/**
+ * Pure TMDb JSON -> app model logic, kept free of networking and Android so it runs in plain JVM unit tests
+ * (app/src/test). [Tmdb] fetches the JSON and calls into this.
+ */
+internal object TmdbParse {
+    fun String?.clean() = this?.takeIf { it.isNotEmpty() && it != "null" }
+
+    /** Movies / series of a TMDb result array. [defaultType] is used when a result has no `media_type`. */
+    fun items(results: JSONArray, defaultType: String?): List<Movie> {
+        val out = ArrayList<Movie>(results.length())
+        for (i in 0 until results.length()) {
+            val o = results.optJSONObject(i) ?: continue
+            val type = o.optString("media_type").clean() ?: defaultType ?: continue
+            if (type != "movie" && type != "tv") continue // people etc.
+            val tv = type == "tv"
+            out += Movie(
+                id = o.optInt("id"),
+                title = o.optString(if (tv) "name" else "title"),
+                overview = o.optString("overview"),
+                posterPath = o.optString("poster_path").clean(),
+                backdropPath = o.optString("backdrop_path").clean(),
+                rating = o.optDouble("vote_average", 0.0),
+                year = o.optString(if (tv) "first_air_date" else "release_date").take(4),
+                originalTitle = o.optString(if (tv) "original_name" else "original_title"),
+                mediaType = type,
+            )
+        }
+        return out.filter { it.id > 0 }
+    }
+
+    /**
+     * The episode after S[season]E[episode] that has already aired, from a `tv/{id}` response, or null when the user
+     * is up to date. Specials (season 0) and empty seasons are skipped; `last_episode_to_air` cuts off announced
+     * episodes (when it is missing every listed episode counts as aired).
+     */
+    fun nextEpisode(tv: JSONObject, season: Int, episode: Int): Pair<Int, Int>? {
+        val arr = tv.optJSONArray("seasons") ?: return null
+        val counts = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .map { it.optInt("season_number") to it.optInt("episode_count") }
+            .filter { it.first > 0 && it.second > 0 }
+            .sortedBy { it.first }
+        val inSeason = counts.firstOrNull { it.first == season }?.second ?: 0
+        val next = if (episode < inSeason) season to episode + 1
+        else counts.firstOrNull { it.first > season }?.let { it.first to 1 } ?: return null
+        val last = tv.optJSONObject("last_episode_to_air") ?: return next
+        val lastAired = last.optInt("season_number") to last.optInt("episode_number")
+        val aired = next.first < lastAired.first || (next.first == lastAired.first && next.second <= lastAired.second)
+        return if (aired) next else null
+    }
+
+    /**
+     * The part released right after [movieId] in a `collection/{id}` response's `parts`, or null when [movieId] is
+     * the last released one (or not in the collection). Parts without a date are ignored; [today] is ISO yyyy-MM-dd.
+     */
+    fun sequel(movieId: Int, parts: JSONArray, today: String): Movie? {
+        val dates = HashMap<Int, String>()
+        for (i in 0 until parts.length()) parts.optJSONObject(i)?.let { dates[it.optInt("id")] = it.optString("release_date").clean().orEmpty() }
+        val ordered = items(parts, "movie")
+            .filter { dates[it.id].orEmpty().isNotBlank() }
+            .sortedBy { dates[it.id] } // ISO dates sort correctly as text
+        val i = ordered.indexOfFirst { it.id == movieId }
+        if (i < 0) return null
+        return ordered.getOrNull(i + 1)?.takeIf { dates[it.id]!! <= today }
+    }
+
+    /** Up to [limit] cast members in billing order, from a `credits` object. */
+    fun cast(credits: JSONObject?, limit: Int = 20): List<CastMember> {
+        val arr = credits?.optJSONArray("cast") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .sortedBy { it.optInt("order", Int.MAX_VALUE) }
+            .map { CastMember(it.optInt("id"), it.optString("name"), it.optString("character"), it.optString("profile_path").clean()) }
+            .filter { it.id > 0 && it.name.isNotBlank() }
+            .distinctBy { it.id }
+            .take(limit)
+    }
+
+    /**
+     * YouTube key of the best trailer in a `videos` object: official trailers first, then any trailer, then a
+     * teaser; Polish before English when both exist (the caller asks for pl + en). Null when there is none.
+     */
+    fun trailerKey(videos: JSONObject?): String? {
+        val arr = videos?.optJSONArray("results") ?: return null
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .filter { it.optString("site") == "YouTube" && it.optString("key").isNotBlank() }
+            .filter { it.optString("type") == "Trailer" || it.optString("type") == "Teaser" }
+            .sortedWith(
+                compareBy<JSONObject>(
+                    { if (it.optString("type") == "Trailer") 0 else 1 },
+                    { if (it.optBoolean("official")) 0 else 1 },
+                    { if (it.optString("iso_639_1") == "pl") 0 else 1 },
+                ).thenByDescending { it.optString("published_at") },
+            )
+            .firstOrNull()?.optString("key")
+    }
+
+    /** An actor's movies and series from `person/{id}/combined_credits`, most popular first, without duplicates. */
+    fun personCredits(combined: JSONObject): List<Movie> {
+        val arr = combined.optJSONArray("cast") ?: return emptyList()
+        val pop = HashMap<String, Double>()
+        for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { pop["${it.optString("media_type")}:${it.optInt("id")}"] = it.optDouble("popularity", 0.0) }
+        return items(arr, null)
+            .distinctBy { it.mediaType to it.id }
+            .sortedByDescending { pop["${it.mediaType}:${it.id}"] ?: 0.0 }
+    }
+
+    /** A catalog item as saved in "Moja lista" (seasons are not stored). */
+    fun movieToJson(m: Movie): JSONObject = JSONObject()
+        .put("id", m.id).put("mediaType", m.mediaType).put("title", m.title).put("originalTitle", m.originalTitle)
+        .put("overview", m.overview).put("year", m.year).put("rating", m.rating)
+        .put("posterPath", m.posterPath ?: JSONObject.NULL).put("backdropPath", m.backdropPath ?: JSONObject.NULL)
+
+    fun movieFromJson(o: JSONObject) = Movie(
+        id = o.getInt("id"),
+        title = o.optString("title"),
+        overview = o.optString("overview"),
+        posterPath = if (o.isNull("posterPath")) null else o.optString("posterPath"),
+        backdropPath = if (o.isNull("backdropPath")) null else o.optString("backdropPath"),
+        rating = o.optDouble("rating", 0.0),
+        year = o.optString("year"),
+        originalTitle = o.optString("originalTitle"),
+        mediaType = o.optString("mediaType", "movie"),
+    )
+}

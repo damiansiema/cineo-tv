@@ -31,6 +31,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.tvplayer.poc.ui.TvDialog
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.tvplayer.poc.ui.ButtonKind
@@ -47,13 +50,19 @@ import kotlinx.coroutines.launch
 class BrowseState(val kind: MediaKind) {
     val categories = Catalog.categories(kind)
     var selected by mutableIntStateOf(0)
+    var filters by mutableStateOf(Filters())
     private val lists = HashMap<String, PagedList>()
     val gridState = LazyGridState()
     val chipsState = androidx.compose.foundation.lazy.LazyListState()
     val focus = FocusMemory()
 
-    fun list(index: Int = selected): PagedList = categories[index].let { c -> lists.getOrPut(c.id) { PagedList(c.endpoint) } }
+    fun list(index: Int = selected): PagedList {
+        val endpoint = Catalog.endpoint(kind, categories[index], filters, java.time.LocalDate.now())
+        return lists.getOrPut(endpoint) { PagedList(endpoint) }
+    }
     val current get() = list()
+    /** Focus-memory prefix of the grid: a different category or filter set is a different grid. */
+    val gridKey get() = "g:${categories[selected].id}:${filters.hashCode()}"
 
     /** First page of a category (the rest comes while scrolling the grid). */
     suspend fun ensureLoaded(index: Int = selected) {
@@ -65,11 +74,13 @@ class BrowseState(val kind: MediaKind) {
 @Composable
 fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Movie) -> Unit) {
     val scope = rememberCoroutineScope()
-    LaunchedEffect(state.selected) { state.ensureLoaded(state.selected) }
+    LaunchedEffect(state.selected, state.filters) { state.ensureLoaded(state.selected) }
+    var filtersOpen by remember { mutableStateOf(false) }
+    if (filtersOpen) FiltersDialog(state, onDismiss = { filtersOpen = false })
     // Dock -> content: the selected chip may be scrolled out of the chip bar (not composed) - bring it back, then focus it.
     DisposableEffect(state) {
         val fallback: suspend () -> Unit = {
-            state.chipsState.scrollToItem(state.selected)
+            state.chipsState.scrollToItem(state.selected + 1) // + the "Filtry" chip in front
             withFrameNanos { }; withFrameNanos { }
             shell.entry.tryFocus()
         }
@@ -95,6 +106,14 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
             contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item(key = "filters", contentType = "chip") {
+                CategoryChip(
+                    if (state.filters.active) "Filtry · ${state.filters.count}" else "Filtry",
+                    selected = state.filters.active,
+                    onClick = { filtersOpen = true },
+                    modifier = Modifier.rememberFocus(shell, state.focus, "chip:filters"),
+                )
+            }
             itemsIndexed(state.categories, key = { _, c -> c.id }, contentType = { _, _ -> "chip" }) { i, c ->
                 CategoryChip(
                     c.label,
@@ -115,10 +134,10 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
         val items = list.items
         when {
             items.isEmpty() && list.endReached -> Box(Modifier.fillMaxSize(), Alignment.TopStart) {
-                Text("Brak tytułów w tej kategorii.", style = Typo.BodySecondary)
+                Text(if (state.filters.active) "Brak tytułów dla wybranych filtrów." else "Brak tytułów w tej kategorii.", style = Typo.BodySecondary)
             }
             items.isNotEmpty() -> PosterGrid(
-                shell, state.focus, state.gridState, "g:${state.categories[state.selected].id}", items, onItem, paged = list,
+                shell, state.focus, state.gridState, state.gridKey, items, onItem, paged = list,
             )
             list.error != null -> Column {
                 Text("Nie udało się pobrać kategorii", style = Typo.Headline)
@@ -130,6 +149,48 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
             else -> SkeletonGrid()
         }
     }
+}
+
+/** Sort / decade / minimum rating for the Movies or Series tab; changes apply at once. */
+@Composable
+private fun FiltersDialog(state: BrowseState, onDismiss: () -> Unit) {
+    val done = remember { FocusRequester() }
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { done.requestFocus() } }
+    val f = state.filters
+    TvDialog(onDismiss = onDismiss, width = 760.dp) {
+        Text("Filtry", style = Typo.Headline)
+        Spacer(Modifier.height(16.dp))
+        FilterRow("SORTOWANIE", SortBy.entries.map { it.label to (f.sort == it) }) { i -> state.filters = f.copy(sort = SortBy.entries[i]) }
+        FilterRow(
+            "LATA",
+            listOf("Wszystkie" to (f.decade == null)) + Filters.DECADES.map { Filters.decadeLabel(it) to (f.decade == it) },
+        ) { i -> state.filters = f.copy(decade = if (i == 0) null else Filters.DECADES[i - 1]) }
+        FilterRow(
+            "OCENA",
+            listOf("Dowolna" to (f.minRating == null)) + Filters.RATINGS.map { "$it+" to (f.minRating == it) },
+        ) { i -> state.filters = f.copy(minRating = if (i == 0) null else Filters.RATINGS[i - 1]) }
+        Spacer(Modifier.height(20.dp))
+        Row {
+            TvButton("Gotowe", onDismiss, Modifier.focusRequester(done), kind = ButtonKind.Primary)
+            Spacer(Modifier.width(12.dp))
+            TvButton("Wyczyść", { state.filters = Filters() })
+        }
+    }
+}
+
+@Composable
+private fun FilterRow(title: String, options: List<Pair<String, Boolean>>, onPick: (Int) -> Unit) {
+    Text(title, style = Typo.Overline)
+    LazyRow(
+        overscrollEffect = null,
+        contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        itemsIndexed(options, contentType = { _, _ -> "chip" }) { i, (label, selected) ->
+            CategoryChip(label, selected = selected, onClick = { onPick(i) })
+        }
+    }
+    Spacer(Modifier.height(6.dp))
 }
 
 /** 5-column poster grid (4–5 columns fit a TV nicely at this density). */

@@ -87,9 +87,15 @@ private fun formatRemaining(ms: Long): String {
 
 /** "Kontynuuj oglądanie" card: 16:9 backdrop with a thin progress bar at the bottom, title and S/E + time left below. */
 @Composable
-fun ContinueCard(entry: WatchEntry, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 280.dp) {
+fun ContinueCard(
+    entry: WatchEntry,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp = 280.dp,
+    onLongClick: (() -> Unit)? = null,
+) {
     Column(Modifier.width(width)) {
-        TvCard(onClick, modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 14.dp) {
+        TvCard(onClick, modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 14.dp, onLongClick = onLongClick) {
             Box(Modifier.fillMaxSize()) {
                 val image = entry.backdropPath?.let { "https://image.tmdb.org/t/p/w500$it" }
                     ?: entry.posterPath?.let { "https://image.tmdb.org/t/p/w342$it" }
