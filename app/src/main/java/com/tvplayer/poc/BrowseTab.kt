@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -24,7 +25,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,34 +42,23 @@ import com.tvplayer.poc.ui.Typo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** State of the Movies / Series tab: selected category chip, per-category cache, grid scroll, last focus. */
+/** State of the Movies / Series tab: selected category chip, per-category paged list, grid scroll, last focus. */
 @Stable
 class BrowseState(val kind: MediaKind) {
     val categories = Catalog.categories(kind)
     var selected by mutableIntStateOf(0)
-    private val cache = mutableStateMapOf<String, List<Movie>>()
-    var loadingId by mutableStateOf<String?>(null)
-    var error by mutableStateOf<String?>(null)
+    private val lists = HashMap<String, PagedList>()
     val gridState = LazyGridState()
     val chipsState = androidx.compose.foundation.lazy.LazyListState()
     val focus = FocusMemory()
 
-    val current get() = cache[categories[selected].id]
+    fun list(index: Int = selected): PagedList = categories[index].let { c -> lists.getOrPut(c.id) { PagedList(c.endpoint) } }
+    val current get() = list()
 
+    /** First page of a category (the rest comes while scrolling the grid). */
     suspend fun ensureLoaded(index: Int = selected) {
-        val c = categories[index]
-        if (cache.containsKey(c.id)) return
-        loadingId = c.id; error = null
-        try {
-            val items = Tmdb.category(c)
-            cache[c.id] = items
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e // switched category / left the tab: not an error
-        } catch (t: Throwable) {
-            if (selected == index) error = t.message ?: t.toString()
-        } finally {
-            if (loadingId == c.id) loadingId = null
-        }
+        val l = list(index)
+        if (l.items.isEmpty() && !l.endReached) l.loadNext()
     }
 }
 
@@ -122,16 +111,19 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
         }
         Spacer(Modifier.height(14.dp))
 
-        val items = state.current
+        val list = state.current
+        val items = list.items
         when {
-            items != null && items.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.TopStart) {
+            items.isEmpty() && list.endReached -> Box(Modifier.fillMaxSize(), Alignment.TopStart) {
                 Text("Brak tytułów w tej kategorii.", style = Typo.BodySecondary)
             }
-            items != null -> PosterGrid(shell, state.focus, state.gridState, "g:${state.categories[state.selected].id}", items, onItem)
-            state.error != null -> Column {
+            items.isNotEmpty() -> PosterGrid(
+                shell, state.focus, state.gridState, "g:${state.categories[state.selected].id}", items, onItem, paged = list,
+            )
+            list.error != null -> Column {
                 Text("Nie udało się pobrać kategorii", style = Typo.Headline)
                 Spacer(Modifier.height(6.dp))
-                Text(state.error!!.take(160), style = Typo.Caption)
+                Text(list.error!!.take(160), style = Typo.Caption)
                 Spacer(Modifier.height(14.dp))
                 TvButton("Spróbuj ponownie", { scope.launch { state.ensureLoaded() } }, kind = ButtonKind.Primary)
             }
@@ -150,7 +142,11 @@ fun PosterGrid(
     items: List<Movie>,
     onItem: (Movie) -> Unit,
     typeBadge: Boolean = false,
+    /** When set, the next page is loaded as the grid nears its end, with a spinner / retry row at the bottom. */
+    paged: PagedList? = null,
 ) {
+    val scope = rememberCoroutineScope()
+    if (paged != null) LoadMoreEffect(gridState, paged, extraItems = 1)
     LazyVerticalGrid(
         columns = GridCells.Fixed(5),
         state = gridState,
@@ -169,6 +165,17 @@ fun PosterGrid(
                 width = null,
                 typeBadge = typeBadge,
             )
+        }
+        if (paged != null && !paged.endReached) {
+            item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), Alignment.Center) {
+                    if (paged.error != null) {
+                        TvButton("Nie udało się wczytać kolejnych – spróbuj ponownie", { scope.launch { paged.loadNext() } }, compact = true)
+                    } else {
+                        Spinner(size = 22.dp, color = Ink.TextSecondary)
+                    }
+                }
+            }
         }
     }
 }
