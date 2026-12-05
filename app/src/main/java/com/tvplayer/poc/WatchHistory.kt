@@ -8,6 +8,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** What is being played: the catalog item plus (for series) the chosen season/episode. */
 data class PlaybackInfo(val movie: Movie, val season: Int?, val episode: Int?) {
@@ -16,7 +20,10 @@ data class PlaybackInfo(val movie: Movie, val season: Int?, val episode: Int?) {
         get() = if (movie.isTv && season != null && episode != null) "${movie.title} S${season}E${episode}" else movie.title
 }
 
-/** One "continue watching" entry. A series has exactly one entry (its last watched season/episode). */
+/**
+ * One "continue watching" entry. A series has exactly one entry: the episode being watched, or - once that one is
+ * finished - the next aired episode ([upNext]). A finished movie is replaced by its next released part ([upNext]).
+ */
 data class WatchEntry(
     val tmdbId: Int,
     val mediaType: String, // "movie" | "tv"
@@ -30,8 +37,12 @@ data class WatchEntry(
     val positionMs: Long,
     val durationMs: Long,
     val updatedAt: Long,
+    /** Not started yet: the episode after the finished one, or the sequel of a finished movie. */
+    val upNext: Boolean = false,
 ) {
     val isTv get() = mediaType == "tv"
+    /** Watched to the end, and the next episode is not known yet (TMDb unreachable at that moment). */
+    val finished get() = !upNext && durationMs > 0 && progress >= WatchHistory.FINISHED_FRACTION
     val progress get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val remainingMs get() = (durationMs - positionMs).coerceAtLeast(0)
 
@@ -46,6 +57,7 @@ data class WatchEntry(
         put("year", year); put("posterPath", posterPath ?: JSONObject.NULL); put("backdropPath", backdropPath ?: JSONObject.NULL)
         put("season", season ?: JSONObject.NULL); put("episode", episode ?: JSONObject.NULL)
         put("positionMs", positionMs); put("durationMs", durationMs); put("updatedAt", updatedAt)
+        put("upNext", upNext)
     }
 
     companion object {
@@ -62,6 +74,7 @@ data class WatchEntry(
             positionMs = o.optLong("positionMs"),
             durationMs = o.optLong("durationMs"),
             updatedAt = o.optLong("updatedAt"),
+            upNext = o.optBoolean("upNext"),
         )
     }
 }
@@ -77,6 +90,9 @@ object WatchHistory {
 
     private var file: File? = null
     private val io = Executors.newSingleThreadExecutor()
+    /** Looks up the next episode / sequel in the background (TMDb). */
+    private val lookups = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val pending = HashSet<String>()
 
     var entries by mutableStateOf<List<WatchEntry>>(emptyList())
         private set
@@ -95,6 +111,8 @@ object WatchHistory {
             emptyList()
         }
         Log.d(PythonBridge.TAG, "WatchHistory: loaded ${entries.size} entries")
+        // episodes finished while TMDb was unreachable: try to find what comes next again
+        entries.filter { it.isTv && it.finished }.forEach { findNextEpisode(it) }
     }
 
     /** Saved position to resume at for exactly this movie / episode, or null when there is nothing worth resuming. */
@@ -107,7 +125,8 @@ object WatchHistory {
 
     /**
      * Record playback progress. Ignored until the user watched [MIN_POSITION_MS] and the duration is known.
-     * A movie watched past [FINISHED_FRACTION] is removed; a series entry is just moved to this episode.
+     * Past [FINISHED_FRACTION] a movie is removed and its sequel (if released) takes its place; a series stays and
+     * moves on to the next aired episode (or leaves the list when the user has seen everything aired so far).
      */
     @Synchronized
     fun record(info: PlaybackInfo, positionMs: Long, durationMs: Long) {
@@ -115,7 +134,9 @@ object WatchHistory {
         val m = info.movie
         val others = entries.filterNot { it.tmdbId == m.id && it.mediaType == m.mediaType }
         val fraction = positionMs.toFloat() / durationMs
-        entries = if (!m.isTv && fraction >= FINISHED_FRACTION) {
+        val done = fraction >= FINISHED_FRACTION
+        entries = if (!m.isTv && done) {
+            findSequel(m.id)
             others
         } else {
             listOf(
@@ -129,6 +150,65 @@ object WatchHistory {
             ) + others
         }.take(MAX_ENTRIES)
         persist()
+        if (m.isTv && done) entries.firstOrNull()?.let(::findNextEpisode)
+    }
+
+    private fun findNextEpisode(e: WatchEntry) {
+        val s = e.season ?: return
+        val ep = e.episode ?: return
+        val job = "tv:${e.tmdbId}:$s:$ep"
+        synchronized(this) { if (!pending.add(job)) return }
+        lookups.launch {
+            try {
+                val next = Tmdb.nextEpisode(e.tmdbId, s, ep)
+                synchronized(this@WatchHistory) {
+                    // apply only if the entry is still this finished episode (not replaced by newer playback)
+                    val cur = entries.firstOrNull { it.tmdbId == e.tmdbId && it.mediaType == "tv" }
+                    if (cur == null || !cur.finished || cur.season != s || cur.episode != ep) return@synchronized
+                    val others = entries.filterNot { it === cur }
+                    entries = if (next == null) {
+                        Log.d(PythonBridge.TAG, "WatchHistory: ${e.title} is up to date after S${s}E$ep")
+                        others
+                    } else {
+                        Log.d(PythonBridge.TAG, "WatchHistory: ${e.title} next is S${next.first}E${next.second}")
+                        (listOf(cur.copy(season = next.first, episode = next.second, positionMs = 0, durationMs = 0, upNext = true)) + others)
+                            .sortedByDescending { it.updatedAt }
+                    }
+                    persist()
+                }
+            } catch (t: Throwable) {
+                Log.w(PythonBridge.TAG, "WatchHistory: next episode lookup failed for ${e.title}", t) // kept; retried at start
+            } finally {
+                synchronized(this@WatchHistory) { pending.remove(job) }
+            }
+        }
+    }
+
+    private fun findSequel(movieId: Int) {
+        val job = "movie:$movieId"
+        synchronized(this) { if (!pending.add(job)) return }
+        lookups.launch {
+            try {
+                val next = Tmdb.sequel(movieId) ?: return@launch
+                synchronized(this@WatchHistory) {
+                    if (entries.any { it.tmdbId == next.id && it.mediaType == "movie" }) return@synchronized
+                    Log.d(PythonBridge.TAG, "WatchHistory: sequel of $movieId is ${next.title}")
+                    entries = (listOf(
+                        WatchEntry(
+                            tmdbId = next.id, mediaType = "movie", title = next.title, originalTitle = next.originalTitle,
+                            year = next.year, posterPath = next.posterPath, backdropPath = next.backdropPath,
+                            season = null, episode = null, positionMs = 0, durationMs = 0,
+                            updatedAt = System.currentTimeMillis(), upNext = true,
+                        ),
+                    ) + entries).take(MAX_ENTRIES)
+                    persist()
+                }
+            } catch (t: Throwable) {
+                Log.w(PythonBridge.TAG, "WatchHistory: sequel lookup failed for $movieId", t)
+            } finally {
+                synchronized(this@WatchHistory) { pending.remove(job) }
+            }
+        }
     }
 
     @Synchronized

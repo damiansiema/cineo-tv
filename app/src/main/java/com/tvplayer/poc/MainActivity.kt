@@ -73,8 +73,12 @@ class MainActivity : ComponentActivity() {
                             Screen.Shell -> MainShell(
                                 shell,
                                 onItem = { push(Screen.Details(it)) },
-                                // "Kontynuuj oglądanie": straight to the sources of that movie / saved episode
-                                onContinue = { e -> push(Screen.Sources(e.toMovie(), SourcesHolder(), e.season, e.episode)) },
+                                // "Kontynuuj oglądanie": straight to the sources of that movie / saved or next episode / sequel;
+                                // a finished episode whose successor is not known yet opens the series page instead
+                                onContinue = { e ->
+                                    if (e.finished) push(Screen.Details(e.toMovie()))
+                                    else push(Screen.Sources(e.toMovie(), SourcesHolder(), e.season, e.episode))
+                                },
                             )
                             Screen.Providers -> ProvidersScreen(onBack = ::pop)
                             is Screen.Details -> DetailsScreen(

@@ -104,7 +104,7 @@ fun ContinueCard(entry: WatchEntry, onClick: () -> Unit, modifier: Modifier = Mo
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))),
                 )
                 // progress: Cineo orange gradient floating above the bottom edge, on a translucent track
-                Box(
+                if (!entry.upNext) Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .padding(start = 14.dp, end = 14.dp, bottom = 11.dp)
                         .height(4.dp)
@@ -121,9 +121,16 @@ fun ContinueCard(entry: WatchEntry, onClick: () -> Unit, modifier: Modifier = Mo
         }
         Spacer(Modifier.height(12.dp))
         Text(entry.title, style = Typo.Label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
+        val episode = if (entry.isTv && entry.season != null && entry.episode != null) "S${entry.season}E${entry.episode}" else null
         val left = "zostało ${formatRemaining(entry.remainingMs)}"
         Text(
-            if (entry.isTv && entry.season != null && entry.episode != null) "S${entry.season}E${entry.episode}  ·  $left" else "Film  ·  $left",
+            when {
+                entry.upNext && episode != null -> "Następny odcinek  ·  $episode"
+                entry.upNext -> "Następna część"
+                entry.finished && episode != null -> "$episode  ·  obejrzany"
+                episode != null -> "$episode  ·  $left"
+                else -> "Film  ·  $left"
+            },
             style = Typo.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp),
         )
     }

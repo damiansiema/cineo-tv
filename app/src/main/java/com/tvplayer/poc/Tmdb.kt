@@ -112,8 +112,10 @@ object Tmdb {
     private fun String?.clean() = this?.takeIf { it.isNotEmpty() && it != "null" }
 
     /** [defaultType] is used when a result has no `media_type` (everything but trending/all and search/multi). */
-    private fun parseItems(root: JSONObject, defaultType: String?): List<Movie> {
-        val results = root.optJSONArray("results") ?: return emptyList()
+    private fun parseItems(root: JSONObject, defaultType: String?): List<Movie> =
+        parseArray(root.optJSONArray("results") ?: return emptyList(), defaultType)
+
+    private fun parseArray(results: org.json.JSONArray, defaultType: String?): List<Movie> {
         val out = ArrayList<Movie>(results.length())
         for (i in 0 until results.length()) {
             val o = results.getJSONObject(i)
@@ -141,15 +143,20 @@ object Tmdb {
         else -> "movie"
     }
 
-    /** Fetches [pages] pages of an endpoint (concurrently) and merges them without duplicates. */
-    suspend fun list(endpoint: String, pages: Int = 2): List<Movie> = coroutineScope {
-        val type = defaultTypeOf(endpoint)
+    /** One page of a list endpoint plus how many pages TMDb has (TMDb never serves more than 500). */
+    data class Page(val items: List<Movie>, val totalPages: Int)
+
+    suspend fun page(endpoint: String, page: Int): Page {
         val sep = if ('?' in endpoint) '&' else '?'
-        (1..pages).map { p -> async { parseItems(get("$endpoint${sep}page=$p"), type) } }
-            .awaitAll().flatten().distinctBy { it.mediaType to it.id }
+        val root = get("$endpoint${sep}page=$page")
+        return Page(parseItems(root, defaultTypeOf(endpoint)), root.optInt("total_pages", 1).coerceIn(1, 500))
     }
 
-    suspend fun category(c: Category, pages: Int = 2) = list(c.endpoint, pages)
+    /** Fetches [pages] pages of an endpoint (concurrently) and merges them without duplicates. */
+    suspend fun list(endpoint: String, pages: Int = 2): List<Movie> = coroutineScope {
+        (1..pages).map { p -> async { page(endpoint, p).items } }
+            .awaitAll().flatten().distinctBy { it.mediaType to it.id }
+    }
 
     /** type: null = movies and series, "movie" or "tv". */
     suspend fun search(query: String, type: String? = null): List<Movie> {
@@ -183,6 +190,41 @@ object Tmdb {
             ?: o.optJSONObject("external_ids")?.optString("imdb_id").clean()
             ?: ""
         return item.copy(originalTitle = o.optString("original_title", item.title), imdbId = imdb)
+    }
+
+    /**
+     * The episode after S[season]E[episode] that has already aired, or null when the user is up to date.
+     * Uses the real seasons (no specials) and TMDb's last_episode_to_air, so announced-but-unaired episodes are skipped.
+     */
+    suspend fun nextEpisode(tvId: Int, season: Int, episode: Int): Pair<Int, Int>? {
+        val o = get("tv/$tvId?language=pl-PL")
+        val arr = o.optJSONArray("seasons") ?: return null
+        val counts = List(arr.length()) { arr.getJSONObject(it) }
+            .map { it.optInt("season_number") to it.optInt("episode_count") }
+            .filter { it.first > 0 && it.second > 0 }
+            .sortedBy { it.first }
+        val inSeason = counts.firstOrNull { it.first == season }?.second ?: 0
+        val next = if (episode < inSeason) season to episode + 1
+        else counts.firstOrNull { it.first > season }?.let { it.first to 1 } ?: return null
+        val last = o.optJSONObject("last_episode_to_air") ?: return next
+        val lastAired = last.optInt("season_number") to last.optInt("episode_number")
+        val aired = next.first < lastAired.first || (next.first == lastAired.first && next.second <= lastAired.second)
+        return if (aired) next else null
+    }
+
+    /** The next released part of the movie's collection (e.g. the sequel), or null when there is none. */
+    suspend fun sequel(movieId: Int): Movie? {
+        val collection = get("movie/$movieId?language=pl-PL").optJSONObject("belongs_to_collection")?.optInt("id") ?: return null
+        val parts = get("collection/$collection?language=pl-PL").optJSONArray("parts") ?: return null
+        val dates = HashMap<Int, String>()
+        for (i in 0 until parts.length()) parts.getJSONObject(i).let { dates[it.optInt("id")] = it.optString("release_date") }
+        val today = java.time.LocalDate.now().toString() // ISO yyyy-MM-dd compares correctly as text
+        val ordered = parseArray(parts, "movie")
+            .filter { dates[it.id].orEmpty().isNotBlank() }
+            .sortedBy { dates[it.id] }
+        val i = ordered.indexOfFirst { it.id == movieId }
+        if (i < 0) return null
+        return ordered.getOrNull(i + 1)?.takeIf { dates[it.id]!! <= today }
     }
 
     suspend fun episodes(tvId: Int, season: Int): List<Episode> {

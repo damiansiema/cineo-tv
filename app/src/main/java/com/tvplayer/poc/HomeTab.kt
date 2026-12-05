@@ -45,13 +45,20 @@ import com.tvplayer.poc.ui.Pill
 import com.tvplayer.poc.ui.RowBringIntoView
 import com.tvplayer.poc.ui.PulseText
 import com.tvplayer.poc.ui.SkeletonBox
+import com.tvplayer.poc.ui.Spinner
 import com.tvplayer.poc.ui.TvButton
 import com.tvplayer.poc.ui.Typo
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-data class HomeRow(val id: String, val title: String, val items: List<Movie>)
+/** A home row: a TMDb list that grows page by page while the user scrolls right (at most [HOME_ROW_PAGES] pages). */
+class HomeRow(val id: String, val title: String, endpoint: String) {
+    val list = PagedList(endpoint, maxPages = HOME_ROW_PAGES)
+}
+
+private const val HOME_ROW_PAGES = 10 // 200 titles per row
 
 @Stable
 class HomeTabState {
@@ -63,28 +70,26 @@ class HomeTabState {
     fun rowState(id: String): LazyListState = rowStates.getOrPut(id) { LazyListState() }
     val focus = FocusMemory()
 
+    /** First page of every row (small JSON requests); the posters load only for tiles that are on screen. */
     suspend fun load() {
         error = null
-        try {
-            coroutineScope {
-                val trending = async { Tmdb.list("trending/all/week?language=pl-PL", pages = 1) }
-                val movies = async { Tmdb.list("movie/popular?language=pl-PL", pages = 1) }
-                val tv = async { Tmdb.list("tv/popular?language=pl-PL", pages = 1) }
-                val top = async { Tmdb.list("movie/top_rated?language=pl-PL", pages = 1) }
-                val t = trending.await()
-                hero = t.firstOrNull { it.backdropPath != null && it.overview.isNotBlank() } ?: t.firstOrNull()
-                rows = listOf(
-                    HomeRow("trending", "Na czasie", t),
-                    HomeRow("movies", "Popularne filmy", movies.await()),
-                    HomeRow("tv", "Popularne seriale", tv.await()),
-                    HomeRow("top", "Najlepiej oceniane", top.await()),
-                )
-            }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e // left the tab while loading: stay silent, the next visit loads again
-        } catch (t: Throwable) {
-            error = t.stackTraceToString()
+        val all = listOf(
+            HomeRow("trending", "Na czasie", "trending/all/week?language=pl-PL"),
+            HomeRow("movies", "Popularne filmy", "movie/popular?language=pl-PL"),
+            HomeRow("tv", "Popularne seriale", "tv/popular?language=pl-PL"),
+            HomeRow("now", "Teraz w kinach", "movie/now_playing?language=pl-PL&region=PL"),
+            HomeRow("onair", "Nowe odcinki", "tv/on_the_air?language=pl-PL"),
+            HomeRow("top", "Najlepiej oceniane filmy", "movie/top_rated?language=pl-PL"),
+            HomeRow("toptv", "Najlepiej oceniane seriale", "tv/top_rated?language=pl-PL"),
+        )
+        coroutineScope { all.map { r -> async { r.list.loadNext() } }.awaitAll() }
+        val t = all.first().list
+        if (t.items.isEmpty()) {
+            error = t.error ?: "TMDb nie zwróciło żadnych pozycji"
+            return
         }
+        hero = t.items.firstOrNull { it.backdropPath != null && it.overview.isNotBlank() } ?: t.items.first()
+        rows = all.filter { it.list.items.isNotEmpty() } // a row whose first page failed is simply left out
     }
 }
 
@@ -161,6 +166,8 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                 }
             }
             items(rows, key = { it.id }, contentType = { "row" }) { row ->
+                val rowItems = row.list.items
+                LoadMoreEffect(state.rowState(row.id), row.list)
                 Column {
                     Text(row.title, style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
                     RowBringIntoView(ContentStart) { LazyRow(
@@ -169,19 +176,24 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                         contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = 12.dp, bottom = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
-                        items(row.items, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { item ->
+                        items(rowItems, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { item ->
                             PosterCard(
                                 item,
                                 onClick = { onItem(item) },
                                 modifier = Modifier.rememberFocus(
                                     shell, state.focus, "p:${row.id}:${item.mediaType}:${item.id}",
                                     // no hero (e.g. no backdrops): the very first poster is the default element
-                                    default = state.hero == null && row.id == "trending" && item == row.items.first(),
-                                    requester = if (state.hero == null && row.id == "trending" && item == row.items.first()) shell.entry else null,
+                                    default = state.hero == null && row.id == "trending" && item == rowItems.first(),
+                                    requester = if (state.hero == null && row.id == "trending" && item == rowItems.first()) shell.entry else null,
                                 ),
                                 width = 140.dp,
                                 typeBadge = row.id == "trending",
                             )
+                        }
+                        if (row.list.loading) {
+                            item(key = "more", contentType = "more") {
+                                Box(Modifier.width(140.dp).height(210.dp), Alignment.Center) { Spinner(size = 22.dp, color = Ink.TextSecondary) }
+                            }
                         }
                     } }
                 }
