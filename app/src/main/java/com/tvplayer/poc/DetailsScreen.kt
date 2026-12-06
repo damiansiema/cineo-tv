@@ -31,6 +31,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Arrangement.Horizontal
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -39,9 +45,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -73,6 +86,7 @@ import kotlinx.coroutines.delay
  * [onPlay] gets season/episode for series (both null for movies). Below the main info (scroll down): cast
  * ([onPerson]) and similar titles ([onItem]).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun DetailsScreen(
     movie: Movie,
@@ -82,6 +96,7 @@ fun DetailsScreen(
     onPerson: (CastMember) -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
+    LaunchedEffect(Unit) { PythonRuntime.prewarm() } // the user is likely heading for the sources: start Python quietly now
     var full by remember { mutableStateOf(movie) }
     LaunchedEffect(movie.id) {
         runCatching { Tmdb.details(movie) }
@@ -116,11 +131,27 @@ fun DetailsScreen(
         // one screen of main info; cast and similar titles below it (focus moving down scrolls them in)
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val screen = maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Box(Modifier.fillMaxWidth().height(screen)) {
+            val scroll = rememberScrollState()
+            var topFocused by remember { mutableStateOf(false) }
+            var extrasFocused by remember { mutableStateOf(false) }
+            LaunchedEffect(extrasFocused) { if (extrasFocused) scroll.animateScrollTo(scroll.maxValue) }
+            // the main info is exactly one screen: when focus comes back into it (from cast / similar titles) the page
+            // must return to 0, otherwise the header is cut. Only when it is actually scrolled; sideways moves inside
+            // the section never scroll (see TopAwareBringIntoViewSpec), so there is nothing to undo and no bounce.
+            LaunchedEffect(topFocused) {
+                if (topFocused && scroll.value != 0) scroll.animateScrollTo(0)
+            }
+            // while focus is inside the main info the page never needs to scroll for it (it fits the screen), so
+            // bring-into-view must not nudge it when focus moves sideways (buttons, episode cards)
+            // the page scroll is driven explicitly (top section -> 0, cast / similar -> bottom), never by bring-into-view
+            val spec = RowNoBringIntoViewSpec
+            CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                Box(Modifier.fillMaxWidth().height(screen).onFocusChanged { topFocused = it.hasFocus }) {
                     if (movie.isTv) SeriesDetails(movie, full, focus, onPlay, actions) else MovieDetails(movie, full, focus, onPlay, actions)
                 }
-                extras?.let { DetailExtras(it, onItem, onPerson) }
+                extras?.let { Box(Modifier.onFocusChanged { f -> extrasFocused = f.hasFocus }) { DetailExtras(it, onItem, onPerson) } }
+            }
             }
         }
     }
@@ -158,42 +189,38 @@ private fun DetailExtras(extras: Tmdb.Extras, onItem: (Movie) -> Unit, onPerson:
     Column(Modifier.fillMaxWidth().background(Ink.Base).padding(bottom = 48.dp)) {
         if (extras.cast.isNotEmpty()) {
             Text("OBSADA", style = Typo.Overline, modifier = Modifier.padding(start = 56.dp, top = 8.dp))
-            LazyRow(
-                overscrollEffect = null,
-                contentPadding = PaddingValues(start = 52.dp, end = 48.dp, top = 12.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                items(extras.cast, key = { it.id }, contentType = { "person" }) { p -> PersonCard(p, onClick = { onPerson(p) }) }
-            }
+            WindowedRow(
+                extras.cast, visible = CAST_VISIBLE, gap = 16.dp, key = { it.id }, contentType = "person",
+                modifier = Modifier.padding(horizontal = 52.dp),
+            ) { p, w -> PersonCard(p, w, onClick = { onPerson(p) }) }
         }
         if (extras.similar.isNotEmpty()) {
             Text("PODOBNE", style = Typo.Overline, modifier = Modifier.padding(start = 56.dp, top = 12.dp))
-            LazyRow(
-                overscrollEffect = null,
-                contentPadding = PaddingValues(start = 52.dp, end = 48.dp, top = 12.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                items(extras.similar, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { m ->
-                    PosterCard(m, onClick = { onItem(m) }, width = 140.dp, typeBadge = true)
-                }
-            }
+            WindowedRow(
+                extras.similar, visible = SIMILAR_VISIBLE, gap = 18.dp, key = { "${it.mediaType}:${it.id}" }, contentType = "poster",
+                modifier = Modifier.padding(horizontal = 52.dp),
+            ) { m, w -> PosterCard(m, onClick = { onItem(m) }, width = w, typeBadge = true) }
         }
     }
 }
 
 @Composable
-private fun PersonCard(p: CastMember, onClick: () -> Unit) {
-    Column(Modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        TvCard(onClick, Modifier.size(110.dp), radius = 55.dp) {
+private fun PersonCard(p: CastMember, width: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    val circle = minOf(width, 112.dp)
+    Column(Modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
+        TvCard(onClick, Modifier.size(circle), radius = circle / 2) {
             if (p.profileUrl != null) {
-                TileImage(p.profileUrl, p.name, 110.dp, 110.dp, Modifier.fillMaxSize().clip(CircleShape))
+                TileImage(p.profileUrl, p.name, circle, circle, Modifier.fillMaxSize().clip(CircleShape))
             } else {
                 Box(Modifier.fillMaxSize(), Alignment.Center) { Text(p.name.take(1), style = Typo.Headline) }
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(p.name, style = Typo.Label.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (p.character.isNotBlank()) Text(p.character, style = Typo.Caption.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(p.name, style = Typo.Label.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(
+            p.character.ifBlank { " " }, style = Typo.Caption.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
     }
 }
 
@@ -201,7 +228,10 @@ private fun PersonCard(p: CastMember, onClick: () -> Unit) {
 private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPlay: (Movie, Int?, Int?) -> Unit, actions: @Composable () -> Unit) {
     Row(Modifier.fillMaxSize().padding(horizontal = 56.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 48.dp)) {
-            Text("FILM", style = Typo.Overline)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("FILM", style = Typo.Overline)
+                UpcomingBadge(full, Modifier.padding(start = 12.dp))
+            }
             Spacer(Modifier.height(10.dp))
             Text(movie.title, style = Typo.LargeTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (full.originalTitle.isNotBlank() && full.originalTitle != movie.title) {
@@ -264,7 +294,10 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
     }
 
     Column(Modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, top = 22.dp, bottom = 8.dp)) {
-        Text("SERIAL", style = Typo.Overline)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("SERIAL", style = Typo.Overline)
+            UpcomingBadge(full, Modifier.padding(start = 12.dp))
+        }
         Spacer(Modifier.height(4.dp))
         Text(movie.title, style = Typo.LargeTitle.copy(fontSize = 34.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(6.dp))
@@ -287,13 +320,22 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
         Spacer(Modifier.height(12.dp))
         Text("SEZON", style = Typo.Overline)
         val seasonNumbers = full.seasons.map { it.number }.ifEmpty { listOf(1) }
-        LazyRow(overscrollEffect = null, contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            itemsIndexed(seasonNumbers, key = { _, n -> n }, contentType = { _, _ -> "chip" }) { _, n ->
-                CategoryChip(
-                    "Sezon $n", selected = n == season,
-                    onClick = { season = n; episode = 1 },
-                    onFocusChange = { f -> if (f) focusedSeason = n else if (focusedSeason == n) focusedSeason = -1 },
-                )
+        // fixed grid: exactly 7 equal pills, a sliding window moves by one tile (see WindowRow)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val gap = 10.dp
+            val seasonWidth = (maxWidth - RowInset * 2 - gap * (SEASONS_VISIBLE - 1)) / SEASONS_VISIBLE
+            val seasonRow = rememberWindowRow(SEASONS_VISIBLE)
+            HorizontalRow(overscrollEffect = null, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(gap), state = seasonRow.list) {
+                itemsIndexed(seasonNumbers, key = { _, n -> n }, contentType = { _, _ -> "chip" }) { i, n ->
+                    Box(Modifier.width(seasonWidth).windowFocus(seasonRow, i)) {
+                        CategoryChip(
+                            "Sezon $n", selected = n == season,
+                            onClick = { season = n; episode = 1 },
+                            modifier = Modifier.fillMaxWidth(), fillWidth = true,
+                            onFocusChange = { f -> if (f) focusedSeason = n else if (focusedSeason == n) focusedSeason = -1 },
+                        )
+                    }
+                }
             }
         }
 
@@ -302,16 +344,24 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
         when {
             epError != null -> Text("Nie udało się pobrać odcinków: ${epError!!.take(100)}", style = Typo.Caption, color = Ink.Danger)
             eps == null -> Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 8.dp)) {
-                repeat(4) { SkeletonBox(Modifier.width(196.dp).height(160.dp)) }
+                repeat(EPISODES_VISIBLE) { SkeletonBox(Modifier.width(196.dp).height(160.dp)) }
             }
             eps.isEmpty() -> Text("Brak odcinków w tym sezonie.", style = Typo.BodySecondary)
-            else -> LazyRow(overscrollEffect = null, contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                itemsIndexed(eps, key = { _, e -> "$season:${e.number}" }, contentType = { _, _ -> "episode" }) { _, e ->
-                    EpisodeCard(
-                        e, selected = e.number == episode,
-                        progress = WatchHistory.episodes[WatchHistory.episodeKey(movie.id, season, e.number)],
-                        onClick = { episode = e.number; onPlay(full, season, e.number) },
-                    )
+            else -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val gap = 14.dp
+                val episodeWidth = (maxWidth - RowInset * 2 - gap * (EPISODES_VISIBLE - 1)) / EPISODES_VISIBLE
+                // remembered inside this branch: a new season (list reloaded) starts again at windowStart = 0
+                val episodeRow = rememberWindowRow(EPISODES_VISIBLE)
+                HorizontalRow(overscrollEffect = null, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(gap), state = episodeRow.list) {
+                    itemsIndexed(eps, key = { _, e -> "$season:${e.number}" }, contentType = { _, _ -> "episode" }) { i, e ->
+                        Box(Modifier.width(episodeWidth).windowFocus(episodeRow, i)) {
+                            EpisodeCard(
+                                e, selected = e.number == episode, seriesOngoing = Release.seriesOngoing(full.status), width = episodeWidth,
+                                progress = WatchHistory.episodes[WatchHistory.episodeKey(movie.id, season, e.number)],
+                                onClick = { episode = e.number; onPlay(full, season, e.number) },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -319,15 +369,18 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
 }
 
 @Composable
-private fun EpisodeCard(e: Episode, selected: Boolean, progress: Float?, onClick: () -> Unit) {
-    TvCard(onClick, Modifier.width(196.dp), radius = 12.dp) {
-        Column {
+private fun EpisodeCard(e: Episode, selected: Boolean, seriesOngoing: Boolean, width: androidx.compose.ui.unit.Dp, progress: Float?, onClick: () -> Unit) {
+    val upcoming = Release.episodeUpcoming(e.airDate, seriesOngoing)
+    TvCard(onClick, Modifier.width(width), radius = 12.dp) {
+        Column(Modifier.alpha(if (upcoming) 0.55f else 1f)) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Ink.SurfaceHigh)) {
                 if (e.stillUrl != null) {
-                    TileImage(e.stillUrl, e.name, 196.dp, 110.dp, Modifier.fillMaxSize())
+                    TileImage(e.stillUrl, e.name, width, width * 9 / 16, Modifier.fillMaxSize())
                 }
                 GlassTag("O${e.number}", Modifier.align(Alignment.TopStart).padding(7.dp), accent = if (selected) Ink.AccentSoft else null)
-                if (progress != null && progress >= WatchHistory.FINISHED_FRACTION) {
+                if (upcoming) {
+                    GlassTag("Wkrótce", Modifier.align(Alignment.TopEnd).padding(7.dp), accent = UpcomingBlue)
+                } else if (progress != null && progress >= WatchHistory.FINISHED_FRACTION) {
                     GlassTag("✓ obejrzany", Modifier.align(Alignment.TopEnd).padding(7.dp), accent = Ink.Success)
                 } else if (progress != null && progress > 0.01f) {
                     // started: thin progress bar along the bottom of the still
@@ -338,10 +391,141 @@ private fun EpisodeCard(e: Episode, selected: Boolean, progress: Float?, onClick
             }
             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                 Text(e.name.ifBlank { "Odcinek ${e.number}" }, style = Typo.Label.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    listOfNotNull(e.runtime?.takeIf { it > 0 }?.let { "$it min" }, e.airDate.takeIf { it.isNotBlank() }).joinToString(" · ").ifBlank { " " },
-                    style = Typo.Caption.copy(fontSize = 12.sp), maxLines = 1,
-                )
+                if (upcoming) {
+                    Text(
+                        if (e.airDate.isBlank()) "Data premiery nieznana" else "Premiera: ${Release.format(e.airDate)}",
+                        style = Typo.Caption.copy(fontSize = 12.sp), color = UpcomingBlue, maxLines = 1,
+                    )
+                } else {
+                    Text(
+                        listOfNotNull(e.runtime?.takeIf { it > 0 }?.let { "$it min" }, e.airDate.takeIf { it.isNotBlank() }?.let { Release.format(it) }).joinToString(" · ").ifBlank { " " },
+                        style = Typo.Caption.copy(fontSize = 12.sp), maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Accent for "not out yet" (distinct from the orange brand accent used for selection). */
+internal val UpcomingBlue = Color(0xFF64B5F6)
+
+/** "Wkrótce · 18 gru 2026" for titles that have not been released yet; nothing otherwise. */
+@Composable
+internal fun UpcomingBadge(movie: Movie, modifier: Modifier = Modifier) {
+    if (!movie.isUpcoming) return
+    val date = Release.parse(movie.releaseDate)
+    GlassTag(if (date != null) "Wkrótce · ${Release.format(movie.releaseDate)}" else "Wkrótce", modifier, accent = UpcomingBlue)
+}
+
+/** Minimal-scroll bring-into-view (like the framework default), except that nothing scrolls while [topFocused]. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private class TopAwareBringIntoViewSpec(private val topFocused: State<Boolean>) : BringIntoViewSpec {
+    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+        androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        if (topFocused.value) return 0f
+        val trailing = offset + size
+        return when {
+            offset >= 0f && trailing <= containerSize -> 0f // already fully visible
+            offset < 0f && trailing > containerSize -> 0f   // larger than the viewport: leave it
+            kotlin.math.abs(offset) < kotlin.math.abs(trailing - containerSize) -> offset
+            else -> trailing - containerSize
+        }
+    }
+}
+
+/**
+ * A horizontal LazyRow with the normal bring-into-view behaviour. The page-level spec (which freezes the vertical
+ * scroll while the main info is focused) is provided above and would otherwise also stop these rows from scrolling.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun HorizontalRow(
+    contentPadding: PaddingValues,
+    horizontalArrangement: Horizontal,
+    overscrollEffect: androidx.compose.foundation.OverscrollEffect? = null,
+    /** Non-null = the row is scrolled by [WindowRow] on item focus; the framework bring-into-view is off. */
+    state: LazyListState? = null,
+    content: LazyListScope.() -> Unit,
+) {
+    CompositionLocalProvider(LocalBringIntoViewSpec provides if (state != null) RowNoBringIntoViewSpec else RowBringIntoViewSpec) {
+        LazyRow(
+            state = state ?: rememberLazyListState(),
+            overscrollEffect = overscrollEffect, contentPadding = contentPadding,
+            horizontalArrangement = horizontalArrangement, content = content,
+        )
+    }
+}
+
+private val rowNeverFrozen = object : State<Boolean> { override val value = false }
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private val RowBringIntoViewSpec = TopAwareBringIntoViewSpec(rowNeverFrozen)
+private val rowAlwaysFrozen = object : State<Boolean> { override val value = true }
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private val RowNoBringIntoViewSpec = TopAwareBringIntoViewSpec(rowAlwaysFrozen)
+
+private const val SEASONS_VISIBLE = 7
+private const val EPISODES_VISIBLE = 4
+private const val CAST_VISIBLE = 7
+private const val SIMILAR_VISIBLE = 6
+
+/** Room inside a tile row for the focus outline / scale; tiles are sized so exactly N fit between these insets. */
+private val RowInset = 4.dp
+private val RowPadding = PaddingValues(horizontal = RowInset, vertical = 8.dp)
+
+/**
+ * Sliding window over a row of equally wide tiles: [visible] tiles are on screen, [start] is the first of them.
+ * Focus entering the window never scrolls; focus past an edge moves the window by exactly the missing tiles
+ * (one tile in, the oldest one out), flush with the left inset.
+ */
+private class WindowRow(val list: LazyListState, val visible: Int) {
+    var start by mutableIntStateOf(0)
+
+    suspend fun onFocus(index: Int) {
+        val target = when {
+            index > start + visible - 1 -> index - visible + 1
+            index < start -> index
+            else -> return
+        }
+        start = target
+        list.animateScrollToItem(target, 0)
+    }
+}
+
+@Composable
+private fun rememberWindowRow(visible: Int): WindowRow {
+    val list = rememberLazyListState()
+    return remember(list, visible) { WindowRow(list, visible) }
+}
+
+@Composable
+private fun Modifier.windowFocus(row: WindowRow, index: Int): Modifier {
+    val scope = rememberCoroutineScope()
+    return onFocusChanged { if (it.hasFocus) scope.launch { row.onFocus(index) } }
+}
+
+/**
+ * A row of exactly [visible] equal tiles across the available width (minus [RowInset] on both sides for the focus
+ * outline), moved by a [WindowRow] (one tile in, one out) with the framework bring-into-view off.
+ */
+@Composable
+private fun <T> WindowedRow(
+    items: List<T>,
+    visible: Int,
+    gap: androidx.compose.ui.unit.Dp,
+    key: (T) -> Any,
+    contentType: String,
+    modifier: Modifier = Modifier,
+    tile: @Composable (item: T, width: androidx.compose.ui.unit.Dp) -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val width = (maxWidth - RowInset * 2 - gap * (visible - 1)) / visible
+        val row = rememberWindowRow(visible)
+        HorizontalRow(overscrollEffect = null, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(gap), state = row.list) {
+            itemsIndexed(items, key = { _, it -> key(it) }, contentType = { _, _ -> contentType }) { i, item ->
+                Box(Modifier.width(width).windowFocus(row, i)) { tile(item, width) }
             }
         }
     }

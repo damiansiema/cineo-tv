@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -400,6 +401,8 @@ fun CategoryChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onFocusChange: (Boolean) -> Unit = {},
+    /** The label fills the (externally fixed) pill width and is centred. */
+    fillWidth: Boolean = false,
 ) {
     LiquidPill(
         onClick = onClick,
@@ -417,7 +420,8 @@ fun CategoryChip(
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
         onFocusChange = onFocusChange,
     ) { c ->
-        Text(label, color = c, style = Typo.Label, maxLines = 1)
+        if (fillWidth) Text(label, color = c, style = Typo.Label, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        else Text(label, color = c, style = Typo.Label, maxLines = 1)
     }
 }
 

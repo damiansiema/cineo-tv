@@ -1,7 +1,6 @@
 package com.tvplayer.poc
 
 import android.util.Log
-import com.chaquo.python.Python
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -24,7 +23,7 @@ object PythonBridge {
         if (paths.configFile.exists()) Log.d(TAG, "findStreams config content: ${paths.configFile.readText()}")
         if (imdb == null) Log.w(TAG, "findStreams: imdb_id is EMPTY for tmdb_id=${movie.id} ('${movie.title}')")
         val t0 = System.currentTimeMillis()
-        val json = Python.getInstance().getModule("runner").callAttr(
+        val json = PythonRuntime.get().getModule("runner").callAttr(
             "find_streams",
             movie.id, imdb, movie.title, original, year, movie.mediaType,
             paths.externalDir.absolutePath, paths.configFile.absolutePath, season, episode,
@@ -52,7 +51,7 @@ object PythonBridge {
                     "resolve_data=${src.resolveData} timeout=${timeoutSec}s",
             )
             val t0 = System.currentTimeMillis()
-            val json = Python.getInstance().getModule("runner").callAttr(
+            val json = PythonRuntime.get().getModule("runner").callAttr(
                 "resolve_stream", providerId, src.rawJson, paths.externalDir.absolutePath, timeoutSec,
             ).toString()
             val root = JSONObject(json)

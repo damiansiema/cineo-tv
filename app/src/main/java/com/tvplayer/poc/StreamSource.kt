@@ -82,6 +82,24 @@ internal fun languageRank(language: String): Int = when {
     else -> 2
 }
 
+private val AI_LECTOR_REGEX = Regex("lektor\\s*(ai|ivo)|(^|[^a-z0-9])(ai|ivo)([^a-z0-9]|$)", RegexOption.IGNORE_CASE)
+
+/**
+ * A synthetic ("AI") Polish voice-over. Providers mark it in the language ("Lektor AI", "PL AI", "IVO") or, like
+ * filman, in the `sound` field of resolve_data; the title is only checked for an explicit "Lektor AI/IVO".
+ */
+internal fun isAiLector(src: StreamSource): Boolean {
+    if (AI_LECTOR_REGEX.containsMatchIn(src.language)) return true
+    val o = runCatching { org.json.JSONObject(src.resolveData) }.getOrNull()
+    if (o != null && listOf("sound", "lang", "language", "audio").any { AI_LECTOR_REGEX.containsMatchIn(o.optString(it)) }) return true
+    return Regex("lektor\\s*(ai|ivo)", RegexOption.IGNORE_CASE).containsMatchIn(src.title)
+}
+
+/** The audio label on the sources list: "Lektor AI" for AI voice-overs, otherwise the provider's language as is. */
+internal fun audioLabel(src: StreamSource): String = if (isAiLector(src)) "Lektor AI" else src.language
+
+internal fun audioRank(src: StreamSource): Int = if (isAiLector(src)) 0 else languageRank(src.language)
+
 /** 0 = 4K/2160p ... 4 = 360p, 5 = other/unknown. */
 internal fun qualityRank(quality: String): Int {
     val q = quality.trim().lowercase()
@@ -100,7 +118,7 @@ internal fun qualityRank(quality: String): Int {
  * -> provider, host (case-insensitive) -> title, url as final tie-breakers.
  */
 fun sortSources(sources: List<StreamSource>): List<StreamSource> = sources.sortedWith(
-    compareBy<StreamSource>({ languageRank(it.language) }, { qualityRank(it.quality) })
+    compareBy<StreamSource>({ audioRank(it) }, { qualityRank(it.quality) })
         .thenBy { it.provider.lowercase() }
         .thenBy { it.host.lowercase() }
         .thenBy { it.title.lowercase() }

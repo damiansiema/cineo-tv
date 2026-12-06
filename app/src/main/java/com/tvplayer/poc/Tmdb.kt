@@ -37,14 +37,19 @@ data class Movie(
     val mediaType: String = "movie",
     /** TV only (filled by Tmdb.details): real seasons, without "specials" (season 0). */
     val seasons: List<SeasonInfo> = emptyList(),
+    /** Full TMDb release_date / first_air_date ("" when unknown). */
+    val releaseDate: String = "",
+    /** TMDb status ("Released", "In Production", "Returning Series"…); only known after Tmdb.details. */
+    val status: String = "",
 ) {
+    val isUpcoming get() = Release.isUpcoming(releaseDate, status)
     val isTv get() = mediaType == "tv"
     val posterUrl get() = posterPath?.let { "https://image.tmdb.org/t/p/w342$it" }
     val backdropUrl get() = backdropPath?.let { "https://image.tmdb.org/t/p/w780$it" }
 }
 
 object Tmdb {
-    private val client get() = Net.client
+    private val client get() = Net.tmdb
 
     private suspend fun get(pathWithQuery: String): JSONObject = withContext(Dispatchers.IO) {
         val request = Request.Builder()
@@ -110,13 +115,18 @@ object Tmdb {
                 originalTitle = o.optString("original_name", item.title),
                 imdbId = imdb,
                 seasons = seasons,
+                releaseDate = o.optString("first_air_date").ifBlank { item.releaseDate },
+                status = o.optString("status"),
             )
         }
         val o = get("movie/${item.id}?language=pl-PL&append_to_response=external_ids")
         val imdb = o.optString("imdb_id").clean()
             ?: o.optJSONObject("external_ids")?.optString("imdb_id").clean()
             ?: ""
-        return item.copy(originalTitle = o.optString("original_title", item.title), imdbId = imdb)
+        return item.copy(
+            originalTitle = o.optString("original_title", item.title), imdbId = imdb,
+            releaseDate = o.optString("release_date").ifBlank { item.releaseDate }, status = o.optString("status"),
+        )
     }
 
     /** The next aired episode after S[season]E[episode], or null when the user is up to date (see [TmdbParse.nextEpisode]). */

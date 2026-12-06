@@ -33,6 +33,7 @@ internal object TmdbParse {
                 year = o.optString(if (tv) "first_air_date" else "release_date").take(4),
                 originalTitle = o.optString(if (tv) "original_name" else "original_title"),
                 mediaType = type,
+                releaseDate = o.optString(if (tv) "first_air_date" else "release_date").clean().orEmpty(),
             )
         }
         return out.filter { it.id > 0 }

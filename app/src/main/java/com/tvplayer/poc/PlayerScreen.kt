@@ -446,7 +446,7 @@ private fun ControlsOverlay(
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (source.quality.isNotBlank()) Pill(source.quality, Ink.Accent)
-                if (source.language.isNotBlank()) Pill(source.language, Ink.Success)
+                if (audioLabel(source).isNotBlank()) Pill(audioLabel(source), Ink.Success)
                 val where = listOf(source.provider, source.host).filter { it.isNotBlank() }.joinToString(" · ")
                 if (where.isNotBlank()) Text(where, style = Typo.Caption, modifier = Modifier.align(Alignment.CenterVertically))
             }

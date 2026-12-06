@@ -1,7 +1,6 @@
 package com.tvplayer.poc
 
 import android.util.Log
-import com.chaquo.python.Python
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -45,7 +44,7 @@ internal fun requireHttps(url: String) {
 }
 
 private suspend fun callRunner(fn: String, vararg args: Any?): JSONObject = withContext(Dispatchers.IO) {
-    JSONObject(Python.getInstance().getModule("runner").callAttr(fn, *args).toString())
+    JSONObject(PythonRuntime.get().getModule("runner").callAttr(fn, *args).toString())
 }
 
 private fun JSONObject.orThrow(): JSONObject {

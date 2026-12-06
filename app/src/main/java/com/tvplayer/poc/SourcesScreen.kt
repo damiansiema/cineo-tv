@@ -305,8 +305,9 @@ private fun SourceRow(
         Box(Modifier.width(62.dp), contentAlignment = Alignment.CenterStart) {
             if (src.quality.isNotBlank()) GlassTag(src.quality, accent = if (qualityRank(src.quality) <= 1) Ink.AccentSoft else null)
         }
-        Box(Modifier.width(98.dp), contentAlignment = Alignment.CenterStart) {
-            if (src.language.isNotBlank()) GlassTag(src.language, accent = if (languageRank(src.language) == 0) Ink.Success else null)
+        Box(Modifier.width(104.dp), contentAlignment = Alignment.CenterStart) {
+            val audio = audioLabel(src)
+            if (audio.isNotBlank()) GlassTag(audio, accent = if (isAiLector(src)) Ink.Warning else if (audioRank(src) == 0) Ink.Success else null)
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {

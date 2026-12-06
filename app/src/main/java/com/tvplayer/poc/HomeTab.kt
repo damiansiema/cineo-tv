@@ -86,14 +86,28 @@ class HomeTabState {
             HomeRow("top", "Najlepiej oceniane filmy", "movie/top_rated?language=pl-PL"),
             HomeRow("toptv", "Najlepiej oceniane seriale", "tv/top_rated?language=pl-PL"),
         )
-        coroutineScope { all.map { r -> async { r.list.loadNext() } }.awaitAll() }
+        // Incremental: "Na czasie" first (hero + first row appear as soon as it arrives; it also warms up the HTTP/2
+        // connection so the rest does not open six TLS handshakes at once), then the other rows in parallel, each
+        // appearing when its own first page lands.
         val t = all.first().list
+        t.loadNext()
         if (t.items.isEmpty()) {
             error = t.error ?: "TMDb nie zwróciło żadnych pozycji"
+            StartupGate.homeReady.complete(Unit)
             return
         }
         hero = t.items.firstOrNull { it.backdropPath != null && it.overview.isNotBlank() } ?: t.items.first()
-        rows = all.filter { it.list.items.isNotEmpty() } // a row whose first page failed is simply left out
+        rows = listOf(all.first())
+        StartupGate.homeReady.complete(Unit)
+        coroutineScope {
+            all.drop(1).forEach { r ->
+                launch {
+                    r.list.loadNext()
+                    // a row whose first page failed is simply left out; the order stays the declared one
+                    rows = all.filter { it.list.items.isNotEmpty() }
+                }
+            }
+        }
     }
 }
 
@@ -306,7 +320,10 @@ private fun HeroBanner(item: Movie, shell: ShellState, mem: FocusMemory, onItem:
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = ContentStart).width(430.dp),
         ) {
-            Text("POLECANE", style = Typo.Overline)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("POLECANE", style = Typo.Overline)
+                UpcomingBadge(item, Modifier.padding(start = 12.dp))
+            }
             Spacer(Modifier.height(8.dp))
             Text(item.title, style = Typo.Title.copy(fontSize = 34.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(8.dp))
@@ -322,4 +339,9 @@ private fun HeroBanner(item: Movie, shell: ShellState, mem: FocusMemory, onItem:
             )
         }
     }
+}
+
+/** Work that can wait until the first Home content is on screen (update check, launcher "Play Next" sync). */
+object StartupGate {
+    val homeReady = kotlinx.coroutines.CompletableDeferred<Unit>()
 }

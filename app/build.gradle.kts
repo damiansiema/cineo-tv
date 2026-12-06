@@ -11,6 +11,9 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+/** true when a release / bundle task was requested (the APK for TV boxes: no x86). */
+val releaseBuild = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) || it.contains("bundle", ignoreCase = true) }
+
 android {
     namespace = "com.tvplayer.poc"
     compileSdk {
@@ -21,13 +24,15 @@ android {
         applicationId = "com.tvplayer.poc"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.1.2-beta"
+        versionCode = 5
+        versionName = "1.2-beta"
 
         buildConfigField("String", "TMDB_TOKEN", "\"${localProps.getProperty("TMDB_TOKEN", "")}\"")
 
         ndk {
-            abiFilters += listOf("x86", "armeabi-v7a", "arm64-v8a")
+            // x86 only for non-release builds (the emulator). Chaquopy reads its ABIs from defaultConfig only - an
+            // abiFilters in buildTypes.debug is ignored and leaves the emulator without Python - so this picks by task name.
+            abiFilters += if (releaseBuild) listOf("armeabi-v7a", "arm64-v8a") else listOf("x86", "armeabi-v7a", "arm64-v8a")
         }
 
     }
