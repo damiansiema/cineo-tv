@@ -131,4 +131,29 @@ internal object TmdbParse {
         originalTitle = o.optString("originalTitle"),
         mediaType = o.optString("mediaType", "movie"),
     )
+
+    /**
+     * The pause screen of the player: for an episode (a `tv/{id}/season/{s}/episode/{e}` response with credits) its
+     * name, overview and cast (regulars first, then guest stars); for a movie (`movie/{id}` with credits) the overview and cast.
+     */
+    fun pauseInfo(o: JSONObject, isEpisode: Boolean, castLimit: Int = 6): PauseInfo {
+        val names = LinkedHashSet<String>()
+        fun addCast(arr: JSONArray?) {
+            if (arr == null) return
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                .sortedBy { it.optInt("order", Int.MAX_VALUE) }
+                .forEach { p -> p.optString("name").clean()?.let { names += it } }
+        }
+        val credits = o.optJSONObject("credits")
+        addCast(credits?.optJSONArray("cast") ?: o.optJSONArray("cast"))
+        if (isEpisode) addCast(credits?.optJSONArray("guest_stars") ?: o.optJSONArray("guest_stars"))
+        return PauseInfo(
+            episodeName = if (isEpisode) o.optString("name").clean().orEmpty() else "",
+            overview = o.optString("overview").trim(),
+            cast = names.take(castLimit),
+        )
+    }
 }
+
+/** What the player shows after a few seconds of pause. */
+data class PauseInfo(val episodeName: String, val overview: String, val cast: List<String>)

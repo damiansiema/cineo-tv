@@ -71,6 +71,8 @@ class MainActivity : ComponentActivity() {
         WatchHistory.init(applicationContext.filesDir)
         SourceMemory.init(applicationContext.filesDir)
         MyList.init(applicationContext.filesDir)
+        Taste.init(applicationContext.filesDir)
+        Prefs.init(applicationContext)
         SingletonImageLoader.setSafe { ctx ->
             ImageLoader.Builder(ctx)
                 .components { add(OkHttpNetworkFetcherFactory(callFactory = { Net.client })) }
@@ -155,6 +157,18 @@ class MainActivity : ComponentActivity() {
                                         if (stack.lastOrNull() is Screen.Sources) pop()
                                         stack.add(Screen.Sources(info.movie, SourcesHolder(), season, episode, autoPick = true))
                                     }
+                                },
+                                // end of a movie: the next part (its sources) or a similar title (its page), replacing
+                                // this movie's sources + player
+                                onPlayTitle = { m ->
+                                    pop()
+                                    if (stack.lastOrNull() is Screen.Sources) pop()
+                                    stack.add(Screen.Sources(m, SourcesHolder(), null, null))
+                                },
+                                onOpenTitle = { m ->
+                                    pop()
+                                    if (stack.lastOrNull() is Screen.Sources) pop()
+                                    stack.add(Screen.Details(m))
                                 },
                             )
                         }

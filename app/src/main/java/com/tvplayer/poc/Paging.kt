@@ -20,7 +20,12 @@ import kotlinx.coroutines.sync.withLock
  * up front. Only the metadata grows: rows and grids are lazy, so posters are fetched just for the tiles on screen.
  */
 @Stable
-class PagedList(val endpoint: String, private val maxPages: Int = 500) {
+class PagedList(
+    val endpoint: String,
+    private val maxPages: Int = 500,
+    /** Instead of a TMDb list endpoint: any page source (e.g. "Polecane dla Ciebie", merged from several lists). */
+    private val source: (suspend (page: Int) -> Tmdb.Page)? = null,
+) {
     var items by mutableStateOf<List<Movie>>(emptyList())
         private set
     var loading by mutableStateOf(false)
@@ -39,7 +44,7 @@ class PagedList(val endpoint: String, private val maxPages: Int = 500) {
         loading = true
         error = null
         try {
-            val p = Tmdb.page(endpoint, loadedPages + 1)
+            val p = source?.invoke(loadedPages + 1) ?: Tmdb.page(endpoint, loadedPages + 1)
             totalPages = p.totalPages
             loadedPages++
             items = (items + p.items).distinctBy { it.mediaType to it.id }

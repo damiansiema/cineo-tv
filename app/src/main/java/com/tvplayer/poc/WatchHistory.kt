@@ -73,6 +73,7 @@ object WatchHistory {
         if (m.isTv && info.season != null && info.episode != null) {
             setEpisode(episodeKey(m.id, info.season, info.episode), positionMs.toFloat() / durationMs)
         }
+        if (durationMs > 0 && positionMs.toFloat() / durationMs >= FINISHED_FRACTION) Taste.noteFinished(m) // "Bo obejrzałeś…"
         apply(change)
     }
 
@@ -80,6 +81,7 @@ object WatchHistory {
     @Synchronized
     fun markWatched(e: WatchEntry) {
         if (e.isTv && e.season != null && e.episode != null) setEpisode(episodeKey(e.tmdbId, e.season, e.episode), 1f)
+        Taste.noteFinished(e.toMovie())
         apply(HistoryLogic.markWatched(entries, e, System.currentTimeMillis()))
     }
 

@@ -28,6 +28,8 @@ android {
         versionName = "1.2-beta"
 
         buildConfigField("String", "TMDB_TOKEN", "\"${localProps.getProperty("TMDB_TOKEN", "")}\"")
+        // optional: IMDb / Rotten Tomatoes scores on the details screen (free key from omdbapi.com)
+        buildConfigField("String", "OMDB_KEY", "\"${localProps.getProperty("OMDB_KEY", "")}\"")
 
         ndk {
             // x86 only for non-release builds (the emulator). Chaquopy reads its ABIs from defaultConfig only - an
@@ -102,6 +104,8 @@ dependencies {
     implementation(libs.androidx.tv.foundation)
     implementation(libs.androidx.tv.material)
     implementation(libs.androidx.tvprovider)
+    // installs the baseline profile (src/main/baseline-prof.txt + the libraries' own) on sideloaded installs too
+    implementation(libs.androidx.profileinstaller)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.junit)
     testImplementation(libs.org.json) // android.jar stubs org.json in unit tests

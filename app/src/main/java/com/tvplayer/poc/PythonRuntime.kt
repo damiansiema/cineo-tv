@@ -36,23 +36,35 @@ object PythonRuntime {
         }
     }
 
-    /** Fire and forget, low thread priority so it does not compete with rendering. Errors surface at the real call. */
+    /**
+     * Fire and forget, slightly below normal priority. Not the minimum: when the user opens the sources while this is
+     * still running, the real call waits for it on the mutex, so a starved prewarm would delay the sources too.
+     * Errors surface at the real call.
+     */
     fun prewarm() {
         if (Python.isStarted()) return
         scope.launch {
             val t = Thread.currentThread()
             val old = t.priority
-            t.priority = Thread.MIN_PRIORITY
+            t.priority = Thread.NORM_PRIORITY - 1
             try { get() } catch (e: Throwable) { Log.w(PythonBridge.TAG, "PythonRuntime: prewarm failed", e) } finally { t.priority = old }
         }
     }
 }
 
-/** Replaces PyApplication: the app starts without touching Python. */
+/**
+ * Starts Python together with the app, like PyApplication did before 1.2: the source search is ready the moment the
+ * user picks a movie (also from "Kontynuuj oglądanie" or the launcher row). It costs a little at app start instead.
+ */
 class CineoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         PythonRuntime.init(this)
         Net.init(cacheDir)
+        try {
+            if (!Python.isStarted()) Python.start(AndroidPlatform(this))
+        } catch (t: Throwable) {
+            Log.w(PythonBridge.TAG, "CineoApp: Python start failed, retried on first use", t) // PythonRuntime.get() tries again
+        }
     }
 }

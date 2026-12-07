@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +57,7 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
         val q = state.query.trim()
         if (q.length < 2) { state.results = null; state.error = null; state.loading = false; state.lastSearched = null; return@LaunchedEffect }
         if (state.lastSearched == q to state.filter && state.results != null) return@LaunchedEffect
-        delay(450)
+        delay(350)
         state.loading = true; state.error = null
         try {
             state.results = Tmdb.search(q, when (state.filter) { 1 -> "movie"; 2 -> "tv"; else -> null })
@@ -75,28 +78,83 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
             hint = "Szukaj filmów i seriali…",
             modifier = Modifier.fillMaxWidth().rememberFocus(shell, state.focus, "field", default = true, requester = shell.entry),
             imeAction = ImeAction.Done,
-            onDone = { runCatching { filterRequesters[state.filter].requestFocus() } }, // IME "Done" -> the active filter chip
+            onDone = { // IME "Done" -> remember the search, focus the active filter chip
+                Prefs.addSearch(state.query)
+                runCatching { filterRequesters[state.filter].requestFocus() }
+            },
         )
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
+        // filters, and to their right suggestions while typing (same row: the results never jump down)
+        val suggestions = RecentSearches.suggestions(Prefs.recentSearches, state.results.orEmpty().map { it.title }, state.query)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+        ) {
             FILTERS.forEachIndexed { i, label ->
                 CategoryChip(
                     label, selected = state.filter == i, onClick = { state.filter = i },
                     modifier = Modifier.rememberFocus(shell, state.focus, "filter:$i", requester = filterRequesters[i]),
                 )
             }
+            if (suggestions.isNotEmpty()) {
+                Text("PODPOWIEDZI", style = Typo.Overline, modifier = Modifier.padding(start = 26.dp, end = 4.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    items(suggestions, key = { "sug:${it.lowercase()}" }) { text ->
+                        CategoryChip(
+                            text, selected = false,
+                            onClick = { state.query = text; Prefs.addSearch(text) },
+                            modifier = Modifier.rememberFocus(shell, state.focus, "sug:${text.lowercase()}"),
+                        )
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(10.dp))
 
         val results = state.results
         when {
-            state.query.trim().length < 2 -> Text("Wpisz co najmniej 2 znaki, aby wyszukać.", style = Typo.BodySecondary)
+            state.query.trim().length < 2 -> RecentSearchesRow(shell, state)
             state.error != null -> Text("Błąd wyszukiwania: ${state.error!!.take(140)}", style = Typo.Label, color = Ink.Danger)
             state.loading && results == null -> SkeletonGrid()
             results != null && results.isEmpty() -> Text("Brak wyników dla „${state.query.trim()}”.", style = Typo.BodySecondary)
             results != null -> Box(Modifier.fillMaxSize()) {
-                PosterGrid(shell, state.focus, state.gridState, "r", results, onItem, typeBadge = true)
+                PosterGrid(shell, state.focus, state.gridState, "r", results, { Prefs.addSearch(state.query); onItem(it) }, typeBadge = true)
                 if (state.loading) Spinner(Modifier.align(Alignment.TopEnd).padding(8.dp), size = 22.dp, color = Ink.TextSecondary)
+            }
+        }
+    }
+}
+
+/** Empty field: the hint and, when there are any, recent searches (OK runs one again). */
+@Composable
+private fun RecentSearchesRow(shell: ShellState, state: SearchState) {
+    val recent = Prefs.recentSearches
+    Column {
+        Text("Wpisz co najmniej 2 znaki, aby wyszukać.", style = Typo.BodySecondary)
+        if (recent.isNotEmpty()) {
+            Spacer(Modifier.height(22.dp))
+            Text("OSTATNIO WYSZUKIWANE", style = Typo.Overline, modifier = Modifier.padding(start = 4.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+            ) {
+                items(recent, key = { "recent:$it" }) { text ->
+                    CategoryChip(
+                        text, selected = false, onClick = { state.query = text },
+                        modifier = Modifier.rememberFocus(shell, state.focus, "recent:$text"),
+                    )
+                }
+                item(key = "recent-clear") {
+                    CategoryChip(
+                        "✕  Wyczyść", selected = false, onClick = { Prefs.clearSearches() },
+                        modifier = Modifier.rememberFocus(shell, state.focus, "recent-clear"),
+                    )
+                }
             }
         }
     }

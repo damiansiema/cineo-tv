@@ -167,6 +167,24 @@ private fun DetailActions(movie: Movie, trailerKey: String?) {
     }
     Spacer(Modifier.width(12.dp))
     GlassButton(if (MyList.contains(movie)) "✓  Na mojej liście" else "+  Moja lista", { MyList.toggle(movie) })
+    var rateOpen by remember { mutableStateOf(false) }
+    if (rateOpen) RateDialog(movie, onDismiss = { rateOpen = false })
+    Spacer(Modifier.width(12.dp))
+    GlassButton(ratingLabel(movie), { rateOpen = true })
+}
+
+/** "IMDb 7.8 · 🍅 93% · Metacritic 74" next to TMDb's score (only with an OMDb key and a known imdb_id). */
+@Composable
+private fun ExternalRatingsText(imdbId: String, modifier: Modifier = Modifier) {
+    var r by remember(imdbId) { mutableStateOf<ExternalRatings?>(null) }
+    LaunchedEffect(imdbId) { if (imdbId.isNotBlank()) r = Omdb.ratings(imdbId) }
+    val v = r?.takeUnless { it.isEmpty } ?: return
+    val parts = listOfNotNull(
+        v.imdb?.let { "IMDb $it" },
+        v.rottenTomatoes?.let { "🍅 $it" },
+        v.metacritic?.let { "Metacritic $it" },
+    )
+    Text(parts.joinToString("  ·  "), style = Typo.Label, color = Color(0xFFB4B7C2), maxLines = 1, modifier = modifier)
 }
 
 /** Opens the trailer in the YouTube app (or any app / browser that handles the link). */
@@ -239,9 +257,13 @@ private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPla
                 Text(full.originalTitle, style = Typo.BodySecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(16.dp))
-            MetaLine(movie.year, movie.rating, "Film")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MetaLine(movie.year, movie.rating, "Film")
+                ExternalRatingsText(full.imdbId, Modifier.padding(start = 18.dp))
+            }
             Spacer(Modifier.height(20.dp))
             Text(movie.overview.ifBlank { "Brak opisu w języku polskim." }, style = Typo.BodySecondary, maxLines = 6, overflow = TextOverflow.Ellipsis)
+            NoteLine(movie, Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(32.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LiquidButton("Odtwórz", { onPlay(full, null, null) }, Modifier.focusRequester(focus))
@@ -301,16 +323,20 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
         Spacer(Modifier.height(4.dp))
         Text(movie.title, style = Typo.LargeTitle.copy(fontSize = 34.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(6.dp))
-        MetaLine(
-            movie.year, movie.rating, "Serial",
-            extra = if (full.seasons.isNotEmpty()) "${full.seasons.size} ${if (full.seasons.size == 1) "sezon" else "sezonów"}" else null,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MetaLine(
+                movie.year, movie.rating, "Serial",
+                extra = if (full.seasons.isNotEmpty()) "${full.seasons.size} ${if (full.seasons.size == 1) "sezon" else "sezonów"}" else null,
+            )
+            ExternalRatingsText(full.imdbId, Modifier.padding(start = 18.dp))
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             movie.overview.ifBlank { "Brak opisu w języku polskim." },
             style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp),
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(620.dp),
         )
+        NoteLine(movie, Modifier.width(620.dp).padding(top = 4.dp), maxLines = 1)
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             LiquidButton("Odtwórz  S%d · O%d".format(season, episode), { onPlay(full, season, episode) }, Modifier.focusRequester(focus))
