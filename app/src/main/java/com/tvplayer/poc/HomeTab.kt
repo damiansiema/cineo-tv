@@ -55,11 +55,18 @@ import com.tvplayer.poc.ui.Typo
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** A home row: a TMDb list that grows page by page while the user scrolls right (at most [HOME_ROW_PAGES] pages). */
-class HomeRow(val id: String, val title: String, endpoint: String) {
-    val list = PagedList(endpoint, maxPages = HOME_ROW_PAGES)
+/** A home row: a TMDb list that grows page by page while the user scrolls right (at most [maxPages] pages). */
+class HomeRow(
+    val id: String,
+    val title: String,
+    endpoint: String,
+    maxPages: Int = HOME_ROW_PAGES,
+    source: (suspend (Int) -> Tmdb.Page)? = null,
+) {
+    val list = PagedList(endpoint, maxPages = maxPages, source = source)
 }
 
 private const val HOME_ROW_PAGES = 10 // 200 titles per row
@@ -73,6 +80,39 @@ class HomeTabState {
     private val rowStates = HashMap<String, LazyListState>()
     fun rowState(id: String): LazyListState = rowStates.getOrPut(id) { LazyListState() }
     val focus = FocusMemory()
+
+    /** "Polecane dla Ciebie" and "Bo obejrzałeś…" (shown after the first row) and the genre rows (at the end). */
+    var personalRows by mutableStateOf<List<HomeRow>>(emptyList())
+    var genreRows by mutableStateOf<List<HomeRow>>(emptyList())
+    private val extraCache = HashMap<String, HomeRow>()
+
+    /**
+     * Rebuilds the personal and genre rows from the current taste / settings; a row that did not change keeps its
+     * loaded pages (and scroll position), a new one loads its first page.
+     */
+    suspend fun syncPersonal(liked: List<Movie>, disliked: List<Movie>, last: Movie?, genres: List<HomeGenre>, exclude: Set<String>) {
+        val personal = buildList {
+            if (liked.isNotEmpty()) {
+                val seeds = liked.take(TasteLogic.SEED_LIKED) + disliked.take(TasteLogic.SEED_DISLIKED)
+                val id = "foryou:" + seeds.joinToString(",") { TasteLogic.key(it) }
+                add(extraCache.getOrPut(id) {
+                    HomeRow(id, "Polecane dla Ciebie", "foryou", maxPages = 1) { _ -> Tmdb.Page(Tmdb.forYou(liked, disliked, exclude), 1) }
+                })
+            }
+            if (last != null) {
+                val id = "because:" + TasteLogic.key(last)
+                add(extraCache.getOrPut(id) {
+                    HomeRow(id, "Bo obejrzałeś: ${last.title}", "${last.mediaType}/${last.id}/recommendations?language=pl-PL", maxPages = 2)
+                })
+            }
+        }
+        val genre = genres.map { g -> extraCache.getOrPut("g:${g.key}") { HomeRow("g:${g.key}", g.label, HomeGenres.endpoint(g)) } }
+        personalRows = personal
+        genreRows = genre
+        coroutineScope {
+            (personal + genre).filter { it.list.items.isEmpty() && !it.list.endReached }.forEach { r -> launch { r.list.loadNext() } }
+        }
+    }
 
     /** First page of every row (small JSON requests); the posters load only for tiles that are on screen. */
     suspend fun load() {
@@ -117,6 +157,22 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
     val history = WatchHistory.entries   // observable: the row appears / updates / disappears by itself
     var menuFor by remember { mutableStateOf<WatchEntry?>(null) }
     menuFor?.let { e -> ContinueMenu(e, onDismiss = { menuFor = null }) }
+    var posterMenuFor by remember { mutableStateOf<Movie?>(null) }
+    posterMenuFor?.let { m -> PosterMenu(m, onDismiss = { posterMenuFor = null }) }
+    var genresOpen by remember { mutableStateOf(false) }
+    if (genresOpen) GenresDialog(onDismiss = { genresOpen = false })
+    // personal and genre rows follow ratings / the last finished title / the chosen genres (after the catalog is up)
+    val catalogReady = state.rows != null
+    LaunchedEffect(catalogReady, Taste.ratings, Taste.lastFinished, Prefs.homeGenres) {
+        if (!catalogReady) return@LaunchedEffect
+        delay(400) // several quick changes (rating in a dialog, toggling genres): rebuild once
+        val exclude = Taste.ratings.map { it.key }.toSet() +
+            WatchHistory.entries.map { "${it.mediaType}:${it.tmdbId}" } +
+            listOfNotNull(Taste.lastFinished?.let { TasteLogic.key(it) })
+        state.syncPersonal(Taste.liked, Taste.disliked, Taste.lastFinished, HomeGenres.selected(Prefs.homeGenres), exclude)
+    }
+    // titles marked "Nie dla mnie" disappear from every row
+    val hidden = remember(Taste.ratings) { Taste.disliked.map { TasteLogic.key(it) }.toSet() }
     // Dock -> content: when the hero is scrolled out of the lazy list its CTA is not composed (FocusRequester unattached).
     // Scroll back to the top so the entry element exists again, then focus it.
     DisposableEffect(state) {
@@ -205,6 +261,7 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                 PosterCard(
                                     item,
                                     onClick = { onItem(item) },
+                                    onLongClick = { posterMenuFor = item },
                                     modifier = Modifier.rememberFocus(shell, state.focus, "l:${item.mediaType}:${item.id}"),
                                     width = 140.dp,
                                     typeBadge = true,
@@ -214,8 +271,14 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                     }
                 }
             }
-            items(rows, key = { it.id }, contentType = { "row" }) { row ->
-                val rowItems = row.list.items
+            val allRows = buildList {
+                rows.firstOrNull()?.let { add(it) }
+                addAll(state.personalRows)
+                addAll(rows.drop(1))
+                addAll(state.genreRows)
+            }.filter { r -> r.list.items.any { TasteLogic.key(it) !in hidden } }
+            items(allRows, key = { it.id }, contentType = { "row" }) { row ->
+                val rowItems = row.list.items.filter { TasteLogic.key(it) !in hidden }
                 LoadMoreEffect(state.rowState(row.id), row.list)
                 Column {
                     Text(row.title, style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
@@ -229,6 +292,7 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                             PosterCard(
                                 item,
                                 onClick = { onItem(item) },
+                                onLongClick = { posterMenuFor = item },
                                 modifier = Modifier.rememberFocus(
                                     shell, state.focus, "p:${row.id}:${item.mediaType}:${item.id}",
                                     // no hero (e.g. no backdrops): the very first poster is the default element
@@ -236,7 +300,7 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                     requester = if (state.hero == null && row.id == "trending" && item == rowItems.first()) shell.entry else null,
                                 ),
                                 width = 140.dp,
-                                typeBadge = row.id == "trending",
+                                typeBadge = row.id == "trending" || row.id.startsWith("foryou") || row.id.startsWith("because"),
                             )
                         }
                         if (row.list.loading) {
@@ -245,6 +309,16 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                             }
                         }
                     } }
+                }
+            }
+            item(key = "genres", contentType = "button") {
+                Row(Modifier.padding(start = ContentStart, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TvButton(
+                        "Wybierz gatunki na ekranie głównym", { genresOpen = true },
+                        Modifier.rememberFocus(shell, state.focus, "genres"), compact = true,
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Text("Przytrzymaj OK na plakacie, aby go ocenić", style = Typo.Caption.copy(color = Ink.TextTertiary))
                 }
             }
         }
@@ -263,6 +337,7 @@ private fun ContinueMenu(e: WatchEntry, onDismiss: () -> Unit) {
         }
         Spacer(Modifier.height(20.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ThumbButtons(e.toMovie(), Modifier.fillMaxWidth(), onChanged = onDismiss)
             if (!e.upNext && !e.finished) {
                 TvButton(
                     if (e.isTv) "Oznacz odcinek jako obejrzany" else "Oznacz jako obejrzany",

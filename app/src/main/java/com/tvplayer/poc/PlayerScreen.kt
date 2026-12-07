@@ -91,6 +91,12 @@ private const val PROGRESS_SAVE_MS = 7_000L
 private const val NEXT_CARD_BEFORE_END_MS = 30_000L
 private const val NEXT_LOOKUP_BEFORE_END_MS = 3 * 60_000L
 private const val NEXT_COUNTDOWN_S = 10
+/** Movies, end card: how many similar titles it offers. */
+private const val END_SIMILAR_COUNT = 6
+/** Movies: the "Następna część / Podobne" card shows this long before the end (and when the movie ends). */
+private const val END_CARD_BEFORE_END_MS = 60_000L
+/** The pause screen (title, episode, overview, cast) appears after this long in pause. */
+private const val PAUSE_INFO_AFTER_MS = 5_000L
 
 private fun fmt(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
@@ -120,6 +126,10 @@ fun PlayerScreen(
     onBack: () -> Unit,
     /** Series: go to the given season / episode (the countdown at the end of an episode). */
     onNextEpisode: ((Int, Int) -> Unit)? = null,
+    /** Movies, end card: play the next part ([Movie] from TMDb's collection). */
+    onPlayTitle: ((Movie) -> Unit)? = null,
+    /** Movies, end card: open a similar title's details. */
+    onOpenTitle: ((Movie) -> Unit)? = null,
 ) {
     // English source without provider subtitles: look up Polish ones first (<= 4 s, silent on failure)
     val wantAuto = source.subtitles.isEmpty() && isEnglishSource(source.language)
@@ -132,7 +142,7 @@ fun PlayerScreen(
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { Spinner(size = 44.dp) }
         return
     }
-    PlayerContent(source.copy(subtitles = source.subtitles + ready), ready.mapNotNull { Uri.parse(it.url).host }.toSet(), info, onBack, onNextEpisode)
+    PlayerContent(source.copy(subtitles = source.subtitles + ready), ready.mapNotNull { Uri.parse(it.url).host }.toSet(), info, onBack, onNextEpisode, onPlayTitle, onOpenTitle)
 }
 
 @OptIn(UnstableApi::class)
@@ -143,6 +153,8 @@ private fun PlayerContent(
     info: PlaybackInfo?,
     onBack: () -> Unit,
     onNextEpisode: ((Int, Int) -> Unit)?,
+    onPlayTitle: ((Movie) -> Unit)?,
+    onOpenTitle: ((Movie) -> Unit)?,
 ) {
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
@@ -195,7 +207,24 @@ private fun PlayerContent(
     var nextLookedUp by remember(player) { mutableStateOf(false) }
     var nextCancelled by remember(player) { mutableStateOf(false) }
     var countdown by remember(player) { mutableIntStateOf(NEXT_COUNTDOWN_S) }
+    // movies: the next part of the collection and similar titles, offered near the end
+    val isMovie = info != null && !info.movie.isTv
+    var endSequel by remember(player) { mutableStateOf<Movie?>(null) }
+    var endSimilar by remember(player) { mutableStateOf<List<Movie>>(emptyList()) }
+    var endLookedUp by remember(player) { mutableStateOf(false) }
+    var endCancelled by remember(player) { mutableStateOf(false) }
     var played by remember(player) { mutableStateOf(false) }
+    var playWhenReady by remember(player) { mutableStateOf(true) }
+    // held ◀ / ▶: the target is shown on the progress bar and the player seeks once the arrow is let go
+    var seekTarget by remember(player) { mutableStateOf<Long?>(null) }
+    val seekHold = remember(player) { SeekHold() }
+    // ▲ cycles the picture mode; its name is shown for a moment
+    var aspectShownAt by remember { mutableIntStateOf(0) }
+    var aspectLabel by remember { mutableStateOf(false) }
+    LaunchedEffect(aspectShownAt) { if (aspectShownAt > 0) { aspectLabel = true; delay(1_800); aspectLabel = false } }
+    var holdId by remember(player) { mutableIntStateOf(0) } // a new press restarts the hold ticker
+    var pauseScreen by remember(player) { mutableStateOf(false) }
+    var pauseInfo by remember(info) { mutableStateOf<PauseInfo?>(null) }
 
     /** Writes the current position to the watch history (ignored by WatchHistory until >= 5 s watched). */
     fun saveProgress() {
@@ -212,6 +241,7 @@ private fun PlayerContent(
                 if (playing && !played) { played = true; info?.let { SourceMemory.remember(it.movie, source) } }
                 if (!playing) saveProgress() // pause, end of stream, buffering
             }
+            override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { playWhenReady = ready }
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
                 ended = state == Player.STATE_ENDED
@@ -261,6 +291,23 @@ private fun PlayerContent(
             overlayVisible = false
         }
     }
+    // a few seconds in pause (not buffering): what is playing, the episode, its overview and cast
+    val paused = !playWhenReady && !buffering && !ended && error == null && info != null
+    LaunchedEffect(paused, interaction) {
+        pauseScreen = false
+        if (paused) { delay(PAUSE_INFO_AFTER_MS); pauseScreen = true }
+    }
+    LaunchedEffect(pauseScreen) {
+        if (!pauseScreen || pauseInfo != null || info == null) return@LaunchedEffect
+        pauseInfo = try {
+            Tmdb.pauseInfo(info)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Log.w(PythonBridge.TAG, "Player: pause info failed", t)
+            PauseInfo("", "", emptyList()) // still show the title; do not ask again for this playback
+        }
+    }
     val remaining = if (duration > 0) duration - position else Long.MAX_VALUE
     // look up the next episode near the end (once), then show the countdown card for the last seconds
     LaunchedEffect(player, remaining <= NEXT_LOOKUP_BEFORE_END_MS || ended) {
@@ -276,6 +323,22 @@ private fun PlayerContent(
             null
         }
     }
+    LaunchedEffect(player, remaining <= NEXT_LOOKUP_BEFORE_END_MS || ended) {
+        if (!isMovie || onOpenTitle == null || endLookedUp || !(remaining <= NEXT_LOOKUP_BEFORE_END_MS || ended)) return@LaunchedEffect
+        endLookedUp = true
+        val movie = info!!.movie
+        try {
+            endSequel = try { Tmdb.sequel(movie.id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (t: Throwable) { null }
+            endSimilar = Tmdb.recommendations(movie)
+                .filterNot { Taste.isDisliked(it) || it.id == endSequel?.id || (it.id == movie.id && it.mediaType == movie.mediaType) }
+                .take(END_SIMILAR_COUNT)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            endLookedUp = false
+            throw e
+        }
+    }
+    val endCard = isMovie && error == null &&
+        NextEpisodeRules.showCard(endSequel != null || endSimilar.isNotEmpty(), endCancelled, error != null, remaining, ended, END_CARD_BEFORE_END_MS)
     val nextCard = NextEpisodeRules.showCard(nextEpisode != null, nextCancelled, error != null, remaining, ended, NEXT_CARD_BEFORE_END_MS)
     LaunchedEffect(nextCard) {
         if (!nextCard) { countdown = NEXT_COUNTDOWN_S; return@LaunchedEffect }
@@ -285,16 +348,35 @@ private fun PlayerContent(
 
     BackHandler(onBack = onBack)
     BackHandler(enabled = nextCard) { nextCancelled = true }
+    BackHandler(enabled = endCard) { endCancelled = true }
+    BackHandler(enabled = pauseScreen) { interaction++ } // Back first just closes the pause screen
+    // while ◀ / ▶ stays held: move the target every tick (growing steps), seek once it is let go
+    LaunchedEffect(holdId) {
+        if (holdId == 0) return@LaunchedEffect
+        delay(SeekHold.HOLD_DELAY_MS)
+        while (seekHold.held(android.os.SystemClock.uptimeMillis())) {
+            val now = android.os.SystemClock.uptimeMillis()
+            seekTarget = PlayerLogic.clampTarget((seekTarget ?: player.currentPosition) + seekHold.direction * seekHold.stepMs(now), duration)
+            interaction++
+            delay(SeekHold.TICK_MS)
+        }
+        seekTarget?.let { player.seekTo(it) }
+        seekTarget = null
+        seekHold.end()
+        interaction++
+    }
 
     val rootFocus = remember { FocusRequester() }
     val errorFocus = remember { FocusRequester() }
     val nextFocus = remember { FocusRequester() }
-    LaunchedEffect(error, nextCard) {
+    val endFocus = remember { FocusRequester() }
+    LaunchedEffect(error, nextCard, endCard) {
         withFrameNanos { }
         runCatching {
             when {
                 error != null -> errorFocus.requestFocus()
                 nextCard -> nextFocus.requestFocus()
+                endCard -> endFocus.requestFocus()
                 else -> rootFocus.requestFocus()
             }
         }
@@ -329,6 +411,13 @@ private fun PlayerContent(
         val target = (player.currentPosition + delta).coerceAtLeast(0)
         player.seekTo(if (duration > 0) target.coerceAtMost(duration) else target)
     }
+    /** ◀ / ▶ down: a new press jumps 10 s at once and starts a hold (see [SeekHold]); repeats of a held key are absorbed. */
+    fun arrowDown(direction: Int, native: android.view.KeyEvent) {
+        if (!seekHold.keyDown(direction, native.eventTime, native.repeatCount)) return
+        seekTarget?.let { player.seekTo(it); seekTarget = null } // a pending target of the previous hold
+        seekBy(direction * SEEK_STEP_MS)
+        holdId++
+    }
 
     Box(
         Modifier
@@ -336,17 +425,22 @@ private fun PlayerContent(
             .background(Color.Black)
             .onPreviewKeyEvent { e ->
                 // a panel with buttons is open: let focus move between its buttons
-                if (error != null || nextCard || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (error != null || nextCard || endCard) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyUp) {
+                    if (e.key == Key.DirectionLeft || e.key == Key.DirectionRight) { seekHold.keyUp(e.nativeKeyEvent.eventTime); return@onPreviewKeyEvent true }
+                    return@onPreviewKeyEvent false
+                }
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (e.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> { togglePlay(); true }
                     Key.MediaPlay -> { interaction++; player.play(); true }
                     Key.MediaPause -> { interaction++; player.pause(); true }
-                    Key.DirectionLeft -> { seekBy(-SEEK_STEP_MS); true }
-                    Key.DirectionRight -> { seekBy(SEEK_STEP_MS); true }
+                    Key.DirectionLeft -> { arrowDown(-1, e.nativeKeyEvent); true }
+                    Key.DirectionRight -> { arrowDown(1, e.nativeKeyEvent); true }
                     Key.MediaRewind -> { seekBy(-SEEK_BIG_STEP_MS); true }
                     Key.MediaFastForward -> { seekBy(SEEK_BIG_STEP_MS); true }
                     Key.DirectionDown, Key.Captions -> { cycleSubtitles(); true }
-                    Key.DirectionUp -> { interaction++; true }
+                    Key.DirectionUp -> { interaction++; Prefs.chooseAspect(Prefs.aspect.next()); aspectShownAt++; true }
                     else -> false
                 }
             }
@@ -359,22 +453,36 @@ private fun PlayerContent(
                 PlayerView(ctx).apply {
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     useController = false              // our own Compose overlay below
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    resizeMode = Prefs.aspect.resizeMode()
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     isFocusable = false
                     keepScreenOn = true
                 }
             },
-            update = { it.player = player },
+            update = { it.player = player; it.resizeMode = Prefs.aspect.resizeMode() },
             onRelease = { it.player = null },
         )
 
+        val shownPosition = seekTarget ?: position
+        val now = java.time.LocalTime.now()
         AnimatedVisibility(
-            visible = overlayVisible && error == null,
+            visible = overlayVisible && error == null && !pauseScreen,
             enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
         ) {
-            ControlsOverlay(info?.heading ?: source.title, source, position, duration, buffered, isPlaying, ended, textTracks, ::cycleSubtitles)
+            ControlsOverlay(
+                info?.heading ?: source.title, source, shownPosition, duration, buffered, isPlaying, ended, textTracks, ::cycleSubtitles,
+                clock = PlayerLogic.clock(now),
+                endsAt = PlayerLogic.endsAt(now, shownPosition, duration),
+                seeking = seekTarget != null,
+            )
+        }
+        AnimatedVisibility(
+            visible = pauseScreen && error == null && info != null,
+            enter = fadeIn(), exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            if (info != null) PauseScreen(info, pauseInfo, position, duration)
         }
 
         if (nextCard) {
@@ -389,6 +497,27 @@ private fun PlayerContent(
                     Spacer(Modifier.width(12.dp))
                     TvButton("Anuluj", { nextCancelled = true })
                 }
+            }
+        }
+
+        if (endCard) {
+            MovieEndCard(
+                sequel = endSequel,
+                similar = endSimilar,
+                focus = endFocus,
+                onPlay = { m -> onPlayTitle?.invoke(m) },
+                onOpen = { m -> onOpenTitle?.invoke(m) },
+                onClose = { endCancelled = true },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 110.dp),
+            )
+        }
+
+        if (aspectLabel) {
+            Box(
+                Modifier.align(Alignment.TopCenter).padding(top = 36.dp).background(Color(0xB3000000), RoundedCornerShape(50))
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
+            ) {
+                Text("Obraz: ${Prefs.aspect.label}", style = Typo.Headline)
             }
         }
 
@@ -434,6 +563,9 @@ private fun ControlsOverlay(
     ended: Boolean,
     textTracks: List<TextOption>,
     onSubtitles: () -> Unit,
+    clock: String,
+    endsAt: String?,
+    seeking: Boolean,
 ) {
     Box(Modifier.fillMaxSize()) {
         // top: what is playing
@@ -465,8 +597,15 @@ private fun ControlsOverlay(
             }
         }
 
-        // centre: paused / ended indicator
-        if (!playing) {
+        // centre: the target time while an arrow is held (big, so the speed-up is visible), else paused / ended
+        if (seeking) {
+            Box(
+                Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(50))
+                    .padding(horizontal = 28.dp, vertical = 14.dp),
+            ) {
+                Text(fmt(position), style = Typo.LargeTitle.copy(color = Ink.Accent))
+            }
+        } else if (!playing) {
             Box(Modifier.align(Alignment.Center).size(96.dp).background(Color(0x99000000), CircleShape), contentAlignment = Alignment.Center) {
                 PlayPauseGlyph(playing = false, size = 40.dp, modifier = Modifier.padding(start = 4.dp))
             }
@@ -484,7 +623,7 @@ private fun ControlsOverlay(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PlayPauseGlyph(playing = playing && !ended, size = 22.dp)
                 Spacer(Modifier.width(16.dp))
-                Text(fmt(position), style = Typo.Label, modifier = Modifier.width(72.dp))
+                Text(fmt(position), style = if (seeking) Typo.Label.copy(color = Ink.Accent) else Typo.Label, modifier = Modifier.width(72.dp))
                 Box(Modifier.weight(1f).height(8.dp).background(Color(0x40FFFFFF), RoundedCornerShape(4.dp))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(buf).background(Color(0x59FFFFFF), RoundedCornerShape(4.dp)))
                     Box(Modifier.fillMaxHeight().fillMaxWidth(played), contentAlignment = Alignment.CenterEnd) {
@@ -499,11 +638,19 @@ private fun ControlsOverlay(
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Text(
-                "◀ ▶  przewijanie 10 s        OK  pauza / wznów        ▼  napisy        Wstecz  lista źródeł",
-                style = Typo.Caption.copy(color = Ink.TextTertiary),
-                modifier = Modifier.padding(start = 38.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "◀ ▶  przewijanie (przytrzymaj = szybciej)    OK  pauza    ▲  obraz: ${Prefs.aspect.label}    ▼  napisy    Wstecz  źródła",
+                    style = Typo.Caption.copy(color = Ink.TextTertiary),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 38.dp).weight(1f),
+                )
+                Text(
+                    if (endsAt != null) "$clock  ·  koniec o $endsAt" else clock,
+                    style = Typo.Label.copy(color = Ink.TextSecondary),
+                    modifier = Modifier.padding(start = 16.dp),
+                )
+            }
         }
     }
 }
@@ -518,3 +665,100 @@ private fun textOptions(tracks: Tracks): List<TextOption> =
             ?.let { java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale("pl")).replaceFirstChar(Char::uppercase) }
         TextOption(g.mediaTrackGroup, f.label ?: lang ?: "Napisy", g.isSelected)
     }
+
+/** After a few seconds in pause: the title, the episode, its overview and cast over a dimmed picture. */
+@Composable
+private fun PauseScreen(info: PlaybackInfo, details: PauseInfo?, positionMs: Long, durationMs: Long) {
+    // nothing else recomposes while paused: tick the clock (and "koniec o") by itself
+    val now by produceState(java.time.LocalTime.now()) { while (true) { delay(5_000); value = java.time.LocalTime.now() } }
+    val clock = PlayerLogic.clock(now)
+    val endsAt = PlayerLogic.endsAt(now, positionMs, durationMs)
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.horizontalGradient(0f to Color(0xF2000000), 0.55f to Color(0xB3000000), 1f to Color(0x40000000)),
+        ),
+    ) {
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 72.dp, end = 72.dp).width(640.dp)) {
+            Text("WSTRZYMANO", style = Typo.Overline)
+            Spacer(Modifier.height(10.dp))
+            Text(info.movie.title, style = Typo.LargeTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (info.movie.isTv && info.season != null && info.episode != null) {
+                Spacer(Modifier.height(6.dp))
+                val name = details?.episodeName?.takeIf { it.isNotBlank() }
+                Text(
+                    "Sezon ${info.season}, odcinek ${info.episode}" + (name?.let { "  ·  $it" } ?: ""),
+                    style = Typo.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val overview = details?.overview?.takeIf { it.isNotBlank() } ?: info.movie.overview.takeIf { it.isNotBlank() }
+            if (overview != null) {
+                Spacer(Modifier.height(14.dp))
+                Text(overview, style = Typo.BodySecondary, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            }
+            if (!details?.cast.isNullOrEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Text("Obsada: " + details!!.cast.joinToString(", "), style = Typo.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(22.dp))
+            Text(
+                (if (endsAt != null) "$clock  ·  po wznowieniu koniec o $endsAt" else clock) + "      OK  wznów",
+                style = Typo.Label.copy(color = Ink.TextSecondary),
+            )
+        }
+    }
+}
+
+/** Near the end of a movie: "Następna część" (play it) and similar titles (open their page). */
+@Composable
+private fun MovieEndCard(
+    sequel: Movie?,
+    similar: List<Movie>,
+    focus: FocusRequester,
+    onPlay: (Movie) -> Unit,
+    onOpen: (Movie) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Panel(modifier.width(680.dp)) {
+        if (sequel != null) {
+            Text("NASTĘPNA CZĘŚĆ", style = Typo.Overline)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                listOf(sequel.title, sequel.year).filter { it.isNotBlank() }.joinToString("  ·  "),
+                style = Typo.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(14.dp))
+            Row {
+                TvButton("Obejrzyj", { onPlay(sequel) }, Modifier.focusRequester(focus), kind = ButtonKind.Primary)
+                Spacer(Modifier.width(12.dp))
+                TvButton("Szczegóły", { onOpen(sequel) })
+                Spacer(Modifier.width(12.dp))
+                TvButton("Zamknij", onClose)
+            }
+        }
+        if (similar.isNotEmpty()) {
+            if (sequel != null) Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("MOŻE CI SIĘ SPODOBAĆ", style = Typo.Overline, modifier = Modifier.weight(1f))
+                if (sequel == null) TvButton("Zamknij", onClose, compact = true)
+            }
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(similar.size, key = { "${similar[it].mediaType}:${similar[it].id}" }) { i ->
+                    val m = similar[i]
+                    PosterCard(
+                        m, onClick = { onOpen(m) }, width = 92.dp,
+                        modifier = if (i == 0 && sequel == null) Modifier.focusRequester(focus) else Modifier,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+private fun AspectMode.resizeMode(): Int = when (this) {
+    AspectMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+    AspectMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+    AspectMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+}

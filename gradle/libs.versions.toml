@@ -17,6 +17,7 @@ activityCompose = "1.8.0"
 
 [libraries]
 androidx-tvprovider = { group = "androidx.tvprovider", name = "tvprovider", version = "1.0.0" }
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version = "1.4.1" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }

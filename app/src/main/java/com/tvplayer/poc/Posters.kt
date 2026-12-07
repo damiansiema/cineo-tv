@@ -40,9 +40,11 @@ fun PosterCard(
     modifier: Modifier = Modifier,
     width: Dp? = 150.dp,
     typeBadge: Boolean = false,
+    /** Long OK / Menu: [PosterMenu] (rate, "Moja lista"). */
+    onLongClick: (() -> Unit)? = null,
 ) {
     Column(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()) {
-        TvCard(onClick, modifier.fillMaxWidth().aspectRatio(2f / 3f), radius = 14.dp) {
+        TvCard(onClick, modifier.fillMaxWidth().aspectRatio(2f / 3f), radius = 14.dp, onLongClick = onLongClick) {
             Box(Modifier.fillMaxSize()) {
                 if (item.posterUrl != null) {
                     val w = width ?: 190.dp

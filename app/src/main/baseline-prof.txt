@@ -1,0 +1,15 @@
+# Baseline Profile: code that ART compiles ahead of time right after install, instead of interpreting it at first use
+# (faster first start, smoother first scrolling). Compose / Media3 / Coil ship their own profiles, merged at build time;
+# androidx.profileinstaller installs the result also for APKs installed from GitHub (no Play Store).
+# Rule format: https://developer.android.com/topic/performance/baselineprofiles/manually-create-measure
+
+# the whole app: classes loaded at startup and every method marked hot / startup / post-startup
+HSPLcom/tvplayer/poc/**->**(**)**
+Lcom/tvplayer/poc/**;
+
+# networking and JSON on the startup path (catalog rows)
+HSPLokhttp3/**->**(**)**
+Lokhttp3/**;
+HSPLokio/**->**(**)**
+Lokio/**;
+HSPLorg/json/**->**(**)**

@@ -101,6 +101,28 @@ object Tmdb {
         return parseItems(get("$path?language=pl-PL&include_adult=false&query=$q"), type)
     }
 
+    /** TMDb recommendations for one title (first page), empty on failure. */
+    suspend fun recommendations(m: Movie): List<Movie> = runCatching {
+        page("${m.mediaType}/${m.id}/recommendations?language=pl-PL", 1).items
+    }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else emptyList() }
+
+    /** "Polecane dla Ciebie" (see [TasteLogic.forYou]). */
+    suspend fun forYou(liked: List<Movie>, disliked: List<Movie>, exclude: Set<String>): List<Movie> = coroutineScope {
+        val l = liked.take(TasteLogic.SEED_LIKED).map { async { recommendations(it) } }
+        val d = disliked.take(TasteLogic.SEED_DISLIKED).map { async { recommendations(it) } }
+        TasteLogic.forYou(l.awaitAll(), d.awaitAll(), exclude)
+    }
+
+    /** The player's pause screen: episode name / overview / cast of what is playing. */
+    suspend fun pauseInfo(info: PlaybackInfo): PauseInfo {
+        val m = info.movie
+        return if (m.isTv && info.season != null && info.episode != null) {
+            TmdbParse.pauseInfo(get("tv/${m.id}/season/${info.season}/episode/${info.episode}?language=pl-PL&append_to_response=credits"), isEpisode = true)
+        } else {
+            TmdbParse.pauseInfo(get("${m.mediaType}/${m.id}?language=pl-PL&append_to_response=credits"), isEpisode = false)
+        }
+    }
+
     /** Movie: original_title + imdb_id. TV: original_name + imdb_id (external_ids) + seasons. */
     suspend fun details(item: Movie): Movie {
         if (item.isTv) {
