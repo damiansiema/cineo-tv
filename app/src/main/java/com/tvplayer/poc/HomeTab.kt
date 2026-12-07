@@ -2,11 +2,13 @@ package com.tvplayer.poc
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +50,7 @@ import com.tvplayer.poc.ui.LiquidButton
 import com.tvplayer.poc.ui.HeroInk
 import com.tvplayer.poc.ui.Pill
 import com.tvplayer.poc.ui.RowBringIntoView
+import com.tvplayer.poc.ui.RowsBringIntoView
 import com.tvplayer.poc.ui.PulseText
 import com.tvplayer.poc.ui.SkeletonBox
 import com.tvplayer.poc.ui.Spinner
@@ -74,6 +78,8 @@ private const val HOME_ROW_PAGES = 10 // 200 titles per row
 @Stable
 class HomeTabState {
     var hero by mutableStateOf<Movie?>(null)
+    /** The title under focus, for the preview strip on top (when the big banner is off). */
+    var preview by mutableStateOf<Movie?>(null)
     var rows by mutableStateOf<List<HomeRow>?>(null)
     var error by mutableStateOf<String?>(null)
     val listState = LazyListState()
@@ -114,8 +120,17 @@ class HomeTabState {
         }
     }
 
-    /** First page of every row (small JSON requests); the posters load only for tiles that are on screen. */
+    private var loading = false
+
+    /** Started by the shell already under the start screen, and by the tab / "Spróbuj ponownie": only one at a time. */
     suspend fun load() {
+        if (loading) return
+        loading = true
+        try { loadRows() } finally { loading = false }
+    }
+
+    /** First page of every row (small JSON requests); the posters load only for tiles that are on screen. */
+    private suspend fun loadRows() {
         error = null
         val all = listOf(
             HomeRow("trending", "Na czasie", "trending/all/week?language=pl-PL"),
@@ -187,15 +202,23 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
     // the remembered focus pointed at a "continue" card that is gone (movie finished): fall back to the hero
     LaunchedEffect(history) {
         val k = state.focus.key
-        if (k != null && k.startsWith("c:") && history.none { "c:${it.mediaType}:${it.tmdbId}" == k }) state.focus.key = "hero"
+        if (k != null && k.startsWith("c:") && history.none { "c:${it.mediaType}:${it.tmdbId}" == k }) state.focus.key = null
     }
     LaunchedEffect(MyList.items) {
         val k = state.focus.key
-        if (k != null && k.startsWith("l:") && MyList.items.none { "l:${it.mediaType}:${it.id}" == k }) state.focus.key = "hero"
+        if (k != null && k.startsWith("l:") && MyList.items.none { "l:${it.mediaType}:${it.id}" == k }) state.focus.key = null
     }
     LaunchedEffect(Unit) { if (state.rows == null && state.error == null) state.load() }
 
     val rows = state.rows
+    // the "Polecane" banner is optional (Prefs.showHero); without it the first element on screen is the default focus
+    val heroShown = state.hero?.takeIf { Prefs.showHero }
+    val firstKey = when {
+        heroShown != null -> "hero"
+        history.isNotEmpty() -> history.first().let { "c:${it.mediaType}:${it.tmdbId}" }
+        MyList.items.isNotEmpty() -> MyList.items.first().let { "l:${it.mediaType}:${it.id}" }
+        else -> null // the first poster of the first row
+    }
     when {
         state.error != null -> Column(Modifier.fillMaxSize().padding(start = ContentStart, top = 48.dp, end = 48.dp)) {
             Text("Nie udało się pobrać katalogu z TMDb", style = Typo.Headline)
@@ -212,14 +235,20 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
             SkeletonBox(Modifier.fillMaxWidth().height(300.dp), radius = 0.dp)
             Box(Modifier.padding(start = ContentStart, top = 24.dp)) { PulseText("Ładowanie katalogu…") }
         }
-        else -> LazyColumn(
+        else -> Column(Modifier.fillMaxSize()) {
+        // no banner: a small strip on top shows the title under focus
+        if (heroShown == null) HomePreview(state.preview ?: rows.firstOrNull()?.list?.items?.firstOrNull())
+        // without the banner: the focused row always sits at the top under the strip (title + cards, nothing of the
+        // row above). With the banner the old behaviour stays (it needs the top of the list for itself).
+        RowsBringIntoView(RowCardTop, enabled = heroShown == null) {
+        LazyColumn(
             state = state.listState,
             overscrollEffect = null,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 56.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(top = if (heroShown == null) 6.dp else 0.dp, bottom = 56.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            state.hero?.let { hero ->
+            heroShown?.let { hero ->
                 item(key = "hero", contentType = "hero") {
                     HeroBanner(hero, shell, state.focus, onItem, onFocused = { scope.launch { state.listState.animateScrollToItem(0) } })
                 }
@@ -239,7 +268,11 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                     e,
                                     onClick = { onContinue(e) },
                                     onLongClick = { menuFor = e },
-                                    modifier = Modifier.rememberFocus(shell, state.focus, "c:${e.mediaType}:${e.tmdbId}"),
+                                    modifier = Modifier.onFocusChanged { if (it.hasFocus) state.preview = e.toMovie() }.rememberFocus(
+                                        shell, state.focus, "c:${e.mediaType}:${e.tmdbId}",
+                                        default = firstKey == "c:${e.mediaType}:${e.tmdbId}",
+                                        requester = if (firstKey == "c:${e.mediaType}:${e.tmdbId}") shell.entry else null,
+                                    ),
                                 )
                             }
                         } }
@@ -262,7 +295,11 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                     item,
                                     onClick = { onItem(item) },
                                     onLongClick = { posterMenuFor = item },
-                                    modifier = Modifier.rememberFocus(shell, state.focus, "l:${item.mediaType}:${item.id}"),
+                                    modifier = Modifier.onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
+                                        shell, state.focus, "l:${item.mediaType}:${item.id}",
+                                        default = firstKey == "l:${item.mediaType}:${item.id}",
+                                        requester = if (firstKey == "l:${item.mediaType}:${item.id}") shell.entry else null,
+                                    ),
                                     width = 140.dp,
                                     typeBadge = true,
                                 )
@@ -293,11 +330,11 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                 item,
                                 onClick = { onItem(item) },
                                 onLongClick = { posterMenuFor = item },
-                                modifier = Modifier.rememberFocus(
+                                modifier = Modifier.onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
                                     shell, state.focus, "p:${row.id}:${item.mediaType}:${item.id}",
-                                    // no hero (e.g. no backdrops): the very first poster is the default element
-                                    default = state.hero == null && row.id == "trending" && item == rowItems.first(),
-                                    requester = if (state.hero == null && row.id == "trending" && item == rowItems.first()) shell.entry else null,
+                                    // no banner, nothing to continue and an empty list: the very first poster is the default element
+                                    default = firstKey == null && row == allRows.first() && item == rowItems.first(),
+                                    requester = if (firstKey == null && row == allRows.first() && item == rowItems.first()) shell.entry else null,
                                 ),
                                 width = 140.dp,
                                 typeBadge = row.id == "trending" || row.id.startsWith("foryou") || row.id.startsWith("because"),
@@ -317,10 +354,24 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                         "Wybierz gatunki na ekranie głównym", { genresOpen = true },
                         Modifier.rememberFocus(shell, state.focus, "genres"), compact = true,
                     )
+                    Spacer(Modifier.width(12.dp))
+                    TvButton(
+                        if (Prefs.showHero) "Baner „Polecane”: włączony" else "Baner „Polecane”: wyłączony",
+                        { Prefs.toggleHero() },
+                        Modifier.rememberFocus(shell, state.focus, "hero-toggle"), compact = true,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    TvButton(
+                        if (Prefs.motion) "Ruch tła: włączony" else "Ruch tła: wyłączony",
+                        { Prefs.toggleMotion() },
+                        Modifier.rememberFocus(shell, state.focus, "motion-toggle"), compact = true,
+                    )
                     Spacer(Modifier.width(16.dp))
                     Text("Przytrzymaj OK na plakacie, aby go ocenić", style = Typo.Caption.copy(color = Ink.TextTertiary))
                 }
             }
+        }
+        }
         }
     }
 }
@@ -400,7 +451,7 @@ private fun HeroBanner(item: Movie, shell: ShellState, mem: FocusMemory, onItem:
                 UpcomingBadge(item, Modifier.padding(start = 12.dp))
             }
             Spacer(Modifier.height(8.dp))
-            Text(item.title, style = Typo.Title.copy(fontSize = 34.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            TitleLogo(item, Typo.Title.copy(fontSize = 34.sp), maxWidth = 400.dp, maxHeight = 96.dp)
             Spacer(Modifier.height(8.dp))
             MetaLine(item.year, item.rating, if (item.isTv) "Serial" else "Film")
             Spacer(Modifier.height(10.dp))
@@ -415,6 +466,53 @@ private fun HeroBanner(item: Movie, shell: ShellState, mem: FocusMemory, onItem:
         }
     }
 }
+
+/**
+ * The strip on top of Home when the big banner is off: logo (or title), year, rating and two lines of the overview of
+ * the title under focus, over a faint still of it. Follows focus with a short delay and a crossfade, so running along
+ * a row does not flicker.
+ */
+@Composable
+private fun HomePreview(target: Movie?) {
+    var shown by remember { mutableStateOf(target) }
+    LaunchedEffect(target) {
+        if (shown == null) shown = target else { delay(PREVIEW_DELAY_MS); shown = target }
+    }
+    Box(Modifier.fillMaxWidth().height(PreviewHeight)) {
+        androidx.compose.animation.Crossfade(shown, animationSpec = androidx.compose.animation.core.tween(260), label = "preview") { m ->
+            if (m == null) return@Crossfade
+            Box(Modifier.fillMaxSize()) {
+                // the whole 16:9 still at the full height of the strip (nothing cut off), on the right
+                Box(Modifier.align(Alignment.TopEnd).fillMaxHeight().aspectRatio(16f / 9f)) {
+                    AsyncImage(
+                        model = m.backdropUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // its left and bottom edges melt into the page
+                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Base, 0.35f to Ink.Base.copy(alpha = 0.35f), 0.6f to Color.Transparent)))
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Ink.Base)))
+                }
+                Column(Modifier.align(Alignment.CenterStart).padding(start = ContentStart).width(560.dp)) {
+                    TitleLogo(m, Typo.Title.copy(fontSize = 32.sp), maxLines = 1, maxWidth = 400.dp, maxHeight = 80.dp)
+                    Spacer(Modifier.height(6.dp))
+                    MetaLine(m.year, m.rating, if (m.isTv) "Serial" else "Film")
+                    if (m.overview.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(m.overview, style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val PreviewHeight = 250.dp
+/** Where the focused card sits below the top of the rows: its row title and a gap above it. */
+private val RowCardTop = 58.dp
+/** Running along a row: the strip follows only where you stop (no work for every poster passed). */
+private const val PREVIEW_DELAY_MS = 260L
 
 /** Work that can wait until the first Home content is on screen (update check, launcher "Play Next" sync). */
 object StartupGate {

@@ -12,6 +12,29 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
+ * Vertical focus scrolling for a list of rows: the focused card is always placed [top] below the list's top edge
+ * (room for its row title), so nothing of the row above peeks in. Moving sideways inside a row keeps the same
+ * vertical offset, so the list does not move then.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun RowsBringIntoView(top: Dp, enabled: Boolean = true, content: @Composable () -> Unit) {
+    if (!enabled) { content(); return }
+    val density = LocalDensity.current
+    val spec = remember(top, density) {
+        val lead = with(density) { top.toPx() }
+        object : BringIntoViewSpec {
+            override val scrollAnimationSpec = tween<Float>(durationMillis = 220)
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                val d = offset - lead
+                return if (kotlin.math.abs(d) < 1f) 0f else d
+            }
+        }
+    }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
+}
+
+/**
  * Predictable horizontal focus scrolling for a LazyRow placed inside [content]: an item that is already fully visible
  * never moves the list; one clipped on the left is aligned to [leading] (off the dock), one clipped on the right
  * is brought in with a [trailing] margin. Applies only to scrollables below it (the parent vertical list keeps its own spec).

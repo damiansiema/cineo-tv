@@ -60,6 +60,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.tvplayer.poc.ui.UiIcon
+import com.tvplayer.poc.ui.pop
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.composed
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,6 +86,7 @@ import com.tvplayer.poc.ui.TvCard
 import com.tvplayer.poc.ui.Typo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.withFrameNanos
 
 /**
  * [onPlay] gets season/episode for series (both null for movies). Below the main info (scroll down): cast
@@ -117,13 +123,14 @@ fun DetailsScreen(
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val actions: @Composable () -> Unit = { DetailActions(movie, extras?.trailerKey) }
 
+    // entry: the background fades in and the content glides in from the left (about 0.4 s)
+    val enter = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }; withFrameNanos { } // let the first frames (layout, image decode) pass, then animate
+        enter.animateTo(1f, androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+    }
     Box(Modifier.fillMaxSize().background(Ink.Base)) {
-        AsyncImage(
-            model = movie.backdropUrl ?: movie.posterUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
+        MovingBackdrop(movie.backdropUrl ?: movie.posterUrl, Modifier.fillMaxSize().graphicsLayer { alpha = enter.value })
         // legibility scrims: left for text, bottom for depth
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Base, 0.45f to Ink.Base.copy(alpha = 0.92f), 1f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Ink.Base.copy(alpha = 0.96f))))
@@ -147,7 +154,10 @@ fun DetailsScreen(
             val spec = RowNoBringIntoViewSpec
             CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                Box(Modifier.fillMaxWidth().height(screen).onFocusChanged { topFocused = it.hasFocus }) {
+                Box(
+                    Modifier.fillMaxWidth().height(screen).onFocusChanged { topFocused = it.hasFocus }
+                        .graphicsLayer { alpha = enter.value; translationX = (1f - enter.value) * -40.dp.toPx() },
+                ) {
                     if (movie.isTv) SeriesDetails(movie, full, focus, onPlay, actions) else MovieDetails(movie, full, focus, onPlay, actions)
                 }
                 extras?.let { Box(Modifier.onFocusChanged { f -> extrasFocused = f.hasFocus }) { DetailExtras(it, onItem, onPerson) } }
@@ -166,11 +176,19 @@ private fun DetailActions(movie: Movie, trailerKey: String?) {
         GlassButton("Zwiastun", { openTrailer(context, trailerKey) })
     }
     Spacer(Modifier.width(12.dp))
-    GlassButton(if (MyList.contains(movie)) "✓  Na mojej liście" else "+  Moja lista", { MyList.toggle(movie) })
+    var listPop by remember { mutableIntStateOf(0) }
+    val onList = MyList.contains(movie)
+    GlassButton(
+        if (onList) "Na mojej liście" else "Moja lista",
+        { if (!onList) listPop++; MyList.toggle(movie) },
+        Modifier.pop(listPop),
+        icon = if (onList) UiIcon.Check else UiIcon.Plus,
+        active = onList,
+    )
     var rateOpen by remember { mutableStateOf(false) }
     if (rateOpen) RateDialog(movie, onDismiss = { rateOpen = false })
     Spacer(Modifier.width(12.dp))
-    GlassButton(ratingLabel(movie), { rateOpen = true })
+    RateButton(movie) { rateOpen = true }
 }
 
 /** "IMDb 7.8 · 🍅 93% · Metacritic 74" next to TMDb's score (only with an OMDb key and a known imdb_id). */
@@ -179,12 +197,89 @@ private fun ExternalRatingsText(imdbId: String, modifier: Modifier = Modifier) {
     var r by remember(imdbId) { mutableStateOf<ExternalRatings?>(null) }
     LaunchedEffect(imdbId) { if (imdbId.isNotBlank()) r = Omdb.ratings(imdbId) }
     val v = r?.takeUnless { it.isEmpty } ?: return
-    val parts = listOfNotNull(
-        v.imdb?.let { "IMDb $it" },
-        v.rottenTomatoes?.let { "🍅 $it" },
-        v.metacritic?.let { "Metacritic $it" },
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        v.imdb?.let { score ->
+            RatingChip {
+                Text(
+                    "IMDb", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.background(Color(0xFFF5C518), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp, vertical = 1.dp),
+                )
+                Text(score, style = Typo.Label)
+            }
+        }
+        v.rottenTomatoes?.let { score ->
+            val fresh = RatingsLogic.rtFresh(score)
+            RatingChip {
+                Text(if (fresh) "🍅" else "🟢", fontSize = 14.sp)
+                Text(score, style = Typo.Label)
+            }
+        }
+        v.metacritic?.let { score ->
+            RatingChip {
+                Text(
+                    score, color = if (RatingsLogic.metacriticLevel(score) == 0) Color.White else Color.Black,
+                    fontSize = 12.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.background(MetacriticColors[RatingsLogic.metacriticLevel(score)], RoundedCornerShape(3.dp))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+                Text("Metacritic", style = Typo.Caption)
+            }
+        }
+    }
+}
+
+/** Metacritic's own colours: red (bad), yellow (mixed), green (good). */
+private val MetacriticColors = listOf(Color(0xFFFF0000), Color(0xFFFFCC33), Color(0xFF66CC33))
+
+@Composable
+private fun RatingChip(content: @Composable () -> Unit) {
+    Row(
+        Modifier.background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+}
+
+/**
+ * The details background still; with [Prefs.motion] it very slowly zooms and drifts (20 s there, 20 s back). The
+ * drift starts only after the screen has settled, so it never competes with the entry animation.
+ */
+@Composable
+private fun MovingBackdrop(url: String?, modifier: Modifier = Modifier) {
+    val drift = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Prefs.motion) {
+        if (!Prefs.motion) { drift.snapTo(0f); return@LaunchedEffect }
+        delay(1_200)
+        while (true) {
+            drift.animateTo(1f, androidx.compose.animation.core.tween(20_000, easing = androidx.compose.animation.core.LinearEasing))
+            drift.animateTo(0f, androidx.compose.animation.core.tween(20_000, easing = androidx.compose.animation.core.LinearEasing))
+        }
+    }
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.graphicsLayer {
+            val p = drift.value
+            scaleX = 1f + 0.08f * p; scaleY = scaleX
+            translationX = -size.width * 0.025f * p
+            translationY = -size.height * 0.012f * p
+        },
     )
-    Text(parts.joinToString("  ·  "), style = Typo.Label, color = Color(0xFFB4B7C2), maxLines = 1, modifier = modifier)
+}
+
+/** The poster on the details screen slides in from the left and grows to its place. */
+private fun Modifier.posterEntry(): Modifier = composed {
+    val a = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }; withFrameNanos { }
+        a.animateTo(1f, androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+    }
+    graphicsLayer {
+        val p = a.value
+        alpha = p
+        scaleX = 0.82f + 0.18f * p; scaleY = scaleX
+        translationX = (1f - p) * -220.dp.toPx()
+    }
 }
 
 /** Opens the trailer in the YouTube app (or any app / browser that handles the link). */
@@ -251,7 +346,7 @@ private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPla
                 UpcomingBadge(full, Modifier.padding(start = 12.dp))
             }
             Spacer(Modifier.height(10.dp))
-            Text(movie.title, style = Typo.LargeTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            TitleLogo(movie, Typo.LargeTitle, maxWidth = 440.dp, maxHeight = 120.dp)
             if (full.originalTitle.isNotBlank() && full.originalTitle != movie.title) {
                 Spacer(Modifier.height(4.dp))
                 Text(full.originalTitle, style = Typo.BodySecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -263,7 +358,6 @@ private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPla
             }
             Spacer(Modifier.height(20.dp))
             Text(movie.overview.ifBlank { "Brak opisu w języku polskim." }, style = Typo.BodySecondary, maxLines = 6, overflow = TextOverflow.Ellipsis)
-            NoteLine(movie, Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(32.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LiquidButton("Odtwórz", { onPlay(full, null, null) }, Modifier.focusRequester(focus))
@@ -276,6 +370,7 @@ private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPla
                 contentDescription = movie.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.width(260.dp).height(390.dp)
+                    .posterEntry()
                     .clip(RoundedCornerShape(16.dp))
                     .border(BorderStroke(0.75.dp, glassEdgeBrush()), RoundedCornerShape(16.dp)), // ultra-thin glass edge
             )
@@ -321,7 +416,7 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
             UpcomingBadge(full, Modifier.padding(start = 12.dp))
         }
         Spacer(Modifier.height(4.dp))
-        Text(movie.title, style = Typo.LargeTitle.copy(fontSize = 34.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TitleLogo(movie, Typo.LargeTitle.copy(fontSize = 34.sp), maxLines = 1, maxWidth = 360.dp, maxHeight = 64.dp)
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             MetaLine(
@@ -336,7 +431,6 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
             style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp),
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(620.dp),
         )
-        NoteLine(movie, Modifier.width(620.dp).padding(top = 4.dp), maxLines = 1)
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             LiquidButton("Odtwórz  S%d · O%d".format(season, episode), { onPlay(full, season, episode) }, Modifier.focusRequester(focus))

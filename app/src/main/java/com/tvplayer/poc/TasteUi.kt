@@ -8,7 +8,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,94 +29,89 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
-import com.tvplayer.poc.ui.AppTextField
 import com.tvplayer.poc.ui.ButtonKind
 import com.tvplayer.poc.ui.CategoryChip
 import com.tvplayer.poc.ui.Ink
 import com.tvplayer.poc.ui.TvButton
 import com.tvplayer.poc.ui.TvDialog
 import com.tvplayer.poc.ui.Typo
+import com.tvplayer.poc.ui.UiIcon
+import com.tvplayer.poc.ui.pop
+import com.tvplayer.poc.ui.CLOSE_AFTER_TOGGLE_MS
+import com.tvplayer.poc.ui.GlassButton
 
-/** Label of the details screen's rating button: the current thumbs, or "Oceń". */
-fun ratingLabel(m: Movie): String {
+/** The details screen's rating button: "Oceń", or the current thumb (filled). */
+@Composable
+fun RateButton(m: Movie, onClick: () -> Unit) {
     val r = Taste.of(m)
-    val thumbs = when { r == null -> "Oceń"; r.liked -> "👍"; r.disliked -> "👎"; else -> "Oceń" }
-    return if (r?.note?.isNotBlank() == true) "$thumbs  ·  📝" else thumbs
+    when {
+        r?.liked == true -> GlassButton("Podoba mi się", onClick, icon = UiIcon.ThumbUp, iconFilled = true, active = true)
+        r?.disliked == true -> GlassButton("Nie dla mnie", onClick, icon = UiIcon.ThumbDown, iconFilled = true, active = true)
+        else -> GlassButton("Oceń", onClick, icon = UiIcon.ThumbUp)
+    }
 }
 
-/** 👍 / 👎 as two toggles (pressing the active one clears the rating). */
+/** Thumb up / down as two toggles (pressing the active one clears the rating); the active one is orange and filled. */
 @Composable
 fun ThumbButtons(movie: Movie, modifier: Modifier = Modifier, first: FocusRequester? = null, onChanged: () -> Unit = {}) {
     val r = Taste.of(movie)
+    // a thumb that gets switched on bounces once (the button itself turns orange: ButtonKind.Primary)
+    var likePop by remember { mutableIntStateOf(0) }
+    var dislikePop by remember { mutableIntStateOf(0) }
+    // a menu that closes after rating waits for the bounce (and the orange button) to be seen
+    val scope = rememberCoroutineScope()
+    fun changed(on: Boolean) { scope.launch { delay(if (on) CLOSE_AFTER_TOGGLE_MS else 150L); onChanged() } }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         TvButton(
-            if (r?.liked == true) "👍  Podoba mi się ✓" else "👍  Podoba mi się",
-            { Taste.rate(movie, if (r?.liked == true) 0 else 1); onChanged() },
-            Modifier.weight(1f).let { if (first != null) it.focusRequester(first) else it },
-            kind = if (r?.liked == true) ButtonKind.Primary else ButtonKind.Secondary,
+            "Podoba mi się",
+            {
+                val on = r?.liked != true
+                Taste.rate(movie, if (on) 1 else 0)
+                if (on) likePop++
+                changed(on)
+            },
+            Modifier.weight(1f).pop(likePop).let { if (first != null) it.focusRequester(first) else it },
+            kind = if (r?.liked == true) ButtonKind.Active else ButtonKind.Secondary,
+            icon = UiIcon.ThumbUp, iconFilled = r?.liked == true,
         )
         TvButton(
-            if (r?.disliked == true) "👎  Nie dla mnie ✓" else "👎  Nie dla mnie",
-            { Taste.rate(movie, if (r?.disliked == true) 0 else -1); onChanged() },
-            Modifier.weight(1f),
-            kind = if (r?.disliked == true) ButtonKind.Primary else ButtonKind.Secondary,
+            "Nie dla mnie",
+            {
+                val on = r?.disliked != true
+                Taste.rate(movie, if (on) -1 else 0)
+                if (on) dislikePop++
+                changed(on)
+            },
+            Modifier.weight(1f).pop(dislikePop),
+            kind = if (r?.disliked == true) ButtonKind.Active else ButtonKind.Secondary,
+            icon = UiIcon.ThumbDown, iconFilled = r?.disliked == true,
         )
     }
 }
 
-/** Details screen: thumbs plus the user's own note. */
+/** Details screen: thumb up / down (closes a moment after a choice, once its bounce has been seen). */
 @Composable
 fun RateDialog(movie: Movie, onDismiss: () -> Unit) {
     val focus = remember { FocusRequester() }
-    var note by remember { mutableStateOf(Taste.of(movie)?.note.orEmpty()) }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { focus.requestFocus() } }
-    fun save() { if (note.trim() != Taste.of(movie)?.note.orEmpty()) Taste.note(movie, note); onDismiss() }
-    TvDialog(onDismiss = ::save, width = 620.dp) {
+    TvDialog(onDismiss = onDismiss, width = 620.dp) {
         Text(movie.title, style = Typo.Headline, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
         Text("„Podoba mi się” podsuwa podobne tytuły w „Polecane dla Ciebie”, „Nie dla mnie” je ukrywa.", style = Typo.Caption)
         Spacer(Modifier.height(18.dp))
-        ThumbButtons(movie, Modifier.fillMaxWidth(), first = focus)
-        Spacer(Modifier.height(18.dp))
-        Text("NOTATKA", style = Typo.Overline)
-        Spacer(Modifier.height(6.dp))
-        AppTextField(
-            value = note,
-            onValueChange = { note = it.take(TasteLogic.MAX_NOTE) },
-            hint = "np. „polecił Marek”, „obejrzeć z dziećmi”…",
-            modifier = Modifier.fillMaxWidth(),
-            imeAction = ImeAction.Done,
-        )
-        Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TvButton("Zapisz", ::save, kind = ButtonKind.Primary)
-            if (Taste.of(movie)?.note?.isNotBlank() == true) TvButton("Usuń notatkę", { note = ""; Taste.note(movie, ""); onDismiss() })
-        }
+        ThumbButtons(movie, Modifier.fillMaxWidth(), first = focus, onChanged = onDismiss)
     }
-}
-
-/** The user's note under the overview on the details screen (nothing when there is none). */
-@Composable
-fun NoteLine(movie: Movie, modifier: Modifier = Modifier, maxLines: Int = 2) {
-    val text = Taste.of(movie)?.note?.takeIf { it.isNotBlank() } ?: return
-    Text(
-        "📝  $text",
-        style = Typo.BodySecondary.copy(fontStyle = FontStyle.Italic),
-        color = Ink.TextSecondary,
-        maxLines = maxLines, overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
-    )
 }
 
 /** Long OK / Menu on a poster: rate it or put it on "Moja lista" without opening it. */
 @Composable
 fun PosterMenu(movie: Movie, onDismiss: () -> Unit) {
     val focus = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    var listPop by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { focus.requestFocus() } }
     TvDialog(onDismiss = onDismiss, width = 560.dp) {
         Text(movie.title, style = Typo.Headline, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -113,10 +119,18 @@ fun PosterMenu(movie: Movie, onDismiss: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ThumbButtons(movie, Modifier.fillMaxWidth(), first = focus, onChanged = onDismiss)
+            val onList = MyList.contains(movie)
             TvButton(
-                if (MyList.contains(movie)) "Usuń z Mojej listy" else "+  Dodaj do Mojej listy",
-                { MyList.toggle(movie); onDismiss() },
-                Modifier.fillMaxWidth(),
+                if (onList) "Na mojej liście" else "Dodaj do Mojej listy",
+                {
+                    val adding = !onList
+                    MyList.toggle(movie)
+                    if (adding) listPop++
+                    scope.launch { delay(if (adding) CLOSE_AFTER_TOGGLE_MS else 150L); onDismiss() }
+                },
+                Modifier.fillMaxWidth().pop(listPop),
+                kind = if (onList) ButtonKind.Active else ButtonKind.Secondary,
+                icon = if (onList) UiIcon.Check else UiIcon.Plus,
             )
             TvButton("Anuluj", onDismiss, Modifier.fillMaxWidth())
         }

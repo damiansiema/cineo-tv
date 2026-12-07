@@ -1,0 +1,13 @@
+<resources>
+
+    <!--
+        Android 12+ draws its own start screen (the launcher icon on a coloured background) before the app's first
+        frame. Keep it plain black with no icon, so the app's own animated start screen is the only one seen.
+    -->
+    <style name="Theme.TvPlayerPoc" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/cineo_black</item>
+        <item name="android:colorBackground">@color/cineo_black</item>
+        <item name="android:windowSplashScreenBackground">@color/cineo_black</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
+    </style>
+</resources>

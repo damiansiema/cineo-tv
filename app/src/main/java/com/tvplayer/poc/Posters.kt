@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,8 +48,14 @@ fun PosterCard(
     /** Long OK / Menu: [PosterMenu] (rate, "Moja lista"). */
     onLongClick: (() -> Unit)? = null,
 ) {
+    var focused by remember { mutableStateOf(false) }
+    PrefetchLogo(item, focused)
     Column(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()) {
-        TvCard(onClick, modifier.fillMaxWidth().aspectRatio(2f / 3f), radius = 14.dp, onLongClick = onLongClick) {
+        TvCard(
+            onClick,
+            modifier.onFocusChanged { focused = it.hasFocus || it.isFocused }.fillMaxWidth().aspectRatio(2f / 3f),
+            radius = 14.dp, onLongClick = onLongClick,
+        ) {
             Box(Modifier.fillMaxSize()) {
                 if (item.posterUrl != null) {
                     val w = width ?: 190.dp

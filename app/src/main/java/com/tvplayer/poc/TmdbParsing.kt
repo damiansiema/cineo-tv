@@ -89,6 +89,25 @@ internal object TmdbParse {
      * YouTube key of the best trailer in a `videos` object: official trailers first, then any trailer, then a
      * teaser; Polish before English when both exist (the caller asks for pl + en). Null when there is none.
      */
+    /**
+     * The title's logo from `{type}/{id}/images`: Polish first, then English, then one without text language; the best
+     * voted within a language. SVG logos are skipped (no SVG decoder in the app). Null when there is none.
+     */
+    fun logoPath(images: JSONObject?): String? {
+        val arr = images?.optJSONArray("logos") ?: return null
+        fun langRank(o: JSONObject) = when (if (o.isNull("iso_639_1")) "" else o.optString("iso_639_1")) {
+            "pl" -> 0
+            "en" -> 1
+            "" -> 2
+            else -> 3
+        }
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .filter { val f = it.optString("file_path"); f.isNotBlank() && !f.endsWith(".svg", ignoreCase = true) }
+            .filter { langRank(it) < 3 }
+            .sortedWith(compareBy<JSONObject> { langRank(it) }.thenByDescending { it.optDouble("vote_average", 0.0) })
+            .firstOrNull()?.optString("file_path")
+    }
+
     fun trailerKey(videos: JSONObject?): String? {
         val arr = videos?.optJSONArray("results") ?: return null
         return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }

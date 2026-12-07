@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
         MyList.init(applicationContext.filesDir)
         Taste.init(applicationContext.filesDir)
         Prefs.init(applicationContext)
+        Tmdb.initLogoCache(applicationContext)
         SingletonImageLoader.setSafe { ctx ->
             ImageLoader.Builder(ctx)
                 .components { add(OkHttpNetworkFetcherFactory(callFactory = { Net.client })) }

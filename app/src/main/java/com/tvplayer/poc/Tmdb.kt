@@ -1,5 +1,6 @@
 package com.tvplayer.poc
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -171,6 +172,36 @@ object Tmdb {
         var similar = o.optJSONObject("recommendations")?.optJSONArray("results")?.let { TmdbParse.items(it, type) }.orEmpty()
         if (similar.isEmpty()) similar = runCatching { page("$type/${item.id}/similar?language=pl-PL", 1).items }.getOrDefault(emptyList())
         return Extras(TmdbParse.cast(o.optJSONObject("credits")), TmdbParse.trailerKey(o.optJSONObject("videos")), similar)
+    }
+
+    private val logos = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private var logoPrefs: android.content.SharedPreferences? = null
+
+    /** Logo paths found earlier are kept on disk, so a title's logo is known at once next time. */
+    fun initLogoCache(context: android.content.Context) {
+        if (logoPrefs != null) return
+        val p = context.getSharedPreferences("cineo_logos_v2", android.content.Context.MODE_PRIVATE).also { logoPrefs = it }
+        if (p.all.size > 3_000) p.edit().clear().apply() // keep it small; it simply refills
+        p.all.forEach { (k, v) -> if (v is String) logos[k] = v }
+    }
+
+    /** URL of the title's official logo (Polish, else English), or null when TMDb has none. */
+    suspend fun logoUrl(item: Movie): String? {
+        val key = "${item.mediaType}:${item.id}"
+        val known = logos[key] ?: run {
+            val path = try {
+                TmdbParse.logoPath(get("${if (item.isTv) "tv" else "movie"}/${item.id}/images?include_image_language=pl,en,null"))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(PythonBridge.TAG, "Tmdb: logo lookup failed for $key", t)
+                return null // offline / TMDb error: the text title, try again next time
+            }
+            Log.d(PythonBridge.TAG, "Tmdb: logo for $key -> ${path ?: "none"}")
+            // "none" is remembered only for this session: TMDb may get a logo later
+            path.orEmpty().also { logos[key] = it; if (it.isNotEmpty()) logoPrefs?.edit()?.putString(key, it)?.apply() }
+        }
+        return known.ifEmpty { null }?.let { "https://image.tmdb.org/t/p/w500$it" }
     }
 
     /** Movies and series an actor played in, most popular first. */
