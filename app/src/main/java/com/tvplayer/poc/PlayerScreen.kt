@@ -11,6 +11,10 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +79,8 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import com.tvplayer.poc.ui.ButtonKind
 import com.tvplayer.poc.ui.Ink
+import com.tvplayer.poc.ui.GlassTag
+import com.tvplayer.poc.ui.liquidGlass
 import com.tvplayer.poc.ui.Panel
 import com.tvplayer.poc.ui.PlayPauseGlyph
 import com.tvplayer.poc.ui.Pill
@@ -207,6 +213,7 @@ private fun PlayerContent(
     var nextLookedUp by remember(player) { mutableStateOf(false) }
     var nextCancelled by remember(player) { mutableStateOf(false) }
     var countdown by remember(player) { mutableIntStateOf(NEXT_COUNTDOWN_S) }
+    var nextDetails by remember(player) { mutableStateOf<Episode?>(null) } // name, still and length for the card
     // movies: the next part of the collection and similar titles, offered near the end
     val isMovie = info != null && !info.movie.isTv
     var endSequel by remember(player) { mutableStateOf<Movie?>(null) }
@@ -320,6 +327,15 @@ private fun PlayerContent(
             throw e
         } catch (t: Throwable) {
             Log.w(PythonBridge.TAG, "Player: next episode lookup failed", t)
+            null
+        }
+        val (ns, ne) = nextEpisode ?: return@LaunchedEffect
+        // only for the card's look (the episode's name and still); playback does not wait for it
+        nextDetails = try {
+            Tmdb.episodes(info!!.movie.id, ns).firstOrNull { it.number == ne }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (t: Throwable) {
             null
         }
     }
@@ -475,6 +491,7 @@ private fun PlayerContent(
                 clock = PlayerLogic.clock(now),
                 endsAt = PlayerLogic.endsAt(now, shownPosition, duration),
                 seeking = seekTarget != null,
+                info = info,
             )
         }
         AnimatedVisibility(
@@ -485,22 +502,28 @@ private fun PlayerContent(
             if (info != null) PauseScreen(info, pauseInfo, position, duration)
         }
 
-        if (nextCard) {
-            val (ns, ne) = nextEpisode!!
-            Panel(Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 120.dp).width(420.dp)) {
-                Text("NASTĘPNY ODCINEK", style = Typo.Overline)
-                Spacer(Modifier.height(6.dp))
-                Text("S${ns}E$ne  ·  za $countdown s", style = Typo.Headline)
-                Spacer(Modifier.height(14.dp))
-                Row {
-                    TvButton("Odtwórz teraz", { onNextEpisode?.invoke(ns, ne) }, Modifier.focusRequester(nextFocus), kind = ButtonKind.Primary)
-                    Spacer(Modifier.width(12.dp))
-                    TvButton("Anuluj", { nextCancelled = true })
-                }
+        AnimatedVisibility(
+            visible = nextCard,
+            enter = fadeIn(tween(300)) + slideInVertically(tween(380, easing = LinearOutSlowInEasing)) { it / 3 },
+            exit = fadeOut(tween(200)) + slideOutVertically(tween(240)) { it / 4 },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 110.dp),
+        ) {
+            nextEpisode?.let { (ns, ne) ->
+                NextEpisodeCard(
+                    show = info!!.movie, season = ns, episode = ne, details = nextDetails,
+                    countdown = countdown, totalSeconds = NEXT_COUNTDOWN_S, focus = nextFocus,
+                    onPlay = { onNextEpisode?.invoke(ns, ne) },
+                    onCancel = { nextCancelled = true },
+                )
             }
         }
 
-        if (endCard) {
+        AnimatedVisibility(
+            visible = endCard,
+            enter = fadeIn(tween(300)) + slideInVertically(tween(380, easing = LinearOutSlowInEasing)) { it / 3 },
+            exit = fadeOut(tween(200)) + slideOutVertically(tween(240)) { it / 4 },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 110.dp),
+        ) {
             MovieEndCard(
                 sequel = endSequel,
                 similar = endSimilar,
@@ -508,13 +531,12 @@ private fun PlayerContent(
                 onPlay = { m -> onPlayTitle?.invoke(m) },
                 onOpen = { m -> onOpenTitle?.invoke(m) },
                 onClose = { endCancelled = true },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 110.dp),
             )
         }
 
         if (aspectLabel) {
             Box(
-                Modifier.align(Alignment.TopCenter).padding(top = 36.dp).background(Color(0xB3000000), RoundedCornerShape(50))
+                Modifier.align(Alignment.TopCenter).padding(top = 36.dp).liquidGlass(RoundedCornerShape(50), baseAlpha = 0.85f)
                     .padding(horizontal = 24.dp, vertical = 10.dp),
             ) {
                 Text("Obraz: ${Prefs.aspect.label}", style = Typo.Headline)
@@ -523,7 +545,7 @@ private fun PlayerContent(
 
         if (buffering && error == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(96.dp).background(Color(0x99000000), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(96.dp).liquidGlass(CircleShape, baseAlpha = 0.75f), contentAlignment = Alignment.Center) {
                     Spinner(size = 44.dp)
                 }
             }
@@ -566,6 +588,8 @@ private fun ControlsOverlay(
     clock: String,
     endsAt: String?,
     seeking: Boolean,
+    /** What is playing: its logo replaces the text title; series also get "Sezon · Odcinek". */
+    info: PlaybackInfo? = null,
 ) {
     Box(Modifier.fillMaxSize()) {
         // top: what is playing
@@ -574,11 +598,19 @@ private fun ControlsOverlay(
                 .background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent)))
                 .padding(start = 56.dp, end = 56.dp, top = 32.dp, bottom = 48.dp),
         ) {
-            Text(heading, style = Typo.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(8.dp))
+            if (info != null) {
+                TitleLogo(info.movie, Typo.Headline, maxLines = 1, maxWidth = 360.dp, maxHeight = 72.dp)
+                if (info.movie.isTv && info.season != null && info.episode != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("Sezon ${info.season}  ·  Odcinek ${info.episode}", style = Typo.Label.copy(color = Ink.TextSecondary))
+                }
+            } else {
+                Text(heading, style = Typo.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (source.quality.isNotBlank()) Pill(source.quality, Ink.Accent)
-                if (audioLabel(source).isNotBlank()) Pill(audioLabel(source), Ink.Success)
+                if (source.quality.isNotBlank()) GlassTag(source.quality, accent = Ink.Accent)
+                if (audioLabel(source).isNotBlank()) GlassTag(audioLabel(source), accent = Ink.Success)
                 val where = listOf(source.provider, source.host).filter { it.isNotBlank() }.joinToString(" · ")
                 if (where.isNotBlank()) Text(where, style = Typo.Caption, modifier = Modifier.align(Alignment.CenterVertically))
             }
@@ -589,7 +621,7 @@ private fun ControlsOverlay(
             val cur = textTracks.firstOrNull { it.selected }
             Box(
                 Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 56.dp)
-                    .background(Color(0x99000000), RoundedCornerShape(50))
+                    .liquidGlass(RoundedCornerShape(50), baseAlpha = 0.8f)
                     .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onSubtitles)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             ) {
@@ -600,13 +632,13 @@ private fun ControlsOverlay(
         // centre: the target time while an arrow is held (big, so the speed-up is visible), else paused / ended
         if (seeking) {
             Box(
-                Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(50))
+                Modifier.align(Alignment.Center).liquidGlass(RoundedCornerShape(50), baseAlpha = 0.8f)
                     .padding(horizontal = 28.dp, vertical = 14.dp),
             ) {
                 Text(fmt(position), style = Typo.LargeTitle.copy(color = Ink.Accent))
             }
         } else if (!playing) {
-            Box(Modifier.align(Alignment.Center).size(96.dp).background(Color(0x99000000), CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.align(Alignment.Center).size(96.dp).liquidGlass(CircleShape, baseAlpha = 0.75f), contentAlignment = Alignment.Center) {
                 PlayPauseGlyph(playing = false, size = 40.dp, modifier = Modifier.padding(start = 4.dp))
             }
         }
@@ -624,11 +656,16 @@ private fun ControlsOverlay(
                 PlayPauseGlyph(playing = playing && !ended, size = 22.dp)
                 Spacer(Modifier.width(16.dp))
                 Text(fmt(position), style = if (seeking) Typo.Label.copy(color = Ink.Accent) else Typo.Label, modifier = Modifier.width(72.dp))
-                Box(Modifier.weight(1f).height(8.dp).background(Color(0x40FFFFFF), RoundedCornerShape(4.dp))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(buf).background(Color(0x59FFFFFF), RoundedCornerShape(4.dp)))
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(played), contentAlignment = Alignment.CenterEnd) {
-                        Box(Modifier.fillMaxSize().background(Color.White, RoundedCornerShape(4.dp)))
-                        Box(Modifier.size(18.dp).background(Color.White, CircleShape))
+                // the same orange gradient as the "Kontynuuj oglądanie" progress, on a faint track
+                Box(Modifier.weight(1f).height(18.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.fillMaxWidth().height(6.dp).background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(3.dp)))
+                    Box(Modifier.fillMaxWidth(buf).height(6.dp).background(Color.White.copy(alpha = 0.28f), RoundedCornerShape(3.dp)))
+                    Box(Modifier.fillMaxWidth(played).height(18.dp), contentAlignment = Alignment.CenterEnd) {
+                        Box(
+                            Modifier.fillMaxWidth().height(6.dp).align(Alignment.Center)
+                                .background(Brush.horizontalGradient(listOf(Ink.AccentSoft, Ink.Accent, Ink.AccentDeep)), RoundedCornerShape(3.dp)),
+                        )
+                        Box(Modifier.size(16.dp).background(Color.White, CircleShape))
                     }
                 }
                 Text(
@@ -704,54 +741,6 @@ private fun PauseScreen(info: PlaybackInfo, details: PauseInfo?, positionMs: Lon
                 (if (endsAt != null) "$clock  ·  po wznowieniu koniec o $endsAt" else clock) + "      OK  wznów",
                 style = Typo.Label.copy(color = Ink.TextSecondary),
             )
-        }
-    }
-}
-
-/** Near the end of a movie: "Następna część" (play it) and similar titles (open their page). */
-@Composable
-private fun MovieEndCard(
-    sequel: Movie?,
-    similar: List<Movie>,
-    focus: FocusRequester,
-    onPlay: (Movie) -> Unit,
-    onOpen: (Movie) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Panel(modifier.width(680.dp)) {
-        if (sequel != null) {
-            Text("NASTĘPNA CZĘŚĆ", style = Typo.Overline)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                listOf(sequel.title, sequel.year).filter { it.isNotBlank() }.joinToString("  ·  "),
-                style = Typo.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(14.dp))
-            Row {
-                TvButton("Obejrzyj", { onPlay(sequel) }, Modifier.focusRequester(focus), kind = ButtonKind.Primary)
-                Spacer(Modifier.width(12.dp))
-                TvButton("Szczegóły", { onOpen(sequel) })
-                Spacer(Modifier.width(12.dp))
-                TvButton("Zamknij", onClose)
-            }
-        }
-        if (similar.isNotEmpty()) {
-            if (sequel != null) Spacer(Modifier.height(18.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("MOŻE CI SIĘ SPODOBAĆ", style = Typo.Overline, modifier = Modifier.weight(1f))
-                if (sequel == null) TvButton("Zamknij", onClose, compact = true)
-            }
-            Spacer(Modifier.height(10.dp))
-            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(similar.size, key = { "${similar[it].mediaType}:${similar[it].id}" }) { i ->
-                    val m = similar[i]
-                    PosterCard(
-                        m, onClick = { onOpen(m) }, width = 92.dp,
-                        modifier = if (i == 0 && sequel == null) Modifier.focusRequester(focus) else Modifier,
-                    )
-                }
-            }
         }
     }
 }

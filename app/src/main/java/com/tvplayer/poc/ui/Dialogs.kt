@@ -23,6 +23,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.graphicsLayer
 
 /**
  * Modal dialog in its own window: D-pad focus cannot escape to the screen behind it, Back dismisses it
@@ -36,8 +42,14 @@ fun TvDialog(onDismiss: () -> Unit, width: Dp = 620.dp, content: @Composable Col
     ) {
         // the press that opened the dialog (OK held on a card) must not click the dialog's first button
         val gate = remember { FreshPressGate() }
+        // entry: the scrim fades in, the glass card grows from 94 % and rises a little (about 0.25 s)
+        val enter = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            enter.animateTo(1f, tween(260, easing = LinearOutSlowInEasing))
+        }
         Box(
-            Modifier.fillMaxSize().background(Ink.Scrim).onPreviewKeyEvent { e ->
+            Modifier.fillMaxSize().graphicsLayer { this.alpha = 0.4f + 0.6f * enter.value }.background(Ink.Scrim).onPreviewKeyEvent { e ->
                 val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
                 ok && !gate.allow(e.type == KeyEventType.KeyDown, e.nativeKeyEvent.repeatCount)
             },
@@ -46,8 +58,13 @@ fun TvDialog(onDismiss: () -> Unit, width: Dp = 620.dp, content: @Composable Col
             Column(
                 Modifier
                     .width(width)
-                    .background(Ink.SurfaceHigh, RoundedCornerShape(22.dp))
-                    .border(BorderStroke(1.dp, Ink.BorderStrong), RoundedCornerShape(22.dp))
+                    .graphicsLayer {
+                        val p = enter.value
+                        this.alpha = p
+                        scaleX = 0.94f + 0.06f * p; scaleY = scaleX
+                        translationY = (1f - p) * 18.dp.toPx()
+                    }
+                    .liquidGlass(RoundedCornerShape(26.dp), baseAlpha = 0.96f, rimAlpha = 0.10f)
                     .padding(28.dp),
                 content = content,
             )

@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** A cast member on the details screen. */
+@androidx.compose.runtime.Immutable
 data class CastMember(val id: Int, val name: String, val character: String, val profilePath: String?) {
     val profileUrl get() = profilePath?.let { "https://image.tmdb.org/t/p/w185$it" }
 }
@@ -175,4 +176,5 @@ internal object TmdbParse {
 }
 
 /** What the player shows after a few seconds of pause. */
+@androidx.compose.runtime.Immutable
 data class PauseInfo(val episodeName: String, val overview: String, val cast: List<String>)

@@ -1,5 +1,8 @@
 package com.tvplayer.poc.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.graphics.Brush
@@ -80,7 +83,10 @@ import androidx.tv.material3.Text
 /** [Active]: a switched-on toggle (rated, on my list) - stays orange also while focused, so the change is seen. */
 enum class ButtonKind { Primary, Secondary, Danger, Active }
 
-/** Pill button. Unfocused: quiet surface. Focused: inverted (white) + scale + strong border = unmistakable on a TV. */
+/**
+ * Pill button in the same style as the details screen: a quiet translucent glass pill at rest, flat white when
+ * focused (orange for [ButtonKind.Active], red for [ButtonKind.Danger]). [ButtonKind.Primary] is a touch brighter at rest.
+ */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun TvButton(
@@ -95,45 +101,51 @@ fun TvButton(
     iconFilled: Boolean = false,
 ) {
     val shape = RoundedCornerShape(50)
-    val (bg, fg) = when (kind) {
-        ButtonKind.Primary -> Ink.Accent to Color(0xFF0A0B0F)
-        ButtonKind.Secondary -> Ink.SurfaceHigh to Ink.TextPrimary
-        ButtonKind.Danger -> Ink.SurfaceHigh to Ink.Danger
-        ButtonKind.Active -> Ink.Accent to Color(0xFF0A0B0F)
+    val bg = when (kind) {
+        ButtonKind.Primary -> Color.White.copy(alpha = 0.14f)
+        ButtonKind.Secondary -> Color.White.copy(alpha = 0.07f)
+        ButtonKind.Danger -> Ink.Danger.copy(alpha = 0.14f)
+        ButtonKind.Active -> Ink.Accent
+    }
+    val fg = when (kind) {
+        ButtonKind.Danger -> Ink.Danger
+        ButtonKind.Active -> Color(0xFF0A0B0F)
+        else -> Color.White
     }
     Surface(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.07f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = bg,
             contentColor = fg,
             focusedContainerColor = when (kind) { ButtonKind.Danger -> Ink.Danger; ButtonKind.Active -> Ink.AccentSoft; else -> Color.White },
-            focusedContentColor = when (kind) { ButtonKind.Danger -> Color.White; else -> Color.Black },
+            focusedContentColor = when (kind) { ButtonKind.Danger -> Color.White; else -> Color(0xFF0A0B0F) },
             pressedContainerColor = Ink.TextSecondary,
-            pressedContentColor = Color.Black,
-            disabledContainerColor = Ink.Surface,
+            pressedContentColor = Color(0xFF0A0B0F),
+            disabledContainerColor = Color.White.copy(alpha = 0.04f),
             disabledContentColor = Ink.TextTertiary,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Ink.Border), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = if (kind == ButtonKind.Active) 0f else 0.08f)), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)), shape = shape),
         ),
     ) {
         Row(
-            Modifier.padding(horizontal = if (compact) 18.dp else 28.dp, vertical = if (compact) 8.dp else 13.dp),
+            Modifier.padding(horizontal = if (compact) 20.dp else 26.dp, vertical = if (compact) 8.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             if (icon != null) {
-                UiIconView(icon, androidx.tv.material3.LocalContentColor.current, size = if (compact) 17.dp else 20.dp, filled = iconFilled)
-                Spacer(Modifier.width(10.dp))
+                UiIconView(icon, androidx.tv.material3.LocalContentColor.current, size = if (compact) 17.dp else 19.dp, filled = iconFilled)
+                Spacer(Modifier.width(8.dp))
             }
             Text(
                 text,
-                style = Typo.Label.copy(color = Color.Unspecified), // colour comes from the Surface (inverts on focus)
+                // colour comes from the Surface (inverts on focus)
+                style = Typo.Label.copy(color = Color.Unspecified, fontSize = if (compact) 14.sp else 15.sp, fontWeight = FontWeight.SemiBold),
             )
         }
     }
@@ -212,11 +224,10 @@ fun TvCard(
 
 /** Non-interactive panel: subtle surface with a hairline border. */
 @Composable
-fun Panel(modifier: Modifier = Modifier, radius: Dp = 16.dp, padding: Dp = 20.dp, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(modifier: Modifier = Modifier, radius: Dp = 22.dp, padding: Dp = 20.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
-            .background(Ink.Surface, RoundedCornerShape(radius))
-            .border(BorderStroke(1.dp, Ink.Border), RoundedCornerShape(radius))
+            .liquidGlass(RoundedCornerShape(radius), baseAlpha = 0.94f)
             .padding(padding),
         content = content,
     )
@@ -360,19 +371,22 @@ fun CineoLogo(modifier: Modifier = Modifier, showWordmark: Boolean = true, symbo
 
 /** Rotating arc used as the loading indicator. */
 @Composable
-fun Spinner(modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = Color.White) {
+fun Spinner(modifier: Modifier = Modifier, size: Dp = 40.dp, color: Color = Ink.Accent) {
+    // the same ring everywhere: an orange arc that runs round and breathes in length, on a faint track
+    val arc = if (color == Ink.TextSecondary || color == Color.White) Ink.Accent else color
     val t = rememberInfiniteTransition(label = "spin")
-    val angle by t.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "angle")
-    Canvas(modifier.size(size).rotate(angle)) {
-        val w = this.size.minDimension * 0.11f
+    val angle by t.animateFloat(0f, 360f, infiniteRepeatable(tween(850, easing = LinearEasing)), label = "angle")
+    val sweep by t.animateFloat(40f, 250f, infiniteRepeatable(tween(850, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "sweep")
+    Canvas(modifier.size(size)) {
+        val w = (this.size.minDimension * 0.1f).coerceAtLeast(2.dp.toPx())
+        val box = Size(this.size.width - w, this.size.height - w)
         drawArc(
-            color = color.copy(alpha = 0.18f), startAngle = 0f, sweepAngle = 360f, useCenter = false,
-            topLeft = Offset(w / 2, w / 2), size = Size(this.size.width - w, this.size.height - w), style = Stroke(w),
+            color = Color.White.copy(alpha = 0.14f), startAngle = 0f, sweepAngle = 360f, useCenter = false,
+            topLeft = Offset(w / 2, w / 2), size = box, style = Stroke(w),
         )
         drawArc(
-            color = color, startAngle = 0f, sweepAngle = 90f, useCenter = false,
-            topLeft = Offset(w / 2, w / 2), size = Size(this.size.width - w, this.size.height - w),
-            style = Stroke(w, cap = StrokeCap.Round),
+            color = arc, startAngle = angle - 90f, sweepAngle = sweep, useCenter = false,
+            topLeft = Offset(w / 2, w / 2), size = box, style = Stroke(w, cap = StrokeCap.Round),
         )
     }
 }
@@ -447,7 +461,8 @@ fun CategoryChip(
 fun SkeletonBox(modifier: Modifier = Modifier, radius: Dp = 14.dp) {
     val t = rememberInfiniteTransition(label = "skeleton")
     val a by t.animateFloat(0.35f, 0.85f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "alpha")
-    Box(modifier.alpha(a).background(Ink.SurfaceHigh, RoundedCornerShape(radius)))
+    // the pulse is read only while drawing (no recomposition per frame)
+    Box(modifier.graphicsLayer { alpha = a }.background(Ink.SurfaceHigh, RoundedCornerShape(radius)))
 }
 
 /** Apple-style metadata line: `2026  ·  ★ 6.4  ·  Film` - calm light-grey text, only the star is warm gold (no boxed badge). */

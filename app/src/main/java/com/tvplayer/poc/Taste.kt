@@ -66,6 +66,7 @@ object Taste {
 
 /** Small settings: the home screen's genre rows and banner, recent searches, the picture mode (SharedPreferences, observable). */
 object Prefs {
+    private const val WEAK_DEVICE_BYTES = 2_500L * 1024 * 1024
     private var prefs: SharedPreferences? = null
 
     var homeGenres by mutableStateOf(HomeGenres.DEFAULT)
@@ -89,8 +90,15 @@ object Prefs {
         recentSearches = RecentSearches.parse(p.getString("recent_searches", null))
         aspect = AspectMode.parse(p.getString("aspect_mode", null))
         showHero = p.getBoolean("home_hero", false)
-        motion = p.getBoolean("bg_motion", true)
+        motion = p.getBoolean("bg_motion", !weakDevice(context))
     }
+
+    /** Low-RAM TVs (or under ~2.5 GB of memory) start with the background movement off; the button can turn it on. */
+    private fun weakDevice(context: Context): Boolean = runCatching {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mem = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        am.isLowRamDevice || mem.totalMem < WEAK_DEVICE_BYTES
+    }.getOrDefault(false)
 
     fun toggleGenre(key: String) {
         homeGenres = HomeGenres.toggle(homeGenres, key)

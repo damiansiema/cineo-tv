@@ -53,7 +53,6 @@ import com.tvplayer.poc.ui.RowBringIntoView
 import com.tvplayer.poc.ui.RowsBringIntoView
 import com.tvplayer.poc.ui.PulseText
 import com.tvplayer.poc.ui.SkeletonBox
-import com.tvplayer.poc.ui.Spinner
 import com.tvplayer.poc.ui.TvButton
 import com.tvplayer.poc.ui.Typo
 import kotlinx.coroutines.async
@@ -73,7 +72,7 @@ class HomeRow(
     val list = PagedList(endpoint, maxPages = maxPages, source = source)
 }
 
-private const val HOME_ROW_PAGES = 10 // 200 titles per row
+private const val HOME_ROW_PAGES = 10 // a row starts with 20 titles; "Załaduj więcej" adds 20 at a time, up to 200
 
 @Stable
 class HomeTabState {
@@ -231,10 +230,7 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                 kind = ButtonKind.Primary,
             )
         }
-        rows == null -> Column(Modifier.fillMaxSize()) {
-            SkeletonBox(Modifier.fillMaxWidth().height(300.dp), radius = 0.dp)
-            Box(Modifier.padding(start = ContentStart, top = 24.dp)) { PulseText("Ładowanie katalogu…") }
-        }
+        rows == null -> HomeSkeleton()
         else -> Column(Modifier.fillMaxSize()) {
         // no banner: a small strip on top shows the title under focus
         if (heroShown == null) HomePreview(state.preview ?: rows.firstOrNull()?.list?.items?.firstOrNull())
@@ -316,7 +312,8 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
             }.filter { r -> r.list.items.any { TasteLogic.key(it) !in hidden } }
             items(allRows, key = { it.id }, contentType = { "row" }) { row ->
                 val rowItems = row.list.items.filter { TasteLogic.key(it) !in hidden }
-                LoadMoreEffect(state.rowState(row.id), row.list)
+                // after "Załaduj więcej": the first newly loaded title takes the focus
+                var jumpTo by remember(row.id) { mutableStateOf<String?>(null) }
                 Column {
                     Text(row.title, style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
                     RowBringIntoView(ContentStart) { LazyRow(
@@ -326,11 +323,18 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         items(rowItems, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { item ->
+                            val itemKey = "${item.mediaType}:${item.id}"
+                            val jump = remember { FocusRequester() }
+                            if (jumpTo == itemKey) LaunchedEffect(itemKey) {
+                                withFrameNanos { }
+                                runCatching { jump.requestFocus() }
+                                jumpTo = null
+                            }
                             PosterCard(
                                 item,
                                 onClick = { onItem(item) },
                                 onLongClick = { posterMenuFor = item },
-                                modifier = Modifier.onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
+                                modifier = Modifier.focusRequester(jump).onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
                                     shell, state.focus, "p:${row.id}:${item.mediaType}:${item.id}",
                                     // no banner, nothing to continue and an empty list: the very first poster is the default element
                                     default = firstKey == null && row == allRows.first() && item == rowItems.first(),
@@ -340,9 +344,23 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                 typeBadge = row.id == "trending" || row.id.startsWith("foryou") || row.id.startsWith("because"),
                             )
                         }
-                        if (row.list.loading) {
+                        if (!row.list.endReached) {
                             item(key = "more", contentType = "more") {
-                                Box(Modifier.width(140.dp).height(210.dp), Alignment.Center) { Spinner(size = 22.dp, color = Ink.TextSecondary) }
+                                LoadMoreTile(
+                                    loading = row.list.loading,
+                                    failed = row.list.error != null,
+                                    onClick = {
+                                        scope.launch {
+                                            val before = row.list.items.mapTo(HashSet()) { "${it.mediaType}:${it.id}" }
+                                            if (row.list.loadNext()) {
+                                                jumpTo = row.list.items
+                                                    .firstOrNull { "${it.mediaType}:${it.id}" !in before && TasteLogic.key(it) !in hidden }
+                                                    ?.let { "${it.mediaType}:${it.id}" }
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.rememberFocus(shell, state.focus, "more:${row.id}"),
+                                )
                             }
                         }
                     } }
@@ -473,12 +491,17 @@ private fun HeroBanner(item: Movie, shell: ShellState, mem: FocusMemory, onItem:
  * a row does not flicker.
  */
 @Composable
-private fun HomePreview(target: Movie?) {
+internal fun HomePreview(
+    target: Movie?,
+    height: androidx.compose.ui.unit.Dp = PreviewHeight,
+    /** Small caption above the logo (e.g. "FILMY" on the Movies tab). */
+    label: String? = null,
+) {
     var shown by remember { mutableStateOf(target) }
     LaunchedEffect(target) {
         if (shown == null) shown = target else { delay(PREVIEW_DELAY_MS); shown = target }
     }
-    Box(Modifier.fillMaxWidth().height(PreviewHeight)) {
+    Box(Modifier.fillMaxWidth().height(height)) {
         androidx.compose.animation.Crossfade(shown, animationSpec = androidx.compose.animation.core.tween(260), label = "preview") { m ->
             if (m == null) return@Crossfade
             Box(Modifier.fillMaxSize()) {
@@ -495,12 +518,16 @@ private fun HomePreview(target: Movie?) {
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Ink.Base)))
                 }
                 Column(Modifier.align(Alignment.CenterStart).padding(start = ContentStart).width(560.dp)) {
+                    if (label != null) {
+                        Text(label, style = Typo.Overline.copy(color = Ink.Accent))
+                        Spacer(Modifier.height(8.dp))
+                    }
                     TitleLogo(m, Typo.Title.copy(fontSize = 32.sp), maxLines = 1, maxWidth = 400.dp, maxHeight = 80.dp)
                     Spacer(Modifier.height(6.dp))
                     MetaLine(m.year, m.rating, if (m.isTv) "Serial" else "Film")
                     if (m.overview.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
-                        Text(m.overview, style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Text(m.overview, style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp), maxLines = if (height < 240.dp) 2 else 3, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -517,4 +544,31 @@ private const val PREVIEW_DELAY_MS = 260L
 /** Work that can wait until the first Home content is on screen (update check, launcher "Play Next" sync). */
 object StartupGate {
     val homeReady = kotlinx.coroutines.CompletableDeferred<Unit>()
+}
+
+/** While the catalog loads: the shape of the home screen (preview strip, two rows of posters) gently pulsing. */
+@Composable
+private fun HomeSkeleton() {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().height(PreviewHeight)) {
+            Column(Modifier.align(Alignment.CenterStart).padding(start = ContentStart)) {
+                SkeletonBox(Modifier.width(320.dp).height(56.dp), radius = 12.dp)
+                Spacer(Modifier.height(14.dp))
+                SkeletonBox(Modifier.width(180.dp).height(14.dp), radius = 6.dp)
+                Spacer(Modifier.height(12.dp))
+                SkeletonBox(Modifier.width(520.dp).height(12.dp), radius = 6.dp)
+                Spacer(Modifier.height(8.dp))
+                SkeletonBox(Modifier.width(460.dp).height(12.dp), radius = 6.dp)
+            }
+        }
+        repeat(2) {
+            Column(Modifier.padding(start = ContentStart, top = 6.dp, bottom = 18.dp)) {
+                SkeletonBox(Modifier.width(200.dp).height(20.dp), radius = 6.dp)
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    repeat(9) { SkeletonBox(Modifier.width(140.dp).height(210.dp)) }
+                }
+            }
+        }
+    }
 }

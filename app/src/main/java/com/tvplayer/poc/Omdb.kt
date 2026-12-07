@@ -8,6 +8,7 @@ import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
 /** IMDb / Rotten Tomatoes / Metacritic scores from OMDb; every field is null when OMDb does not know it. */
+@androidx.compose.runtime.Immutable
 data class ExternalRatings(val imdb: String?, val rottenTomatoes: String?, val metacritic: String?) {
     val isEmpty get() = imdb == null && rottenTomatoes == null && metacritic == null
 }
@@ -34,26 +35,56 @@ internal object OmdbParse {
             metacritic = mc ?: o.optString("Metascore").value(),
         )
     }
+
+    /** Scores kept on disk this long; after that they are asked for again (they change slowly). */
+    const val DISK_TTL_MS = 7L * 24 * 60 * 60 * 1000
+
+    /** One disk-cache entry: the scores plus when they were fetched. */
+    fun encode(r: ExternalRatings, savedAt: Long): String = JSONObject()
+        .put("t", savedAt)
+        .apply { r.imdb?.let { put("i", it) }; r.rottenTomatoes?.let { put("r", it) }; r.metacritic?.let { put("m", it) } }
+        .toString()
+
+    /** The scores of a disk-cache entry, or null when it is unreadable or older than [DISK_TTL_MS]. */
+    fun decode(s: String?, now: Long): ExternalRatings? {
+        val o = runCatching { JSONObject(s ?: return null) }.getOrNull() ?: return null
+        val t = o.optLong("t", -1)
+        if (t < 0 || now - t > DISK_TTL_MS || now < t) return null
+        return ExternalRatings(o.optString("i").value(), o.optString("r").value(), o.optString("m").value())
+    }
 }
 
 /**
  * OMDb (free key from omdbapi.com, `OMDB_KEY` in local.properties). Without a key nothing is requested and the
- * details screen simply shows TMDb's score. Results are kept for the session (the free tier allows 1000 requests a day).
+ * details screen simply shows TMDb's score. Results are kept in memory and on disk for a week (SharedPreferences
+ * `cineo_omdb`), so a title opened again shows its scores at once and the free tier (1000 requests a day) lasts.
  */
 object Omdb {
     private val cache = ConcurrentHashMap<String, ExternalRatings>()
+    private var disk: android.content.SharedPreferences? = null
+    private const val DISK_MAX = 2_000
 
     val enabled get() = BuildConfig.OMDB_KEY.isNotBlank()
+
+    fun init(context: android.content.Context) {
+        if (disk != null) return
+        val p = context.getSharedPreferences("cineo_omdb", android.content.Context.MODE_PRIVATE).also { disk = it }
+        if (p.all.size > DISK_MAX) p.edit().clear().apply() // keep it small; it simply refills
+    }
 
     suspend fun ratings(imdbId: String): ExternalRatings? {
         if (!enabled || !imdbId.startsWith("tt")) return null
         cache[imdbId]?.let { return it }
         return withContext(Dispatchers.IO) {
+            OmdbParse.decode(disk?.getString(imdbId, null), System.currentTimeMillis())?.let { cache[imdbId] = it; return@withContext it }
             try {
                 val url = "https://www.omdbapi.com/?i=$imdbId&apikey=${BuildConfig.OMDB_KEY}"
                 Net.tmdb.newCall(Request.Builder().url(url).build()).execute().use { r ->
                     if (!r.isSuccessful) return@withContext null
-                    OmdbParse.ratings(JSONObject(r.body.string()))?.also { cache[imdbId] = it }
+                    OmdbParse.ratings(JSONObject(r.body.string()))?.also {
+                        cache[imdbId] = it
+                        disk?.edit()?.putString(imdbId, OmdbParse.encode(it, System.currentTimeMillis()))?.apply()
+                    }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
