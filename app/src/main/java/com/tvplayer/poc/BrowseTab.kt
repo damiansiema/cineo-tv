@@ -1,5 +1,6 @@
 package com.tvplayer.poc
 
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,9 +98,12 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(start = ContentStart, end = 40.dp, top = 28.dp)) {
-        Text(title, style = Typo.Title)
-        Spacer(Modifier.height(14.dp))
+    // the poster under focus is shown on top (logo, year, score, overview), like on the home screen
+    var preview by remember(state) { mutableStateOf<Movie?>(null) }
+    LaunchedEffect(state.selected, state.filters) { preview = null } // another category: start from its first title
+    Column(Modifier.fillMaxSize()) {
+    HomePreview(preview ?: state.current.items.firstOrNull(), height = 210.dp, label = title.uppercase())
+    Column(Modifier.fillMaxSize().padding(start = ContentStart, end = 40.dp)) {
         LazyRow(
             state = state.chipsState,
             overscrollEffect = null,
@@ -138,6 +142,7 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
             }
             items.isNotEmpty() -> PosterGrid(
                 shell, state.focus, state.gridState, state.gridKey, items, onItem, paged = list,
+                onFocused = { preview = it },
             )
             list.error != null -> Column {
                 Text("Nie udało się pobrać kategorii", style = Typo.Headline)
@@ -148,6 +153,7 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
             }
             else -> SkeletonGrid()
         }
+    }
     }
 }
 
@@ -205,6 +211,8 @@ fun PosterGrid(
     typeBadge: Boolean = false,
     /** When set, the next page is loaded as the grid nears its end, with a spinner / retry row at the bottom. */
     paged: PagedList? = null,
+    /** Told which poster has the focus (the preview strip on top of the Movies / Series tabs). */
+    onFocused: ((Movie) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     if (paged != null) LoadMoreEffect(gridState, paged, extraItems = 1)
@@ -222,7 +230,9 @@ fun PosterGrid(
                 item,
                 onClick = { onItem(item) },
                 // a grid is only a restore target (the chip bar / search field is the entry element)
-                modifier = Modifier.rememberFocus(shell, mem, "$keyPrefix:${item.mediaType}:${item.id}"),
+                modifier = Modifier
+                    .let { m -> if (onFocused == null) m else m.onFocusChanged { if (it.hasFocus) onFocused(item) } }
+                    .rememberFocus(shell, mem, "$keyPrefix:${item.mediaType}:${item.id}"),
                 width = null,
                 typeBadge = typeBadge,
             )

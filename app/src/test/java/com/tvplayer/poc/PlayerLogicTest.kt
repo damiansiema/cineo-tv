@@ -123,6 +123,28 @@ class OmdbParseTest {
     @Test fun errorResponseIsNull() {
         assertNull(OmdbParse.ratings(JSONObject("""{"Response":"False","Error":"Invalid API key!"}""")))
     }
+
+    @Test fun diskEntryRoundTrip() {
+        val r = ExternalRatings("8.0", "93%", "74")
+        assertEquals(r, OmdbParse.decode(OmdbParse.encode(r, 1_000L), 2_000L))
+        val partial = ExternalRatings("7.1", null, null)
+        assertEquals(partial, OmdbParse.decode(OmdbParse.encode(partial, 1_000L), 2_000L))
+    }
+
+    @Test fun diskEntryExpiresAfterAWeek() {
+        val r = ExternalRatings("8.0", null, null)
+        val saved = 1_000_000L
+        assertEquals(r, OmdbParse.decode(OmdbParse.encode(r, saved), saved + OmdbParse.DISK_TTL_MS))
+        assertNull(OmdbParse.decode(OmdbParse.encode(r, saved), saved + OmdbParse.DISK_TTL_MS + 1))
+        assertNull(OmdbParse.decode(OmdbParse.encode(r, saved), saved - 1)) // clock went back: ask again
+    }
+
+    @Test fun brokenDiskEntryIsIgnored() {
+        assertNull(OmdbParse.decode(null, 0L))
+        assertNull(OmdbParse.decode("", 0L))
+        assertNull(OmdbParse.decode("not json", 0L))
+        assertNull(OmdbParse.decode("""{"i":"8.0"}""", 0L)) // no time
+    }
 }
 
 class RatingsLogicTest {

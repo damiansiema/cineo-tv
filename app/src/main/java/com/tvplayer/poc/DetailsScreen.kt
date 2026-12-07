@@ -104,20 +104,23 @@ fun DetailsScreen(
     BackHandler(onBack = onBack)
     LaunchedEffect(Unit) { PythonRuntime.prewarm() } // the user is likely heading for the sources: start Python quietly now
     var full by remember { mutableStateOf(movie) }
-    LaunchedEffect(movie.id) {
-        runCatching { Tmdb.details(movie) }
-            .onSuccess {
-                full = it
-                Log.d(PythonBridge.TAG, "DetailsScreen: tmdb_id=${it.id} type=${it.mediaType} imdb_id='${it.imdbId}' original_title='${it.originalTitle}' seasons=${it.seasons.size}")
-                if (it.imdbId.isBlank()) Log.w(PythonBridge.TAG, "DetailsScreen: TMDb returned EMPTY imdb_id for tmdb_id=${it.id}")
-            }
-            .onFailure { Log.w(PythonBridge.TAG, "DetailsScreen: TMDb details failed for tmdb_id=${movie.id}", it) }
-    }
     var extras by remember { mutableStateOf<Tmdb.Extras?>(null) }
     LaunchedEffect(movie.id) {
-        runCatching { Tmdb.extras(movie) }
-            .onSuccess { extras = it }
+        // one TMDb request for everything on this screen; if it fails, the two separate ones as before
+        val both = try { Tmdb.detailsAndExtras(movie) } catch (e: CancellationException) { throw e } catch (t: Throwable) {
+            Log.w(PythonBridge.TAG, "DetailsScreen: combined TMDb request failed for tmdb_id=${movie.id}, trying separately", t); null
+        }
+        val details = both?.first ?: runCatching { Tmdb.details(movie) }
+            .onFailure { if (it is CancellationException) throw it else Log.w(PythonBridge.TAG, "DetailsScreen: TMDb details failed for tmdb_id=${movie.id}", it) }
+            .getOrNull()
+        if (details != null) {
+            full = details
+            Log.d(PythonBridge.TAG, "DetailsScreen: tmdb_id=${details.id} type=${details.mediaType} imdb_id='${details.imdbId}' original_title='${details.originalTitle}' seasons=${details.seasons.size}")
+            if (details.imdbId.isBlank()) Log.w(PythonBridge.TAG, "DetailsScreen: TMDb returned EMPTY imdb_id for tmdb_id=${details.id}")
+        }
+        extras = both?.second ?: runCatching { Tmdb.extras(movie) }
             .onFailure { if (it is CancellationException) throw it else Log.w(PythonBridge.TAG, "DetailsScreen: extras failed", it) }
+            .getOrNull()
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

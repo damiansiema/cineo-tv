@@ -1,5 +1,7 @@
 package com.tvplayer.poc
 
+import com.tvplayer.poc.ui.liquidGlass
+import com.tvplayer.poc.ui.SkeletonBox
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -188,7 +190,7 @@ fun SourcesScreen(
         // transient state banners (resolve in progress / resolve failed)
         resolving?.let {
             Row(
-                Modifier.fillMaxWidth().background(Ink.Surface, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(14.dp),
+                Modifier.fillMaxWidth().liquidGlass(androidx.compose.foundation.shape.RoundedCornerShape(16.dp), baseAlpha = 0.9f).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Spinner(size = 22.dp)
@@ -208,10 +210,18 @@ fun SourcesScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(holder.failure!!.lines().take(4).joinToString("\n"), style = Typo.Caption, maxLines = 6)
             }
-            searching -> Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spinner(size = 28.dp)
-                Spacer(Modifier.width(14.dp))
-                PulseText("Szukanie źródeł…")
+            searching -> Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spinner(size = 24.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Szukanie źródeł…", style = Typo.Label.copy(color = Ink.TextSecondary))
+                }
+                Spacer(Modifier.height(16.dp))
+                // the shape of the list that is coming (rows pulse until the sources arrive)
+                repeat(4) { i ->
+                    SkeletonBox(Modifier.fillMaxWidth(if (i % 2 == 0) 0.62f else 0.54f).height(62.dp), radius = 16.dp)
+                    Spacer(Modifier.height(10.dp))
+                }
             }
             else -> Row(Modifier.weight(1f).fillMaxWidth()) {
                 val res = r!!

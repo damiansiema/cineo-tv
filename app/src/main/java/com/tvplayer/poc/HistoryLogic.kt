@@ -3,6 +3,7 @@ package com.tvplayer.poc
 import org.json.JSONObject
 
 /** What is being played: the catalog item plus (for series) the chosen season/episode. */
+@androidx.compose.runtime.Immutable
 data class PlaybackInfo(val movie: Movie, val season: Int?, val episode: Int?) {
     /** Player heading: "Incepcja" or "Mentalista S1E1". */
     val heading: String
@@ -13,6 +14,7 @@ data class PlaybackInfo(val movie: Movie, val season: Int?, val episode: Int?) {
  * One "continue watching" entry. A series has exactly one entry: the episode being watched, or - once that one is
  * finished - the next aired episode ([upNext]). A finished movie is replaced by its next released part ([upNext]).
  */
+@androidx.compose.runtime.Immutable
 data class WatchEntry(
     val tmdbId: Int,
     val mediaType: String, // "movie" | "tv"

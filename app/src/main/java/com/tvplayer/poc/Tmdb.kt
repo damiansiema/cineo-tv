@@ -10,8 +10,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 
+@androidx.compose.runtime.Immutable
 data class SeasonInfo(val number: Int, val name: String, val episodeCount: Int)
 
+@androidx.compose.runtime.Immutable
 data class Episode(
     val number: Int,
     val name: String,
@@ -24,6 +26,7 @@ data class Episode(
 }
 
 /** A catalog item: a movie or a TV series (`mediaType` = "movie" | "tv"). */
+@androidx.compose.runtime.Immutable
 data class Movie(
     val id: Int,
     val title: String,
@@ -126,8 +129,14 @@ object Tmdb {
 
     /** Movie: original_title + imdb_id. TV: original_name + imdb_id (external_ids) + seasons. */
     suspend fun details(item: Movie): Movie {
+        // already fetched by the details screen (one combined request): no second trip to TMDb
+        cachedFull(item)?.let { return parseDetails(item, it) }
+        val type = if (item.isTv) "tv" else "movie"
+        return parseDetails(item, get("$type/${item.id}?language=pl-PL&append_to_response=external_ids"))
+    }
+
+    private fun parseDetails(item: Movie, o: JSONObject): Movie {
         if (item.isTv) {
-            val o = get("tv/${item.id}?language=pl-PL&append_to_response=external_ids")
             val imdb = o.optJSONObject("external_ids")?.optString("imdb_id").clean() ?: o.optString("imdb_id").clean() ?: ""
             val arr = o.optJSONArray("seasons")
             val seasons = if (arr == null) emptyList() else List(arr.length()) { i ->
@@ -142,7 +151,6 @@ object Tmdb {
                 status = o.optString("status"),
             )
         }
-        val o = get("movie/${item.id}?language=pl-PL&append_to_response=external_ids")
         val imdb = o.optString("imdb_id").clean()
             ?: o.optJSONObject("external_ids")?.optString("imdb_id").clean()
             ?: ""
@@ -150,6 +158,23 @@ object Tmdb {
             originalTitle = o.optString("original_title", item.title), imdbId = imdb,
             releaseDate = o.optString("release_date").ifBlank { item.releaseDate }, status = o.optString("status"),
         )
+    }
+
+    /** The last few full answers (details + cast + videos + recommendations), so the sources screen gets imdb_id at once. */
+    private val fullCache = object : LinkedHashMap<String, JSONObject>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, JSONObject>?) = size > FULL_CACHE_SIZE
+    }
+    private const val FULL_CACHE_SIZE = 20
+
+    private fun fullKey(item: Movie) = "${item.mediaType}:${item.id}"
+    private fun cachedFull(item: Movie): JSONObject? = synchronized(fullCache) { fullCache[fullKey(item)] }
+
+    /** The details screen's data in ONE request (before: two). [details] reuses it afterwards. */
+    suspend fun detailsAndExtras(item: Movie): Pair<Movie, Extras> {
+        val type = if (item.isTv) "tv" else "movie"
+        val o = get("$type/${item.id}?language=pl-PL&append_to_response=external_ids,credits,videos,recommendations&include_video_language=pl,en")
+        synchronized(fullCache) { fullCache[fullKey(item)] = o }
+        return parseDetails(item, o) to parseExtras(item, o)
     }
 
     /** The next aired episode after S[season]E[episode], or null when the user is up to date (see [TmdbParse.nextEpisode]). */
@@ -164,11 +189,16 @@ object Tmdb {
     }
 
     /** What the details screen shows under the main info: cast, a YouTube trailer and similar titles. */
+    @androidx.compose.runtime.Immutable
     data class Extras(val cast: List<CastMember>, val trailerKey: String?, val similar: List<Movie>)
 
     suspend fun extras(item: Movie): Extras {
         val type = if (item.isTv) "tv" else "movie"
-        val o = get("$type/${item.id}?language=pl-PL&append_to_response=credits,videos,recommendations&include_video_language=pl,en")
+        return parseExtras(item, get("$type/${item.id}?language=pl-PL&append_to_response=credits,videos,recommendations&include_video_language=pl,en"))
+    }
+
+    private suspend fun parseExtras(item: Movie, o: JSONObject): Extras {
+        val type = if (item.isTv) "tv" else "movie"
         var similar = o.optJSONObject("recommendations")?.optJSONArray("results")?.let { TmdbParse.items(it, type) }.orEmpty()
         if (similar.isEmpty()) similar = runCatching { page("$type/${item.id}/similar?language=pl-PL", 1).items }.getOrDefault(emptyList())
         return Extras(TmdbParse.cast(o.optJSONObject("credits")), TmdbParse.trailerKey(o.optJSONObject("videos")), similar)

@@ -1,5 +1,6 @@
 package com.tvplayer.poc
 
+import com.tvplayer.poc.ui.SkeletonBox
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -176,7 +177,12 @@ fun ProvidersScreen(
                     style = Typo.BodySecondary,
                 )
             }
-        } else if (list == null) PulseText("Ładowanie…") else LazyColumn(
+        } else if (list == null) Column(Modifier.fillMaxWidth().padding(6.dp)) {
+            repeat(3) {
+                SkeletonBox(Modifier.fillMaxWidth().height(72.dp), radius = 16.dp)
+                Spacer(Modifier.height(8.dp))
+            }
+        } else LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 6.dp, horizontal = 6.dp),
