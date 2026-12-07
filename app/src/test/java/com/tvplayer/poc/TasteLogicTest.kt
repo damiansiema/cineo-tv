@@ -16,25 +16,15 @@ class TasteLogicTest {
         assertEquals(-1, all.first().value)
     }
 
-    @Test fun clearingRatingWithoutNoteRemovesEntry() {
+    @Test fun clearingRatingRemovesEntry() {
         val all = TasteLogic.rate(TasteLogic.rate(emptyList(), m(1), 1, 1), m(1), 0, 2)
         assertTrue(all.isEmpty())
     }
 
-    @Test fun noteKeepsRatingAndSurvivesClearingRating() {
-        var all = TasteLogic.rate(emptyList(), m(1), 1, 1)
-        all = TasteLogic.note(all, m(1), "  z dziećmi  ", 2)
-        assertEquals(1, all.single().value)
-        assertEquals("z dziećmi", all.single().note)
-        all = TasteLogic.rate(all, m(1), 0, 3)
-        assertEquals("z dziećmi", all.single().note) // only the thumbs were cleared
-        all = TasteLogic.note(all, m(1), "", 4)
-        assertTrue(all.isEmpty())
-    }
-
-    @Test fun noteIsCapped() {
-        val all = TasteLogic.note(emptyList(), m(1), "x".repeat(500), 1)
-        assertEquals(TasteLogic.MAX_NOTE, all.single().note.length)
+    @Test fun oldNoteOnlyEntriesAreDroppedOnLoad() {
+        val old = """{"ratings":[{"movie":${TmdbParse.movieToJson(m(3))},"value":0,"note":"x","updatedAt":1},
+            {"movie":${TmdbParse.movieToJson(m(4))},"value":1,"note":"y","updatedAt":2}]}"""
+        assertEquals(listOf("movie:4"), TasteLogic.fromJson(old).ratings.map { it.key })
     }
 
     @Test fun movieAndSeriesWithSameIdAreDifferent() {
@@ -73,9 +63,9 @@ class TasteLogicTest {
 
     @Test fun jsonRoundTrip() {
         var all = TasteLogic.rate(emptyList(), m(1, "tv"), 1, 5)
-        all = TasteLogic.note(all, m(2), "notatka", 6)
+        all = TasteLogic.rate(all, m(2), -1, 6)
         val back = TasteLogic.fromJson(TasteLogic.toJson(all, m(7)))
-        assertEquals(all.map { it.key to it.value to it.note }, back.ratings.map { it.key to it.value to it.note })
+        assertEquals(all.map { it.key to it.value }, back.ratings.map { it.key to it.value })
         assertEquals(7, back.lastFinished?.id)
         assertNull(TasteLogic.fromJson(TasteLogic.toJson(emptyList(), null)).lastFinished)
     }

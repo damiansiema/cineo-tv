@@ -160,15 +160,38 @@ fun LiquidButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
 
 /** Slim secondary button ("Szukaj ponownie"). */
 @Composable
-fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun GlassButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: UiIcon? = null,
+    iconFilled: Boolean = false,
+    /** A second small icon after the text (e.g. "has a note"). */
+    trailingIcon: UiIcon? = null,
+    /** Switched on (on my list, rated): orange, also while focused. */
+    active: Boolean = false,
+) {
     LiquidPill(
         onClick = onClick,
         modifier = modifier,
-        restFill = Color.White.copy(alpha = 0.07f),
-        restContent = Color.White,
+        restFill = if (active) Ink.Accent else Color.White.copy(alpha = 0.07f),
+        restContent = if (active) Color(0xFF0A0B0F) else Color.White,
+        focusedFill = if (active) Ink.AccentSoft else Color.White,
         focusedScale = 1.04f,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-    ) { c -> Text(text, color = c, style = Typo.Label.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1) }
+    ) { c ->
+        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                UiIconView(icon, c, size = 17.dp, filled = iconFilled)
+                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+            }
+            Text(text, color = c, style = Typo.Label.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+            if (trailingIcon != null) {
+                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                UiIconView(trailingIcon, c.copy(alpha = 0.8f), size = 15.dp)
+            }
+        }
+    }
 }
 
 /**

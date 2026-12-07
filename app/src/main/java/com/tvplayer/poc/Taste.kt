@@ -41,9 +41,6 @@ object Taste {
     @Synchronized
     fun rate(m: Movie, value: Int) { ratings = TasteLogic.rate(ratings, m, value, System.currentTimeMillis()); persist() }
 
-    @Synchronized
-    fun note(m: Movie, text: String) { ratings = TasteLogic.note(ratings, m, text, System.currentTimeMillis()); persist() }
-
     /** Called when a movie / episode is watched to the end (or marked as watched). */
     @Synchronized
     fun noteFinished(m: Movie) {
@@ -67,7 +64,7 @@ object Taste {
     }
 }
 
-/** Small settings: the home screen's genre rows and recent searches (SharedPreferences, observable). */
+/** Small settings: the home screen's genre rows and banner, recent searches, the picture mode (SharedPreferences, observable). */
 object Prefs {
     private var prefs: SharedPreferences? = null
 
@@ -78,6 +75,12 @@ object Prefs {
     /** The player's picture mode (remembered for all videos). */
     var aspect by mutableStateOf(AspectMode.DEFAULT)
         private set
+    /** The big "Polecane" banner on top of Home (off by default: more rows visible at once). */
+    var showHero by mutableStateOf(false)
+        private set
+    /** Slow movement of the background still on the details screen (can be switched off on weaker TVs). */
+    var motion by mutableStateOf(true)
+        private set
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -85,6 +88,8 @@ object Prefs {
         homeGenres = HomeGenres.parse(p.getString("home_genres", null))
         recentSearches = RecentSearches.parse(p.getString("recent_searches", null))
         aspect = AspectMode.parse(p.getString("aspect_mode", null))
+        showHero = p.getBoolean("home_hero", false)
+        motion = p.getBoolean("bg_motion", true)
     }
 
     fun toggleGenre(key: String) {
@@ -100,6 +105,16 @@ object Prefs {
     fun chooseAspect(mode: AspectMode) {
         aspect = mode
         prefs?.edit()?.putString("aspect_mode", mode.name)?.apply()
+    }
+
+    fun toggleHero() {
+        showHero = !showHero
+        prefs?.edit()?.putBoolean("home_hero", showHero)?.apply()
+    }
+
+    fun toggleMotion() {
+        motion = !motion
+        prefs?.edit()?.putBoolean("bg_motion", motion)?.apply()
     }
 
     fun clearSearches() {

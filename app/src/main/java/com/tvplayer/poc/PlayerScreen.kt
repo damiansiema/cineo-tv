@@ -681,7 +681,7 @@ private fun PauseScreen(info: PlaybackInfo, details: PauseInfo?, positionMs: Lon
         Column(Modifier.align(Alignment.CenterStart).padding(start = 72.dp, end = 72.dp).width(640.dp)) {
             Text("WSTRZYMANO", style = Typo.Overline)
             Spacer(Modifier.height(10.dp))
-            Text(info.movie.title, style = Typo.LargeTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            TitleLogo(info.movie, Typo.LargeTitle, maxWidth = 460.dp, maxHeight = 130.dp)
             if (info.movie.isTv && info.season != null && info.episode != null) {
                 Spacer(Modifier.height(6.dp))
                 val name = details?.episodeName?.takeIf { it.isNotBlank() }

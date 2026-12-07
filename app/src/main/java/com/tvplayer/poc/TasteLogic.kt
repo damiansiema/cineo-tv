@@ -3,32 +3,30 @@ package com.tvplayer.poc
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The user's own opinion of a title: thumbs up (+1), thumbs down (-1) or none (0), plus a short note. */
-data class Rating(val movie: Movie, val value: Int, val note: String, val updatedAt: Long) {
+/** The user's own opinion of a title: thumbs up (+1) or thumbs down (-1). */
+data class Rating(val movie: Movie, val value: Int, val updatedAt: Long) {
     val key get() = TasteLogic.key(movie)
     val liked get() = value > 0
     val disliked get() = value < 0
 
     fun toJson() = JSONObject().apply {
-        put("movie", TmdbParse.movieToJson(movie)); put("value", value); put("note", note); put("updatedAt", updatedAt)
+        put("movie", TmdbParse.movieToJson(movie)); put("value", value); put("updatedAt", updatedAt)
     }
 
     companion object {
         fun fromJson(o: JSONObject) = Rating(
             TmdbParse.movieFromJson(o.getJSONObject("movie")),
             o.optInt("value").coerceIn(-1, 1),
-            o.optString("note"),
             o.optLong("updatedAt"),
         )
     }
 }
 
 /**
- * Pure logic behind ratings, notes and "Polecane dla Ciebie" (no Android, covered by JVM tests). [Taste] keeps the
+ * Pure logic behind ratings and "Polecane dla Ciebie" (no Android, covered by JVM tests). [Taste] keeps the
  * state and the file.
  */
 internal object TasteLogic {
-    const val MAX_NOTE = 200
     /** How many of the most recent liked / disliked titles feed the recommendations. */
     const val SEED_LIKED = 4
     const val SEED_DISLIKED = 3
@@ -36,21 +34,11 @@ internal object TasteLogic {
 
     fun key(m: Movie) = "${m.mediaType}:${m.id}"
 
-    /** Sets the thumbs value (-1/0/+1); an entry with neither a rating nor a note is dropped. Newest first. */
+    /** Sets the thumbs value (-1/0/+1); 0 removes the entry. Newest first. */
     fun rate(all: List<Rating>, movie: Movie, value: Int, now: Long): List<Rating> {
-        val old = all.firstOrNull { it.key == key(movie) }
-        return upsert(all, Rating(slim(movie), value.coerceIn(-1, 1), old?.note.orEmpty(), now))
-    }
-
-    /** Sets the note (trimmed, at most [MAX_NOTE] characters); keeps the rating. */
-    fun note(all: List<Rating>, movie: Movie, note: String, now: Long): List<Rating> {
-        val old = all.firstOrNull { it.key == key(movie) }
-        return upsert(all, Rating(slim(movie), old?.value ?: 0, note.trim().take(MAX_NOTE), now))
-    }
-
-    private fun upsert(all: List<Rating>, r: Rating): List<Rating> {
-        val rest = all.filterNot { it.key == r.key }
-        return if (r.value == 0 && r.note.isBlank()) rest else listOf(r) + rest
+        val rest = all.filterNot { it.key == key(movie) }
+        val v = value.coerceIn(-1, 1)
+        return if (v == 0) rest else listOf(Rating(slim(movie), v, now)) + rest
     }
 
     /** What is stored: no per-session details (seasons are reloaded on the details screen). */
@@ -93,6 +81,7 @@ internal object TasteLogic {
         val o = JSONObject(text)
         val arr = o.optJSONArray("ratings") ?: JSONArray()
         val ratings = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { runCatching { Rating.fromJson(it) }.getOrNull() } }
+            .filter { it.value != 0 } // older files: entries that only had a note (notes are gone)
         val last = o.optJSONObject("lastFinished")?.let { runCatching { TmdbParse.movieFromJson(it) }.getOrNull() }
         return Stored(ratings, last)
     }

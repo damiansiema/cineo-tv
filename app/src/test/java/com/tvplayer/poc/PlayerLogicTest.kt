@@ -124,3 +124,21 @@ class OmdbParseTest {
         assertNull(OmdbParse.ratings(JSONObject("""{"Response":"False","Error":"Invalid API key!"}""")))
     }
 }
+
+class RatingsLogicTest {
+    @Test fun rottenTomatoesFreshFromSixty() {
+        assertTrue(RatingsLogic.rtFresh("60%"))
+        assertTrue(RatingsLogic.rtFresh(" 93 % "))
+        assertFalse(RatingsLogic.rtFresh("59%"))
+        assertFalse(RatingsLogic.rtFresh("N/A"))
+    }
+
+    @Test fun metacriticBands() {
+        assertEquals(2, RatingsLogic.metacriticLevel("61"))
+        assertEquals(1, RatingsLogic.metacriticLevel("60"))
+        assertEquals(1, RatingsLogic.metacriticLevel("40"))
+        assertEquals(0, RatingsLogic.metacriticLevel("39"))
+        assertEquals(2, RatingsLogic.metacriticLevel("74/100"))
+        assertEquals(1, RatingsLogic.metacriticLevel("?"))
+    }
+}

@@ -44,6 +44,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
@@ -74,7 +77,8 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 
-enum class ButtonKind { Primary, Secondary, Danger }
+/** [Active]: a switched-on toggle (rated, on my list) - stays orange also while focused, so the change is seen. */
+enum class ButtonKind { Primary, Secondary, Danger, Active }
 
 /** Pill button. Unfocused: quiet surface. Focused: inverted (white) + scale + strong border = unmistakable on a TV. */
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -86,12 +90,16 @@ fun TvButton(
     kind: ButtonKind = ButtonKind.Secondary,
     enabled: Boolean = true,
     compact: Boolean = false,
+    /** Optional line icon before the text (drawn in the button's current content colour). */
+    icon: UiIcon? = null,
+    iconFilled: Boolean = false,
 ) {
     val shape = RoundedCornerShape(50)
     val (bg, fg) = when (kind) {
         ButtonKind.Primary -> Ink.Accent to Color(0xFF0A0B0F)
         ButtonKind.Secondary -> Ink.SurfaceHigh to Ink.TextPrimary
         ButtonKind.Danger -> Ink.SurfaceHigh to Ink.Danger
+        ButtonKind.Active -> Ink.Accent to Color(0xFF0A0B0F)
     }
     Surface(
         onClick = onClick,
@@ -102,8 +110,8 @@ fun TvButton(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = bg,
             contentColor = fg,
-            focusedContainerColor = if (kind == ButtonKind.Danger) Ink.Danger else Color.White,
-            focusedContentColor = if (kind == ButtonKind.Danger) Color.White else Color.Black,
+            focusedContainerColor = when (kind) { ButtonKind.Danger -> Ink.Danger; ButtonKind.Active -> Ink.AccentSoft; else -> Color.White },
+            focusedContentColor = when (kind) { ButtonKind.Danger -> Color.White; else -> Color.Black },
             pressedContainerColor = Ink.TextSecondary,
             pressedContentColor = Color.Black,
             disabledContainerColor = Ink.Surface,
@@ -114,11 +122,20 @@ fun TvButton(
             focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = shape),
         ),
     ) {
-        Text(
-            text,
-            style = Typo.Label.copy(color = Color.Unspecified), // colour comes from the Surface (inverts on focus)
-            modifier = Modifier.padding(horizontal = if (compact) 18.dp else 28.dp, vertical = if (compact) 8.dp else 13.dp),
-        )
+        Row(
+            Modifier.padding(horizontal = if (compact) 18.dp else 28.dp, vertical = if (compact) 8.dp else 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (icon != null) {
+                UiIconView(icon, androidx.tv.material3.LocalContentColor.current, size = if (compact) 17.dp else 20.dp, filled = iconFilled)
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(
+                text,
+                style = Typo.Label.copy(color = Color.Unspecified), // colour comes from the Surface (inverts on focus)
+            )
+        }
     }
 }
 

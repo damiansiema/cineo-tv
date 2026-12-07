@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -201,11 +202,27 @@ fun MainShell(
         }
     }
 
+    val splash = remember { SplashAnim(played = !shell.splash) }
+    // the catalogue starts loading at once, under the start screen
+    LaunchedEffect(Unit) { if (shell.home.rows == null && shell.home.error == null) shell.home.load() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }; withFrameNanos { } // start the animation on a settled frame
+        splash.play()
+        splash.breathe { shell.splash } // Home not ready yet: keep the mark alive, only while the start screen is up
+    }
+    // Home is built only once the animation has played (nothing heavy runs on the main thread while it plays)
+    val contentReady = splash.done
+    LaunchedEffect(contentReady, shell.home.rows, shell.home.error) {
+        if (!shell.splash || !contentReady) return@LaunchedEffect
+        if (shell.home.rows == null && shell.home.error == null) return@LaunchedEffect
+        repeat(3) { withFrameNanos { } } // let Home compose and draw its first frames under the start screen
+        shell.splash = false
+    }
     Box(Modifier.fillMaxSize().background(Ink.Base)) {
         // ---- tab content (full width; each tab insets itself by ContentStart) ----
         val alpha = remember(shell.tab) { Animatable(0f) }
         LaunchedEffect(shell.tab) { alpha.animateTo(1f, tween(220)) }
-        Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }) {
+        if (contentReady) Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }) {
             when (shell.tab) {
                 Tab.HOME -> HomeTab(shell, shell.home, onItem, onContinue)
                 Tab.MOVIES -> BrowseTab(shell, shell.movies, "Filmy", onItem)
@@ -232,17 +249,82 @@ fun MainShell(
         // ---- floating navigation island (overlays the content when expanded) ----
         NavRail(shell, railRequesters, onEnterContent = { enterContent(it) }, modifier = Modifier.align(Alignment.CenterStart))
         // ---- start screen: flat #0D0F14 + the "C" mark, no text, no spinner; fades out once the catalogue is ready ----
-        LaunchedEffect(shell.home.rows, shell.home.error) {
-            if (shell.home.rows != null || shell.home.error != null) shell.splash = false
-        }
-        AnimatedVisibility(visible = shell.splash, enter = androidx.compose.animation.EnterTransition.None, exit = fadeOut(tween(350))) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF0D0F14)), contentAlignment = Alignment.Center) {
+        // ---- start screen ----
+        // The animation must not compete with building Home: the catalogue loads (network, background threads) while
+        // it plays, but Home is composed only after it (see `contentReady` above), still hidden under the start
+        // screen, which then fades out with a slight zoom.
+        AnimatedVisibility(
+            visible = shell.splash,
+            enter = androidx.compose.animation.EnterTransition.None,
+            exit = fadeOut(tween(SPLASH_FADE_MS)) + androidx.compose.animation.scaleOut(tween(SPLASH_FADE_MS), targetScale = 1.08f),
+        ) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF0A0B0F)), contentAlignment = Alignment.Center) {
+                // two thin orange rings ripple out from behind the mark and fade (the mark itself is never altered)
+                val ringColor = com.tvplayer.poc.ui.Ink.Accent
+                androidx.compose.foundation.Canvas(Modifier.size(420.dp)) {
+                    val base = 56.dp.toPx()
+                    for (ring in listOf(splash.ring1.value, splash.ring2.value)) {
+                        if (ring <= 0f || ring >= 1f) continue
+                        drawCircle(
+                            ringColor.copy(alpha = (1f - ring) * 0.55f),
+                            radius = base + ring * (size.minDimension / 2f - base),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx() * (1f - ring * 0.6f)),
+                        )
+                    }
+                }
                 androidx.compose.foundation.Image(
                     painter = androidx.compose.ui.res.painterResource(com.tvplayer.poc.R.drawable.ic_cineo_logo),
                     contentDescription = null,
-                    modifier = Modifier.size(104.dp),
+                    modifier = Modifier.size(104.dp).graphicsLayer {
+                        val p = splash.mark.value
+                        this.alpha = p.coerceIn(0f, 1f)
+                        val s = (0.6f + 0.4f * p) * splash.breath.value
+                        scaleX = s; scaleY = s
+                    },
                 )
             }
+        }
+    }
+}
+
+private const val SPLASH_RING1_DELAY_MS = 250L
+private const val SPLASH_RING2_DELAY_MS = 520L
+private const val SPLASH_RING_MS = 900
+private const val SPLASH_FADE_MS = 420
+
+/**
+ * The start screen's animation: the mark grows in with a soft spring, two rings ripple out from behind it, then it
+ * breathes gently until Home is ready. Only transforms of the unchanged logo image (no new artwork).
+ */
+@androidx.compose.runtime.Stable
+class SplashAnim(played: Boolean) {
+    val mark = androidx.compose.animation.core.Animatable(if (played) 1f else 0f)
+    val ring1 = androidx.compose.animation.core.Animatable(if (played) 1f else 0f)
+    val ring2 = androidx.compose.animation.core.Animatable(if (played) 1f else 0f)
+    val breath = androidx.compose.animation.core.Animatable(1f)
+    var done by mutableStateOf(played)
+
+    suspend fun play() {
+        if (done) return
+        coroutineScope {
+            launch { mark.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 160f)) }
+            launch {
+                delay(SPLASH_RING1_DELAY_MS)
+                ring1.animateTo(1f, tween(SPLASH_RING_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+            }
+            launch {
+                delay(SPLASH_RING2_DELAY_MS)
+                ring2.animateTo(1f, tween(SPLASH_RING_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+            }
+        }
+        done = true
+    }
+
+    /** While Home is still loading after the intro: a slow, small pulse of the mark. */
+    suspend fun breathe(whileShown: () -> Boolean) {
+        while (whileShown()) {
+            breath.animateTo(1.05f, tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            breath.animateTo(1f, tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing))
         }
     }
 }

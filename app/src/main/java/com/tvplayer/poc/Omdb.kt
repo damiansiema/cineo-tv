@@ -64,3 +64,21 @@ object Omdb {
         }
     }
 }
+
+/** How the outside scores are drawn (JVM-tested). */
+internal object RatingsLogic {
+    /** Rotten Tomatoes counts 60 % and more as "fresh" (tomato), less as "rotten" (green splat). */
+    const val RT_FRESH = 60
+
+    fun rtFresh(score: String): Boolean = (score.trim().removeSuffix("%").trim().toIntOrNull() ?: 0) >= RT_FRESH
+
+    /** Metacritic's bands: 0 = bad (0-39), 1 = mixed (40-60), 2 = good (61-100); unreadable counts as mixed. */
+    fun metacriticLevel(score: String): Int {
+        val n = score.trim().substringBefore('/').toIntOrNull() ?: return 1
+        return when {
+            n >= 61 -> 2
+            n >= 40 -> 1
+            else -> 0
+        }
+    }
+}

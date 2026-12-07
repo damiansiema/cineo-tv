@@ -32,3 +32,36 @@ class TmdbParseExtraTest {
         assertEquals("", p.overview)
     }
 }
+
+/** The title logo shown instead of the text title. */
+class TmdbLogoTest {
+    private fun logos(vararg l: String) = JSONObject("""{"logos":[${l.joinToString(",")}]}""")
+
+    @Test fun polishBeatsEnglishBeatsNoLanguage() {
+        val o = logos(
+            """{"file_path":"/none.png","iso_639_1":null,"vote_average":9}""",
+            """{"file_path":"/en.png","iso_639_1":"en","vote_average":8}""",
+            """{"file_path":"/pl.png","iso_639_1":"pl","vote_average":1}""",
+        )
+        assertEquals("/pl.png", TmdbParse.logoPath(o))
+    }
+
+    @Test fun bestVotedWithinLanguageAndSvgSkipped() {
+        val o = logos(
+            """{"file_path":"/en-low.png","iso_639_1":"en","vote_average":2}""",
+            """{"file_path":"/en-svg.svg","iso_639_1":"en","vote_average":10}""",
+            """{"file_path":"/en-high.png","iso_639_1":"en","vote_average":5}""",
+        )
+        assertEquals("/en-high.png", TmdbParse.logoPath(o))
+    }
+
+    @Test fun otherLanguagesOnlyMeansNoLogo() {
+        assertEquals(null, TmdbParse.logoPath(logos("""{"file_path":"/ja.png","iso_639_1":"ja","vote_average":9}""")))
+        assertEquals(null, TmdbParse.logoPath(JSONObject("{}")))
+        assertEquals(null, TmdbParse.logoPath(null))
+    }
+
+    @Test fun noLanguageUsedWhenNothingBetter() {
+        assertEquals("/x.png", TmdbParse.logoPath(logos("""{"file_path":"/x.png","iso_639_1":null}""")))
+    }
+}

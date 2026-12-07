@@ -50,21 +50,30 @@ object PythonRuntime {
             try { get() } catch (e: Throwable) { Log.w(PythonBridge.TAG, "PythonRuntime: prewarm failed", e) } finally { t.priority = old }
         }
     }
+
+    /**
+     * Starts Python right now on a background thread at normal priority: as early as the old synchronous start, but
+     * the main thread stays free, so the start screen draws and animates at once. Anything that needs Python meanwhile
+     * waits for this start on the mutex.
+     */
+    fun startNow() {
+        if (Python.isStarted()) return
+        scope.launch {
+            try { get() } catch (e: Throwable) { Log.w(PythonBridge.TAG, "PythonRuntime: start failed, retried on first use", e) }
+        }
+    }
 }
 
 /**
- * Starts Python together with the app, like PyApplication did before 1.2: the source search is ready the moment the
- * user picks a movie (also from "Kontynuuj oglądanie" or the launcher row). It costs a little at app start instead.
+ * Starts Python together with the app, like PyApplication did before 1.2 (the source search is ready the moment the
+ * user picks a movie, also from "Kontynuuj oglądanie" or the launcher row), but in the background instead of blocking
+ * the first frame.
  */
 class CineoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         PythonRuntime.init(this)
         Net.init(cacheDir)
-        try {
-            if (!Python.isStarted()) Python.start(AndroidPlatform(this))
-        } catch (t: Throwable) {
-            Log.w(PythonBridge.TAG, "CineoApp: Python start failed, retried on first use", t) // PythonRuntime.get() tries again
-        }
+        PythonRuntime.startNow()
     }
 }

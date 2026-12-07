@@ -17,6 +17,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -64,6 +72,8 @@ class SourcesHolder {
     var loadedToken: Int = -1
     /** The remembered source was tried once already (going back from the player shows the list, no second try). */
     var autoTried = false
+    /** The list already slid in once (coming back from the player it is simply there). */
+    var revealedToken: Int = -1
     val listState = LazyListState()
 }
 
@@ -149,12 +159,23 @@ fun SourcesScreen(
         play(src)
     }
 
-    Column(Modifier.fillMaxSize().background(Ink.Base).padding(horizontal = 56.dp, vertical = 32.dp)) {
+    Box(Modifier.fillMaxSize().background(Ink.Base)) {
+    // the film's still behind everything, darkened on the left where the list is
+    AsyncImage(
+        model = movie.backdropUrl,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.6f },
+    )
+    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Base, 0.45f to Ink.Base.copy(alpha = 0.90f), 1f to Ink.Base.copy(alpha = 0.25f))))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Ink.Base.copy(alpha = 0.85f))))
+    Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 32.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Wybierz źródło", style = Typo.Title)
+                TitleLogo(movie, Typo.Title, maxLines = 1, maxWidth = 340.dp, maxHeight = 64.dp)
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    if (season != null && episode != null) "${movie.title}  ·  Sezon $season, odcinek $episode" else movie.title,
+                    if (season != null && episode != null) "Wybierz źródło  ·  Sezon $season, odcinek $episode" else "Wybierz źródło",
                     style = Typo.BodySecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -221,6 +242,7 @@ fun SourcesScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -235,6 +257,7 @@ private fun SourceList(
     // subtitles computed once for the whole list: providers without own "#N" get
     // sequential per-provider numbers ("provider #1")
     val subtitles = remember(streams) { sourceSubtitles(streams) }
+    LaunchedEffect(streams) { delay(1_500); holder.revealedToken = holder.searchToken }
     LazyColumn(
         state = holder.listState,
         overscrollEffect = null,
@@ -247,6 +270,11 @@ private fun SourceList(
             LaunchedEffect(Unit) {
                 if (i == holder.focusIndex) { withFrameNanos { }; runCatching { fr.requestFocus() } }
             }
+            // first time the results arrive the cards slide up one after another
+            val reveal = remember { Animatable(if (holder.revealedToken == holder.searchToken) 1f else 0f) }
+            LaunchedEffect(Unit) {
+                if (reveal.value < 1f) { delay(minOf(i, 8) * 70L); reveal.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
+            }
             SourceRow(
                 src,
                 seriesNote = seriesNote,
@@ -254,7 +282,8 @@ private fun SourceList(
                 subtitleOverride = subtitles[i],
                 enabled = enabled,
                 onClick = { holder.focusIndex = i; onClick(src) },
-                modifier = Modifier.focusRequester(fr).onFocusChanged { if (it.isFocused) holder.focusIndex = i },
+                modifier = Modifier.focusRequester(fr).onFocusChanged { if (it.isFocused) holder.focusIndex = i }
+                    .graphicsLayer { alpha = reveal.value; translationY = (1f - reveal.value) * 28.dp.toPx() },
             )
         }
     }
