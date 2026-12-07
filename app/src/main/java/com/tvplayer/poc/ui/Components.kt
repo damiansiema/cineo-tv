@@ -1,5 +1,6 @@
 package com.tvplayer.poc.ui
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -115,7 +116,7 @@ fun TvButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier,
+        modifier = modifier.touchClick(enabled, onClick),
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         colors = ClickableSurfaceDefaults.colors(
@@ -155,6 +156,7 @@ fun TvButton(
  * Clickable card (posters, episodes). Plain `clickable(indication = null)` + our own drawing, so no platform ripple /
  * focus rectangle. Unfocused: a quiet 0.75 dp edge. Focused: a clear white rim and a slight spring scale - no glow.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TvCard(
     onClick: () -> Unit,
@@ -173,6 +175,7 @@ fun TvCard(
     val edgeBrush = remember { glassEdgeBrush(0.7f) }
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val longPress = remember { LongPress() }
+    val touch = com.tvplayer.poc.LocalMobile.current
     Box(
         modifier
             .onFocusChanged { focused = it.hasFocus || it.isFocused }
@@ -201,7 +204,17 @@ fun TvCard(
                         }
                     }
             }
-            .clickable(interactionSource = interaction, indication = null) { if (enabled) onClick() },
+            .let { m ->
+                // phone / tablet: a long touch opens the same menu as OK held on the remote
+                if (onLongClick != null && touch) {
+                    m.combinedClickable(
+                        interactionSource = interaction, indication = null,
+                        onLongClick = { if (enabled) onLongClick() },
+                    ) { if (enabled) onClick() }
+                } else {
+                    m.clickable(interactionSource = interaction, indication = null) { if (enabled) onClick() }
+                }
+            },
     ) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.tv.material3.LocalContentColor provides Ink.TextPrimary) {
             content()
@@ -247,6 +260,21 @@ fun Pill(text: String, tint: Color, modifier: Modifier = Modifier, minWidth: Dp 
     }
 }
 
+/**
+ * Phone / tablet: the TV library's clickable Surface reacts to the remote's OK only; a plain tap handler makes the
+ * same buttons work with the finger. A tap the Surface handles itself is consumed first, so it never fires twice.
+ */
+@Composable
+private fun Modifier.touchClick(enabled: Boolean, onClick: () -> Unit): Modifier =
+    if (com.tvplayer.poc.LocalMobile.current) {
+        this.clickable(
+            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            indication = null,
+            enabled = enabled,
+            onClick = onClick,
+        )
+    } else this
+
 /** Focusable on/off switch with a clearly visible focus ring (the stock tv Switch has almost none). */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -257,7 +285,7 @@ fun TvToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
     val thumbX by animateDpAsState(if (checked) 24.dp else 0.dp, tween(180), label = "thumb")
     Surface(
         onClick = { onCheckedChange(!checked) },
-        modifier = modifier.onFocusChanged { focused = it.hasFocus || it.isFocused },
+        modifier = modifier.onFocusChanged { focused = it.hasFocus || it.isFocused }.touchClick(true) { onCheckedChange(!checked) },
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
         colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),

@@ -1,5 +1,7 @@
 package com.tvplayer.poc
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -251,9 +253,11 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
             }
             if (history.isNotEmpty()) {
                 item(key = "continue", contentType = "row") {
+                    val firstCard = remember { FocusRequester() }
                     Column {
                         Text("Kontynuuj oglądanie", style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
                         RowBringIntoView(ContentStart) { LazyRow(
+                            modifier = Modifier.enterAtStart(state.rowState("continue"), firstCard),
                             state = state.rowState("continue"),
                             overscrollEffect = null,
                             contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = 12.dp, bottom = 12.dp),
@@ -264,7 +268,8 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                     e,
                                     onClick = { onContinue(e) },
                                     onLongClick = { menuFor = e },
-                                    modifier = Modifier.onFocusChanged { if (it.hasFocus) state.preview = e.toMovie() }.rememberFocus(
+                                    modifier = Modifier.atStart(e == history.first(), firstCard)
+                                        .onFocusChanged { if (it.hasFocus) state.preview = e.toMovie() }.rememberFocus(
                                         shell, state.focus, "c:${e.mediaType}:${e.tmdbId}",
                                         default = firstKey == "c:${e.mediaType}:${e.tmdbId}",
                                         requester = if (firstKey == "c:${e.mediaType}:${e.tmdbId}") shell.entry else null,
@@ -278,9 +283,11 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
             val myList = MyList.items
             if (myList.isNotEmpty()) {
                 item(key = "mylist", contentType = "row") {
+                    val firstCard = remember { FocusRequester() }
                     Column {
                         Text("Moja lista", style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
                         RowBringIntoView(ContentStart) { LazyRow(
+                            modifier = Modifier.enterAtStart(state.rowState("mylist"), firstCard),
                             state = state.rowState("mylist"),
                             overscrollEffect = null,
                             contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = 12.dp, bottom = 12.dp),
@@ -291,7 +298,8 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                     item,
                                     onClick = { onItem(item) },
                                     onLongClick = { posterMenuFor = item },
-                                    modifier = Modifier.onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
+                                    modifier = Modifier.atStart(item == myList.first(), firstCard)
+                                        .onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
                                         shell, state.focus, "l:${item.mediaType}:${item.id}",
                                         default = firstKey == "l:${item.mediaType}:${item.id}",
                                         requester = if (firstKey == "l:${item.mediaType}:${item.id}") shell.entry else null,
@@ -314,9 +322,11 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                 val rowItems = row.list.items.filter { TasteLogic.key(it) !in hidden }
                 // after "Załaduj więcej": the first newly loaded title takes the focus
                 var jumpTo by remember(row.id) { mutableStateOf<String?>(null) }
+                val firstCard = remember(row.id) { FocusRequester() }
                 Column {
                     Text(row.title, style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
                     RowBringIntoView(ContentStart) { LazyRow(
+                        modifier = Modifier.enterAtStart(state.rowState(row.id), firstCard),
                         state = state.rowState(row.id),
                         overscrollEffect = null,
                         contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = 12.dp, bottom = 12.dp),
@@ -334,7 +344,8 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                 item,
                                 onClick = { onItem(item) },
                                 onLongClick = { posterMenuFor = item },
-                                modifier = Modifier.focusRequester(jump).onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
+                                modifier = Modifier.focusRequester(jump).atStart(item == rowItems.first(), firstCard)
+                                    .onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
                                     shell, state.focus, "p:${row.id}:${item.mediaType}:${item.id}",
                                     // no banner, nothing to continue and an empty list: the very first poster is the default element
                                     default = firstKey == null && row == allRows.first() && item == rowItems.first(),
@@ -395,9 +406,38 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
     }
 }
 
+/**
+ * Moving up / down into a row lands on its first title and the row is back at its start (not on the title below /
+ * above the one that had focus). Sideways moves, "Załaduj więcej" and coming back from a title are not affected
+ * (they focus a card directly).
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun Modifier.enterAtStart(row: LazyListState, first: FocusRequester): Modifier {
+    val scope = rememberCoroutineScope()
+    return this.focusProperties {
+        enter = {
+            if (row.firstVisibleItemIndex == 0) {
+                first
+            } else {
+                // the first card is scrolled away (not composed): bring the row back, then focus it
+                scope.launch {
+                    row.animateScrollToItem(0) // glides back to the start (no jump)
+                    first.tryFocus()
+                }
+                FocusRequester.Cancel
+            }
+        }
+    }.focusGroup()
+}
+
+/** Marks the first card of a row (see [enterAtStart]). */
+private fun Modifier.atStart(isFirst: Boolean, first: FocusRequester): Modifier =
+    if (isFirst) this.focusRequester(first) else this
+
 /** Long OK / Menu on a "Kontynuuj oglądanie" card. */
 @Composable
-private fun ContinueMenu(e: WatchEntry, onDismiss: () -> Unit) {
+internal fun ContinueMenu(e: WatchEntry, onDismiss: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { focus.requestFocus() } }
     TvDialog(onDismiss = onDismiss, width = 520.dp) {

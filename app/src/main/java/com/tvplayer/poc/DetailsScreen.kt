@@ -196,11 +196,11 @@ private fun DetailActions(movie: Movie, trailerKey: String?) {
 
 /** "IMDb 7.8 · 🍅 93% · Metacritic 74" next to TMDb's score (only with an OMDb key and a known imdb_id). */
 @Composable
-private fun ExternalRatingsText(imdbId: String, modifier: Modifier = Modifier) {
+internal fun ExternalRatingsText(imdbId: String, modifier: Modifier = Modifier) {
     var r by remember(imdbId) { mutableStateOf<ExternalRatings?>(null) }
     LaunchedEffect(imdbId) { if (imdbId.isNotBlank()) r = Omdb.ratings(imdbId) }
     val v = r?.takeUnless { it.isEmpty } ?: return
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         v.imdb?.let { score ->
             RatingChip {
                 Text(
@@ -236,10 +236,8 @@ private val MetacriticColors = listOf(Color(0xFFFF0000), Color(0xFFFFCC33), Colo
 
 @Composable
 private fun RatingChip(content: @Composable () -> Unit) {
-    Row(
-        Modifier.background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-    ) { content() }
+    // no box around it: the mark and the score sit on the backdrop like the rest of the meta line
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { content() }
 }
 
 /**
@@ -286,7 +284,7 @@ private fun Modifier.posterEntry(): Modifier = composed {
 }
 
 /** Opens the trailer in the YouTube app (or any app / browser that handles the link). */
-private fun openTrailer(context: Context, key: String) {
+internal fun openTrailer(context: Context, key: String) {
     val app = Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$key")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$key")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
@@ -321,7 +319,7 @@ private fun DetailExtras(extras: Tmdb.Extras, onItem: (Movie) -> Unit, onPerson:
 }
 
 @Composable
-private fun PersonCard(p: CastMember, width: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+internal fun PersonCard(p: CastMember, width: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val circle = minOf(width, 112.dp)
     Column(Modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
         TvCard(onClick, Modifier.size(circle), radius = circle / 2) {

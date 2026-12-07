@@ -55,6 +55,16 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.viewinterop.AndroidView
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -226,9 +236,6 @@ private fun PlayerContent(
     var seekTarget by remember(player) { mutableStateOf<Long?>(null) }
     val seekHold = remember(player) { SeekHold() }
     // ▲ cycles the picture mode; its name is shown for a moment
-    var aspectShownAt by remember { mutableIntStateOf(0) }
-    var aspectLabel by remember { mutableStateOf(false) }
-    LaunchedEffect(aspectShownAt) { if (aspectShownAt > 0) { aspectLabel = true; delay(1_800); aspectLabel = false } }
     var holdId by remember(player) { mutableIntStateOf(0) } // a new press restarts the hold ticker
     var pauseScreen by remember(player) { mutableStateOf(false) }
     var pauseInfo by remember(info) { mutableStateOf<PauseInfo?>(null) }
@@ -382,6 +389,7 @@ private fun PlayerContent(
         interaction++
     }
 
+    val touch = LocalMobile.current // phone / tablet: its own touch controls instead of the TV overlay
     val rootFocus = remember { FocusRequester() }
     val errorFocus = remember { FocusRequester() }
     val nextFocus = remember { FocusRequester() }
@@ -456,7 +464,6 @@ private fun PlayerContent(
                     Key.MediaRewind -> { seekBy(-SEEK_BIG_STEP_MS); true }
                     Key.MediaFastForward -> { seekBy(SEEK_BIG_STEP_MS); true }
                     Key.DirectionDown, Key.Captions -> { cycleSubtitles(); true }
-                    Key.DirectionUp -> { interaction++; Prefs.chooseAspect(Prefs.aspect.next()); aspectShownAt++; true }
                     else -> false
                 }
             }
@@ -469,15 +476,39 @@ private fun PlayerContent(
                 PlayerView(ctx).apply {
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     useController = false              // our own Compose overlay below
-                    resizeMode = Prefs.aspect.resizeMode()
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT // the whole picture, always
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     isFocusable = false
                     keepScreenOn = true
                 }
             },
-            update = { it.player = player; it.resizeMode = Prefs.aspect.resizeMode() },
+            update = { it.player = player },
             onRelease = { it.player = null },
         )
+        if (touch) {
+            // tap: show / hide the controls (also closes the pause screen); double tap: left third -10 s,
+            // right third +10 s, middle pause / play
+            Box(
+                Modifier.fillMaxSize().pointerInput(player) {
+                    detectTapGestures(
+                        onTap = {
+                            if (pauseScreen || !overlayVisible) {
+                                interaction++
+                            } else {
+                                overlayVisible = false
+                            }
+                        },
+                        onDoubleTap = { o ->
+                            when {
+                                o.x < size.width / 3f -> seekBy(-SEEK_STEP_MS)
+                                o.x > size.width * 2f / 3f -> seekBy(SEEK_STEP_MS)
+                                else -> togglePlay()
+                            }
+                        },
+                    )
+                },
+            )
+        }
 
         val shownPosition = seekTarget ?: position
         val now = java.time.LocalTime.now()
@@ -486,28 +517,50 @@ private fun PlayerContent(
             enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
         ) {
-            ControlsOverlay(
-                info?.heading ?: source.title, source, shownPosition, duration, buffered, isPlaying, ended, textTracks, ::cycleSubtitles,
-                clock = PlayerLogic.clock(now),
-                endsAt = PlayerLogic.endsAt(now, shownPosition, duration),
-                seeking = seekTarget != null,
-                info = info,
-            )
+            if (touch) {
+                PhoneControls(
+                    info?.heading ?: source.title, source, info, shownPosition, duration, buffered, isPlaying && !ended, textTracks,
+                    endsAt = PlayerLogic.endsAt(now, shownPosition, duration),
+                    seeking = seekTarget != null,
+                    showCentre = !nextCard && !endCard,
+                    onBack = onBack,
+                    onSubtitles = ::cycleSubtitles,
+                    onRewind = { seekBy(-SEEK_STEP_MS) },
+                    onPlayPause = ::togglePlay,
+                    onForward = { seekBy(SEEK_STEP_MS) },
+                    onScrub = { f -> if (duration > 0) { seekTarget = (f * duration).toLong(); interaction++ } },
+                    onScrubEnd = {
+                        seekTarget?.let { player.seekTo(it) }
+                        seekTarget = null
+                        interaction++
+                    },
+                )
+            } else {
+                ControlsOverlay(
+                    info?.heading ?: source.title, source, shownPosition, duration, buffered, isPlaying, ended, textTracks, ::cycleSubtitles,
+                    clock = PlayerLogic.clock(now),
+                    endsAt = PlayerLogic.endsAt(now, shownPosition, duration),
+                    seeking = seekTarget != null,
+                    info = info,
+                )
+            }
         }
         AnimatedVisibility(
             visible = pauseScreen && error == null && info != null,
             enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
         ) {
-            if (info != null) PauseScreen(info, pauseInfo, position, duration)
+            if (info != null) PhoneScale(touch) { PauseScreen(info, pauseInfo, position, duration) }
         }
 
         AnimatedVisibility(
             visible = nextCard,
             enter = fadeIn(tween(300)) + slideInVertically(tween(380, easing = LinearOutSlowInEasing)) { it / 3 },
             exit = fadeOut(tween(200)) + slideOutVertically(tween(240)) { it / 4 },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 110.dp),
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .padding(end = if (touch) 16.dp else 56.dp, bottom = if (touch) 16.dp else 110.dp),
         ) {
+            PhoneScale(touch) {
             nextEpisode?.let { (ns, ne) ->
                 NextEpisodeCard(
                     show = info!!.movie, season = ns, episode = ne, details = nextDetails,
@@ -516,14 +569,17 @@ private fun PlayerContent(
                     onCancel = { nextCancelled = true },
                 )
             }
+            }
         }
 
         AnimatedVisibility(
             visible = endCard,
             enter = fadeIn(tween(300)) + slideInVertically(tween(380, easing = LinearOutSlowInEasing)) { it / 3 },
             exit = fadeOut(tween(200)) + slideOutVertically(tween(240)) { it / 4 },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 110.dp),
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .padding(end = if (touch) 16.dp else 56.dp, bottom = if (touch) 16.dp else 110.dp),
         ) {
+            PhoneScale(touch) {
             MovieEndCard(
                 sequel = endSequel,
                 similar = endSimilar,
@@ -532,14 +588,6 @@ private fun PlayerContent(
                 onOpen = { m -> onOpenTitle?.invoke(m) },
                 onClose = { endCancelled = true },
             )
-        }
-
-        if (aspectLabel) {
-            Box(
-                Modifier.align(Alignment.TopCenter).padding(top = 36.dp).liquidGlass(RoundedCornerShape(50), baseAlpha = 0.85f)
-                    .padding(horizontal = 24.dp, vertical = 10.dp),
-            ) {
-                Text("Obraz: ${Prefs.aspect.label}", style = Typo.Headline)
             }
         }
 
@@ -553,6 +601,7 @@ private fun PlayerContent(
 
         if (error != null) {
             Box(Modifier.fillMaxSize().background(Ink.Scrim), contentAlignment = Alignment.Center) {
+                PhoneScale(touch) {
                 Panel(Modifier.width(640.dp)) {
                     Text("Nie można odtworzyć źródła", style = Typo.Headline)
                     Spacer(Modifier.height(8.dp))
@@ -568,6 +617,7 @@ private fun PlayerContent(
                         Spacer(Modifier.width(12.dp))
                         TvButton("Spróbuj ponownie", { attempt++ })
                     }
+                }
                 }
             }
         }
@@ -677,7 +727,7 @@ private fun ControlsOverlay(
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "◀ ▶  przewijanie (przytrzymaj = szybciej)    OK  pauza    ▲  obraz: ${Prefs.aspect.label}    ▼  napisy    Wstecz  źródła",
+                    "◀ ▶  przewijanie (przytrzymaj = szybciej)    OK  pauza    ▼  napisy    Wstecz  źródła",
                     style = Typo.Caption.copy(color = Ink.TextTertiary),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 38.dp).weight(1f),
@@ -689,6 +739,174 @@ private fun ControlsOverlay(
                 )
             }
         }
+    }
+}
+
+/** Phones / tablets: the TV-sized cards and panels (end cards, pause screen, error) drawn a bit smaller. */
+@Composable
+private fun PhoneScale(on: Boolean, content: @Composable () -> Unit) {
+    if (on) {
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(d.density * 0.72f, d.fontScale)) { content() }
+    } else {
+        content()
+    }
+}
+
+/**
+ * The player's controls on a phone / tablet (landscape): back, title and episode, subtitles and picture buttons on
+ * top; -10 s / play-pause / +10 s in the middle; at the bottom a wide progress bar to tap or drag, the time played,
+ * the time left and when it ends.
+ */
+@Composable
+private fun PhoneControls(
+    heading: String,
+    source: StreamSource,
+    info: PlaybackInfo?,
+    position: Long,
+    duration: Long,
+    buffered: Long,
+    playing: Boolean,
+    textTracks: List<TextOption>,
+    endsAt: String?,
+    seeking: Boolean,
+    showCentre: Boolean,
+    onBack: () -> Unit,
+    onSubtitles: () -> Unit,
+    onRewind: () -> Unit,
+    onPlayPause: () -> Unit,
+    onForward: () -> Unit,
+    onScrub: (Float) -> Unit,
+    onScrubEnd: () -> Unit,
+) {
+    val scrub by rememberUpdatedState(onScrub)
+    val scrubEnd by rememberUpdatedState(onScrubEnd)
+    Box(Modifier.fillMaxSize().background(Color(0x59000000))) {
+        // ---- top: back, what is playing, subtitles / picture ----
+        Row(
+            Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent)))
+                .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BackArrowButton(onBack)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    info?.movie?.title ?: heading,
+                    style = Typo.Label.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                val episode = if (info != null && info.movie.isTv && info.season != null && info.episode != null) {
+                    "Sezon ${info.season} · Odcinek ${info.episode}"
+                } else null
+                val sub = listOfNotNull(episode, source.quality.ifBlank { null }, audioLabel(source).ifBlank { null }).joinToString("  ·  ")
+                if (sub.isNotBlank()) {
+                    Text(sub, style = Typo.Caption.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (textTracks.isNotEmpty()) {
+                val cur = textTracks.firstOrNull { it.selected }
+                PhonePill("Napisy: ${cur?.label ?: "wył."}", onSubtitles)
+            }
+        }
+
+        // ---- centre: the target time while dragging, otherwise -10 / play-pause / +10 ----
+        if (seeking) {
+            Box(
+                Modifier.align(Alignment.Center).liquidGlass(RoundedCornerShape(50), baseAlpha = 0.8f)
+                    .padding(horizontal = 22.dp, vertical = 10.dp),
+            ) {
+                Text(fmt(position), style = Typo.Title.copy(fontSize = 30.sp, color = Ink.Accent))
+            }
+        } else if (showCentre) {
+            Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+                PhoneRound(54.dp, onRewind) { Text("−10", style = Typo.Label.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)) }
+                Spacer(Modifier.width(40.dp))
+                PhoneRound(72.dp, onPlayPause) {
+                    PlayPauseGlyph(playing = playing, size = 28.dp, modifier = Modifier.padding(start = if (playing) 0.dp else 3.dp))
+                }
+                Spacer(Modifier.width(40.dp))
+                PhoneRound(54.dp, onForward) { Text("+10", style = Typo.Label.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)) }
+            }
+        }
+
+        // ---- bottom: progress (tap / drag), times ----
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
+                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 10.dp),
+        ) {
+            val total = duration.coerceAtLeast(1)
+            val played = (position.toFloat() / total).coerceIn(0f, 1f)
+            val buf = (buffered.toFloat() / total).coerceIn(0f, 1f)
+            Box(
+                Modifier.fillMaxWidth().height(32.dp)
+                    .pointerInput(Unit) {
+                        detectTapGestures { o ->
+                            scrub((o.x / size.width).coerceIn(0f, 1f))
+                            scrubEnd()
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { o -> scrub((o.x / size.width).coerceIn(0f, 1f)) },
+                            onDragEnd = { scrubEnd() },
+                            onDragCancel = { scrubEnd() },
+                        ) { change, _ ->
+                            change.consume()
+                            scrub((change.position.x / size.width).coerceIn(0f, 1f))
+                        }
+                    },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                val bar = if (seeking) 6.dp else 4.dp
+                Box(Modifier.fillMaxWidth().height(bar).background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(3.dp)))
+                Box(Modifier.fillMaxWidth(buf).height(bar).background(Color.White.copy(alpha = 0.32f), RoundedCornerShape(3.dp)))
+                Box(Modifier.fillMaxWidth(played).height(32.dp), contentAlignment = Alignment.CenterEnd) {
+                    Box(
+                        Modifier.fillMaxWidth().height(bar).align(Alignment.Center)
+                            .background(Brush.horizontalGradient(listOf(Ink.AccentSoft, Ink.Accent, Ink.AccentDeep)), RoundedCornerShape(3.dp)),
+                    )
+                    Box(Modifier.size(if (seeking) 18.dp else 14.dp).background(Ink.Accent, CircleShape))
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(fmt(position), style = Typo.Caption.copy(fontSize = 12.sp, color = if (seeking) Ink.Accent else Ink.TextPrimary))
+                Spacer(Modifier.weight(1f))
+                if (endsAt != null) {
+                    Text("koniec o $endsAt", style = Typo.Caption.copy(fontSize = 12.sp))
+                    Spacer(Modifier.width(12.dp))
+                }
+                Text(
+                    if (duration > 0) "−" + fmt(duration - position) else "—",
+                    style = Typo.Caption.copy(fontSize = 12.sp, color = Ink.TextPrimary),
+                )
+            }
+        }
+    }
+}
+
+/** A round touch button: glass circle (or just the symbol, for "back"). */
+@Composable
+private fun PhoneRound(size: Dp, onClick: () -> Unit, glass: Boolean = true, content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(size)
+            .then(if (glass) Modifier.liquidGlass(CircleShape, baseAlpha = 0.7f) else Modifier)
+            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** A small glass pill button in the top bar (subtitles, picture mode). */
+@Composable
+private fun PhonePill(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.liquidGlass(RoundedCornerShape(50), baseAlpha = 0.8f)
+            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(text, style = Typo.Label.copy(fontSize = 13.sp), maxLines = 1)
     }
 }
 
@@ -745,9 +963,3 @@ private fun PauseScreen(info: PlaybackInfo, details: PauseInfo?, positionMs: Lon
     }
 }
 
-@OptIn(UnstableApi::class)
-private fun AspectMode.resizeMode(): Int = when (this) {
-    AspectMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-    AspectMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-    AspectMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-}

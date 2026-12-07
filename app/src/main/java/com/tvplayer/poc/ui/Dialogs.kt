@@ -1,6 +1,12 @@
 package com.tvplayer.poc.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -48,16 +54,24 @@ fun TvDialog(onDismiss: () -> Unit, width: Dp = 620.dp, content: @Composable Col
             withFrameNanos { }
             enter.animateTo(1f, tween(260, easing = LinearOutSlowInEasing))
         }
+        // phone / tablet: a tap outside the card closes it, the card fits the screen width and scrolls when tall
+        val mobile = com.tvplayer.poc.LocalMobile.current
         Box(
             Modifier.fillMaxSize().graphicsLayer { this.alpha = 0.4f + 0.6f * enter.value }.background(Ink.Scrim).onPreviewKeyEvent { e ->
                 val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
                 ok && !gate.allow(e.type == KeyEventType.KeyDown, e.nativeKeyEvent.repeatCount)
-            },
+            }.then(if (mobile) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier)
+                .padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 Modifier
-                    .width(width)
+                    .fillMaxWidth()
+                    .widthIn(max = width)
+                    .then(
+                        if (mobile) Modifier.pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState())
+                        else Modifier,
+                    )
                     .graphicsLayer {
                         val p = enter.value
                         this.alpha = p

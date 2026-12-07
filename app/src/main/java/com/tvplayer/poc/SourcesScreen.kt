@@ -1,5 +1,7 @@
 package com.tvplayer.poc
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.tvplayer.poc.ui.liquidGlass
 import com.tvplayer.poc.ui.SkeletonBox
 import android.util.Log
@@ -152,6 +154,7 @@ fun SourcesScreen(
 
     val r = holder.result
     val searching = r == null && holder.failure == null
+    val mobile = LocalMobile.current // phone / tablet: upright layout, back arrow, provider errors under the list
 
     LaunchedEffect(r) {
         if (!autoPick || r == null || holder.autoTried) return@LaunchedEffect
@@ -171,21 +174,28 @@ fun SourcesScreen(
     )
     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Base, 0.45f to Ink.Base.copy(alpha = 0.90f), 1f to Ink.Base.copy(alpha = 0.25f))))
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Ink.Base.copy(alpha = 0.85f))))
-    Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 32.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = if (mobile) 16.dp else 56.dp, vertical = if (mobile) 12.dp else 32.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (mobile) {
+                BackArrowButton(onBack)
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f)) {
-                TitleLogo(movie, Typo.Title, maxLines = 1, maxWidth = 340.dp, maxHeight = 64.dp)
-                Spacer(Modifier.height(6.dp))
+                if (mobile) TitleLogo(movie, Typo.Headline, maxLines = 1, maxWidth = 200.dp, maxHeight = 44.dp)
+                else TitleLogo(movie, Typo.Title, maxLines = 1, maxWidth = 340.dp, maxHeight = 64.dp)
+                Spacer(Modifier.height(if (mobile) 4.dp else 6.dp))
                 Text(
-                    if (season != null && episode != null) "Wybierz źródło  ·  Sezon $season, odcinek $episode" else "Wybierz źródło",
-                    style = Typo.BodySecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    if (season != null && episode != null) {
+                        if (mobile) "Wybierz źródło  ·  S$season · O$episode" else "Wybierz źródło  ·  Sezon $season, odcinek $episode"
+                    } else "Wybierz źródło",
+                    style = if (mobile) Typo.Caption else Typo.BodySecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             if (!searching) {
-                GlassButton("Szukaj ponownie", { holder.searchToken++ })
+                GlassButton(if (mobile) "Odśwież" else "Szukaj ponownie", { holder.searchToken++ })
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (mobile) 14.dp else 20.dp))
 
         // transient state banners (resolve in progress / resolve failed)
         resolving?.let {
@@ -219,8 +229,35 @@ fun SourcesScreen(
                 Spacer(Modifier.height(16.dp))
                 // the shape of the list that is coming (rows pulse until the sources arrive)
                 repeat(4) { i ->
-                    SkeletonBox(Modifier.fillMaxWidth(if (i % 2 == 0) 0.62f else 0.54f).height(62.dp), radius = 16.dp)
+                    SkeletonBox(Modifier.fillMaxWidth(if (mobile) 1f else if (i % 2 == 0) 0.62f else 0.54f).height(if (mobile) 84.dp else 62.dp), radius = 16.dp)
                     Spacer(Modifier.height(10.dp))
+                }
+            }
+            mobile -> Column(Modifier.weight(1f).fillMaxWidth()) {
+                val res = r!!
+                Text("DOSTĘPNE ŹRÓDŁA  ·  ${res.streams.size}", style = Typo.Overline)
+                Spacer(Modifier.height(8.dp))
+                if (res.streams.isEmpty()) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        Panel(Modifier.fillMaxWidth()) {
+                            Text("Nie znaleziono źródeł", style = Typo.Headline)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Włącz więcej dostawców albo dodaj nowego w ekranie Dostawcy.", style = Typo.BodySecondary)
+                            Spacer(Modifier.height(16.dp))
+                            TvButton("Otwórz Dostawców", onOpenProviders, kind = ButtonKind.Primary)
+                        }
+                        if (res.errors.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            ProviderErrorsCard(res.errors, onOpenProviders, Modifier.fillMaxWidth())
+                        }
+                    }
+                } else {
+                    SourceList(
+                        res.streams, holder, seriesNote = movie.isTv, headline = headline, enabled = resolving == null,
+                        footer = {
+                            if (res.errors.isNotEmpty()) ProviderErrorsCard(res.errors, onOpenProviders, Modifier.fillMaxWidth().padding(top = 8.dp))
+                        },
+                    ) { src -> play(src) }
                 }
             }
             else -> Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -262,6 +299,8 @@ private fun SourceList(
     seriesNote: Boolean,
     headline: String,
     enabled: Boolean,
+    /** Phone / tablet: shown after the last source (the provider errors). */
+    footer: (@Composable () -> Unit)? = null,
     onClick: (StreamSource) -> Unit,
 ) {
     // subtitles computed once for the whole list: providers without own "#N" get
@@ -296,6 +335,7 @@ private fun SourceList(
                     .graphicsLayer { alpha = reveal.value; translationY = (1f - reveal.value) * 28.dp.toPx() },
             )
         }
+        if (footer != null) item(key = "footer", contentType = "footer") { footer() }
     }
 }
 
@@ -340,6 +380,21 @@ private fun SourceRow(
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp),
         fillContent = true,
     ) { _ ->
+        if (LocalMobile.current) {
+            // phone: the title over the full width, the tags in a line below it
+            Column(Modifier.weight(1f)) {
+                Text(headline, style = Typo.Label.copy(fontWeight = FontWeight.Bold, color = Ink.TextPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitleOverride, style = Typo.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (src.quality.isNotBlank()) GlassTag(src.quality, accent = if (qualityRank(src.quality) <= 1) Ink.AccentSoft else null)
+                    val audio = audioLabel(src)
+                    if (audio.isNotBlank()) GlassTag(audio, accent = if (isAiLector(src)) Ink.Warning else if (audioRank(src) == 0) Ink.Success else null)
+                    streamType(src)?.let { GlassTag(it) }
+                    if (seriesNote && !src.episodeAware) GlassTag("bez odcinka")
+                }
+            }
+        } else {
         // fixed tag columns keep the titles aligned; an unknown quality / language leaves its column empty (no "?" / "—")
         Box(Modifier.width(62.dp), contentAlignment = Alignment.CenterStart) {
             if (src.quality.isNotBlank()) GlassTag(src.quality, accent = if (qualityRank(src.quality) <= 1) Ink.AccentSoft else null)
@@ -360,6 +415,7 @@ private fun SourceRow(
             Spacer(Modifier.width(8.dp))
         }
         streamType(src)?.let { GlassTag(it) }
+        }
     }
 }
 

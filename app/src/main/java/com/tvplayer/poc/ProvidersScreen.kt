@@ -1,5 +1,9 @@
 package com.tvplayer.poc
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import com.tvplayer.poc.ui.SkeletonBox
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -75,7 +79,8 @@ fun ProvidersScreen(
     val ownFocus = remember { FocusRequester() }
     val installFocus = entryRequester ?: ownFocus
     // full screen: focus "Zainstaluj" right away; as a tab the shell moves focus here when the user presses RIGHT on the rail
-    LaunchedEffect(Unit) { if (autoFocus) { runCatching { installFocus.requestFocus() }; onAutoFocused() } }
+    val mobile = LocalMobile.current // phone / tablet: its own vertical touch layout (below)
+    LaunchedEffect(Unit) { if (autoFocus) { if (!mobile) runCatching { installFocus.requestFocus() }; onAutoFocused() } }
     var providers by remember { mutableStateOf<List<ProviderInfo>?>(null) }
     var url by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<Pair<Boolean, String>?>(null) } // (isError, message)
@@ -114,7 +119,89 @@ fun ProvidersScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Ink.Base).padding(start = startPadding, end = 48.dp, top = 28.dp, bottom = 24.dp)) {
+    if (mobile) LazyColumn(
+        Modifier.fillMaxSize().background(Ink.Base),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "header") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) {
+                    BackArrowButton(onBack)
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    Text("Dostawcy", style = Typo.Title.copy(fontSize = 26.sp))
+                    val l = providers
+                    Text(
+                        if (l == null) "Ładowanie…" else "${l.size} wykrytych  ·  ${l.count { it.enabled }} włączonych",
+                        style = Typo.Caption,
+                    )
+                }
+            }
+        }
+        item(key = "add") {
+            Panel(Modifier.fillMaxWidth(), padding = 14.dp) {
+                Text("DODAJ REPOZYTORIUM LUB DOSTAWCĘ (.PY)", style = Typo.Overline)
+                Spacer(Modifier.height(10.dp))
+                AppTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    hint = "example.com  lub  https://…/provider.py",
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Done,
+                    onDone = { focusManager.clearFocus(); install() },
+                )
+                Spacer(Modifier.height(10.dp))
+                TvButton("Zainstaluj", { focusManager.clearFocus(); install() }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = !busy)
+                status?.let { (isErr, msg) ->
+                    Spacer(Modifier.height(10.dp))
+                    Text(msg, style = Typo.Caption, color = if (isErr) Ink.Danger else Ink.Success, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        item(key = "actions") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TvButton("Zainstaluj domyślne repozytorium", { url = DEFAULT_REPO; install(DEFAULT_REPO) }, Modifier.fillMaxWidth(), compact = true, enabled = !busy)
+                if (repoCount > 0) TvButton("Aktualizuj dostawców", ::update, Modifier.fillMaxWidth(), compact = true, enabled = !busy)
+                TvButton(
+                    "Sprawdź aktualizacje aplikacji (v${BuildConfig.VERSION_NAME})",
+                    { Updater.check(manual = true) { status = false to it } },
+                    Modifier.fillMaxWidth(), compact = true, enabled = !Updater.checking,
+                )
+            }
+        }
+        item(key = "title") { Text("WYKRYCI DOSTAWCY", style = Typo.Overline, modifier = Modifier.padding(top = 6.dp)) }
+        val list = providers
+        when {
+            list == null -> items(3, key = { "skeleton-$it" }) { SkeletonBox(Modifier.fillMaxWidth().height(96.dp), radius = 16.dp) }
+            list.isEmpty() -> item(key = "empty") {
+                Panel(Modifier.fillMaxWidth(), padding = 16.dp) {
+                    Text("Brak dostawców", style = Typo.Headline)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Aplikacja nie zawiera wbudowanych dostawców. Wpisz powyżej adres repozytorium (np. example.com) i wybierz „Zainstaluj”.",
+                        style = Typo.BodySecondary,
+                    )
+                }
+            }
+            else -> items(list, key = { it.id }) { p ->
+                PhoneProviderCard(
+                    p,
+                    onToggle = { on ->
+                        scope.launch {
+                            try { ProviderManager.setEnabled(paths, p.id, on) }
+                            catch (t: Throwable) { status = true to ("Błąd: " + t.message) }
+                            refresh()
+                        }
+                    },
+                    onConfig = { credsFor = p },
+                    onDelete = { confirmDelete = p },
+                )
+            }
+        }
+    } else Column(Modifier.fillMaxSize().background(Ink.Base).padding(start = startPadding, end = 48.dp, top = 28.dp, bottom = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Dostawcy", style = Typo.Title)
@@ -223,7 +310,7 @@ fun ProvidersScreen(
                     try { ProviderManager.delete(paths, p.filename); status = false to "Usunięto ${p.filename}" }
                     catch (t: Throwable) { status = true to ("Błąd: " + t.message) }
                     refresh()
-                    runCatching { installFocus.requestFocus() } // the focused row is gone
+                    if (!mobile) runCatching { installFocus.requestFocus() } // the focused row is gone
                 }
             },
         )
@@ -264,6 +351,40 @@ private fun ProviderRow(p: ProviderInfo, onToggle: (Boolean) -> Unit, onConfig: 
         }
         Box(Modifier.width(76.dp), contentAlignment = Alignment.CenterEnd) {
             TvToggle(p.enabled, onToggle)
+        }
+    }
+}
+
+/** Phone / tablet: one card per provider: name and kind, the on / off switch, and "Konfiguracja" / "Usuń" below. */
+@Composable
+private fun PhoneProviderCard(p: ProviderInfo, onToggle: (Boolean) -> Unit, onConfig: () -> Unit, onDelete: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth()
+            .background(Ink.Surface, RoundedCornerShape(16.dp))
+            .border(BorderStroke(1.dp, Ink.Border), RoundedCornerShape(16.dp))
+            .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(p.name.removeSuffix("_provider"), style = Typo.Headline.copy(fontSize = 17.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (p.type == "builtin") "Wbudowany" else "Zewnętrzny  ·  ${p.filename}",
+                    style = Typo.Caption.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (p.enabled) "Włączony" else "Wyłączony",
+                    style = Typo.Caption.copy(fontSize = 12.sp),
+                    color = if (p.enabled) Ink.Success else Ink.TextTertiary,
+                )
+            }
+            TvToggle(p.enabled, onToggle)
+        }
+        if (p.requiresConfig || p.type == "external") {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (p.requiresConfig) TvButton("⚙  Konfiguracja", onConfig, compact = true)
+                if (p.type == "external") TvButton("Usuń", onDelete, kind = ButtonKind.Danger, compact = true)
+            }
         }
     }
 }

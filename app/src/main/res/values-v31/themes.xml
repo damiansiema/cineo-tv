@@ -7,6 +7,9 @@
     <style name="Theme.TvPlayerPoc" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/cineo_black</item>
         <item name="android:colorBackground">@color/cineo_black</item>
+        <!-- phones / tablets: dark system bars (a TV has none) -->
+        <item name="android:statusBarColor">@color/cineo_black</item>
+        <item name="android:navigationBarColor">@color/cineo_black</item>
         <item name="android:windowSplashScreenBackground">@color/cineo_black</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
     </style>
