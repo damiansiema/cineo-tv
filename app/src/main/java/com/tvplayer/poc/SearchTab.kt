@@ -46,13 +46,11 @@ class SearchState {
     var lastSearched: Pair<String, Int>? = null
 }
 
-private val FILTERS = listOf("Wszystkie", "Filmy", "Seriale")
+internal val FILTERS = listOf("Wszystkie", "Filmy", "Seriale")
 
+/** The debounced TMDb search while typing (changing the filter re-runs it); used by the TV and the phone layout. */
 @Composable
-fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
-    val filterRequesters = remember { FILTERS.map { FocusRequester() } }
-
-    // debounced search while typing; changing the filter re-runs it
+internal fun SearchRunner(state: SearchState) {
     LaunchedEffect(state.query, state.filter) {
         val q = state.query.trim()
         if (q.length < 2) { state.results = null; state.error = null; state.loading = false; state.lastSearched = null; return@LaunchedEffect }
@@ -68,6 +66,13 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
             state.error = t.message ?: t.toString()
         } finally { state.loading = false }
     }
+}
+
+@Composable
+fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
+    val filterRequesters = remember { FILTERS.map { FocusRequester() } }
+
+    SearchRunner(state)
 
     Column(Modifier.fillMaxSize().padding(start = ContentStart, end = 40.dp, top = 28.dp)) {
         Text("Wyszukiwanie", style = Typo.Title)
@@ -132,7 +137,7 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
 
 /** Empty field: the hint and, when there are any, recent searches (OK runs one again). */
 @Composable
-private fun RecentSearchesRow(shell: ShellState, state: SearchState) {
+internal fun RecentSearchesRow(shell: ShellState, state: SearchState) {
     val recent = Prefs.recentSearches
     Column {
         Text("Wpisz co najmniej 2 znaki, aby wyszukać.", style = Typo.BodySecondary)

@@ -1,6 +1,7 @@
 package com.tvplayer.poc.ui
 
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -24,7 +25,9 @@ fun RowsBringIntoView(top: Dp, enabled: Boolean = true, content: @Composable () 
     val spec = remember(top, density) {
         val lead = with(density) { top.toPx() }
         object : BringIntoViewSpec {
-            override val scrollAnimationSpec = tween<Float>(durationMillis = 220)
+            // a critically damped spring, not a fixed-time tween: with the D-pad held, every new press takes over the
+            // current speed instead of restarting from zero, so the list glides instead of jerking
+            override val scrollAnimationSpec = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
                 val d = offset - lead
                 return if (kotlin.math.abs(d) < 1f) 0f else d
@@ -47,7 +50,7 @@ fun RowBringIntoView(leading: Dp, trailing: Dp = 48.dp, content: @Composable () 
         val lead = with(density) { leading.toPx() }
         val trail = with(density) { trailing.toPx() }
         object : BringIntoViewSpec {
-            override val scrollAnimationSpec = tween<Float>(durationMillis = 140)
+            override val scrollAnimationSpec = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 900f)
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
                 offset < lead - 1f -> offset - lead
                 offset + size > containerSize - trail + 1f -> (offset + size) - (containerSize - trail)

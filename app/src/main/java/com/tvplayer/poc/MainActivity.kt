@@ -1,5 +1,8 @@
 package com.tvplayer.poc
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -26,6 +29,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -82,7 +86,10 @@ class MainActivity : ComponentActivity() {
                 .diskCache { DiskCache.Builder().directory(ctx.cacheDir.resolve("img").toOkioPath()).maxSizeBytes(200L * 1024 * 1024).build() }
                 .build()
         }
+        // phone / tablet: the touch layout; a TV keeps the TV layout (decided once, see isMobileDevice)
+        val mobile = isMobileDevice(this)
         setContent {
+            CompositionLocalProvider(LocalMobile provides mobile) {
             TvPlayerPocTheme {
                 Surface(modifier = Modifier.fillMaxSize().background(Ink.Base), shape = RectangleShape) {
                     val stack = remember { mutableStateListOf<Screen>(Screen.Shell) }
@@ -120,7 +127,17 @@ class MainActivity : ComponentActivity() {
                         label = "screens",
                     ) { screen ->
                         when (screen) {
-                            Screen.Shell -> MainShell(
+                            Screen.Shell -> if (mobile) {
+                                MobileShell(
+                                    shell,
+                                    onItem = { push(Screen.Details(it)) },
+                                    onContinue = { e ->
+                                        if (e.finished) push(Screen.Details(e.toMovie()))
+                                        else push(Screen.Sources(e.toMovie(), SourcesHolder(), e.season, e.episode, autoPick = true))
+                                    },
+                                    onProviders = { push(Screen.Providers) },
+                                )
+                            } else MainShell(
                                 shell,
                                 onItem = { push(Screen.Details(it)) },
                                 // "Kontynuuj oglądanie": straight to the sources of that movie / saved or next episode / sequel;
@@ -130,16 +147,30 @@ class MainActivity : ComponentActivity() {
                                     else push(Screen.Sources(e.toMovie(), SourcesHolder(), e.season, e.episode, autoPick = true))
                                 },
                             )
-                            Screen.Providers -> ProvidersScreen(onBack = ::pop)
-                            is Screen.Details -> DetailsScreen(
-                                screen.movie,
-                                onPlay = { m, season, episode -> stack.add(Screen.Sources(m, SourcesHolder(), season, episode)) },
-                                onBack = ::pop,
-                                onItem = { stack.add(Screen.Details(it)) },
-                                onPerson = { stack.add(Screen.Person(it)) },
-                            )
+                            Screen.Providers -> ProvidersScreen(onBack = ::pop) // has its own phone layout
+                            is Screen.Details -> if (mobile && !wideLandscape()) {
+                                MobileDetailsScreen(
+                                    screen.movie,
+                                    onPlay = { m, season, episode -> stack.add(Screen.Sources(m, SourcesHolder(), season, episode)) },
+                                    onBack = ::pop,
+                                    onItem = { stack.add(Screen.Details(it)) },
+                                    onPerson = { stack.add(Screen.Person(it)) },
+                                )
+                            } else Box(Modifier.fillMaxSize()) {
+                                // TV, or a tablet held sideways: the wide TV page (on a tablet with a back arrow)
+                                DetailsScreen(
+                                    screen.movie,
+                                    onPlay = { m, season, episode -> stack.add(Screen.Sources(m, SourcesHolder(), season, episode)) },
+                                    onBack = ::pop,
+                                    onItem = { stack.add(Screen.Details(it)) },
+                                    onPerson = { stack.add(Screen.Person(it)) },
+                                )
+                                if (mobile) BackArrowButton(::pop, Modifier.padding(16.dp))
+                            }
                             is Screen.Person -> PersonScreen(screen.person, onItem = { stack.add(Screen.Details(it)) }, onBack = ::pop)
-                            is Screen.Sources -> SourcesScreen(
+                            is Screen.Sources -> {
+                                // has its own upright phone layout (no turning, back arrow on top)
+                                SourcesScreen(
                                 screen.movie,
                                 screen.holder,
                                 screen.season,
@@ -148,8 +179,12 @@ class MainActivity : ComponentActivity() {
                                 onOpenProviders = { stack.add(Screen.Providers) },
                                 onBack = ::pop,
                                 autoPick = screen.autoPick,
-                            )
-                            is Screen.Player -> PlayerScreen(
+                                )
+                            }
+                            // the player has its own phone controls (not the scaled TV overlay)
+                            is Screen.Player -> {
+                                MobileScreenMode(landscape = true, immersive = true)
+                                PlayerScreen(
                                 screen.source, screen.info, onBack = ::pop,
                                 // end of an episode: replace this episode's sources + player with the next one's,
                                 // starting the same provider again when it has the episode
@@ -172,11 +207,13 @@ class MainActivity : ComponentActivity() {
                                     if (stack.lastOrNull() is Screen.Sources) pop()
                                     stack.add(Screen.Details(m))
                                 },
-                            )
+                                )
+                            }
                         }
                     }
                     UpdateDialog()
                 }
+            }
             }
         }
     }

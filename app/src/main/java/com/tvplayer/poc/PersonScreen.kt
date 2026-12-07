@@ -51,7 +51,11 @@ fun PersonScreen(person: CastMember, onItem: (Movie) -> Unit, onBack: () -> Unit
     val first = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
 
-    Column(Modifier.fillMaxSize().background(Ink.Base).padding(start = 56.dp, end = 40.dp, top = 28.dp)) {
+    val mobile = LocalMobile.current // phone / tablet: smaller margins, as many columns as fit
+    Column(
+        Modifier.fillMaxSize().background(Ink.Base)
+            .padding(start = if (mobile) 16.dp else 56.dp, end = if (mobile) 16.dp else 40.dp, top = if (mobile) 16.dp else 28.dp),
+    ) {
         Text(person.name, style = Typo.Title)
         Text("Filmy i seriale", style = Typo.BodySecondary)
         Spacer(Modifier.height(14.dp))
@@ -67,12 +71,12 @@ fun PersonScreen(person: CastMember, onItem: (Movie) -> Unit, onBack: () -> Unit
             else -> {
                 LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(6),
+                    columns = if (mobile) GridCells.Adaptive(MobilePosterWidth) else GridCells.Fixed(6),
                     state = gridState,
                     overscrollEffect = null,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 56.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (mobile) 10.dp else 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     itemsIndexed(list, key = { _, m -> "${m.mediaType}:${m.id}" }, contentType = { _, _ -> "poster" }) { i, m ->

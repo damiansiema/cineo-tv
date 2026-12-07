@@ -4,5 +4,8 @@
         <!-- dark window from the very first frame (no white flash before Compose draws) -->
         <item name="android:windowBackground">@color/cineo_black</item>
         <item name="android:colorBackground">@color/cineo_black</item>
+        <!-- phones / tablets: dark system bars (a TV has none) -->
+        <item name="android:statusBarColor">@color/cineo_black</item>
+        <item name="android:navigationBarColor">@color/cineo_black</item>
     </style>
 </resources>
