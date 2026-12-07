@@ -12,8 +12,11 @@
     </a>
     <img src="https://img.shields.io/badge/Android%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=black" alt="Android TV" />
     <img src="https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
+  </p>
+
+  <p>
     <a href="https://suppi.pl/cineo">
-      <img src="https://img.shields.io/badge/Wesprzyj-Suppi-FF6A00?style=for-the-badge" alt="Wesprzyj na Suppi" />
+      <img src="https://img.shields.io/badge/%E2%98%95%20Wesprzyj%20projekt-na%20Suppi-FF6A00?style=for-the-badge&labelColor=E03E00" alt="Wesprzyj projekt na Suppi" height="38" />
     </a>
   </p>
 </div>
