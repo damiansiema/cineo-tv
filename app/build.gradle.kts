@@ -24,8 +24,8 @@ android {
         applicationId = "com.tvplayer.poc"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.2-beta"
+        versionCode = 6
+        versionName = "1.3.1-beta"
 
         buildConfigField("String", "TMDB_TOKEN", "\"${localProps.getProperty("TMDB_TOKEN", "")}\"")
         // optional: IMDb / Rotten Tomatoes scores on the details screen (free key from omdbapi.com)
