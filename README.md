@@ -12,6 +12,9 @@
     </a>
     <img src="https://img.shields.io/badge/Android%20TV-3DDC84?style=for-the-badge&logo=android&logoColor=black" alt="Android TV" />
     <img src="https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
+    <a href="https://suppi.pl/cineo">
+      <img src="https://img.shields.io/badge/Wesprzyj-Suppi-FF6A00?style=for-the-badge" alt="Wesprzyj na Suppi" />
+    </a>
   </p>
 </div>
 
@@ -182,3 +185,7 @@ Wymagania: Android SDK (compileSdk 37), JDK 17+ oraz lokalny **Python 3.11** (po
    ```
 
 </details>
+
+## ☕ Wesprzyj projekt
+
+Jeśli Cineo Ci się przydaje, możesz wesprzeć jego rozwój na [**suppi.pl/cineo**](https://suppi.pl/cineo).
