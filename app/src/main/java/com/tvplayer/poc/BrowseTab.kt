@@ -40,6 +40,7 @@ import androidx.tv.material3.Text
 import com.tvplayer.poc.ui.ButtonKind
 import com.tvplayer.poc.ui.CategoryChip
 import com.tvplayer.poc.ui.Ink
+import com.tvplayer.poc.ui.RowsBringIntoView
 import com.tvplayer.poc.ui.Spinner
 import com.tvplayer.poc.ui.TvButton
 import com.tvplayer.poc.ui.Typo
@@ -132,7 +133,7 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(4.dp))
 
         val list = state.current
         val items = list.items
@@ -143,6 +144,7 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
             items.isNotEmpty() -> PosterGrid(
                 shell, state.focus, state.gridState, state.gridKey, items, onItem, paged = list,
                 onFocused = { preview = it },
+                snapRows = true,
             )
             list.error != null -> Column {
                 Text("Nie udało się pobrać kategorii", style = Typo.Headline)
@@ -151,7 +153,7 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
                 Spacer(Modifier.height(14.dp))
                 TvButton("Spróbuj ponownie", { scope.launch { state.ensureLoaded() } }, kind = ButtonKind.Primary)
             }
-            else -> SkeletonGrid()
+            else -> SkeletonGrid(snapRows = true)
         }
     }
     }
@@ -199,7 +201,12 @@ private fun FilterRow(title: String, options: List<Pair<String, Boolean>>, onPic
     Spacer(Modifier.height(6.dp))
 }
 
-/** 5-column poster grid (4–5 columns fit a TV nicely at this density). */
+// Movies / Series: 6 columns, so one whole row with its captions fits under the chips; the row spacing keeps both
+// the row above and the row below off screen. Search keeps the 5-column grid.
+private val SnapTop = 6.dp
+private val SnapRowSpacing = 44.dp
+
+/** Poster grid: 5 columns, or with [snapRows] 6 smaller ones where the focused row always sits at the top. */
 @Composable
 fun PosterGrid(
     shell: ShellState,
@@ -213,17 +220,18 @@ fun PosterGrid(
     paged: PagedList? = null,
     /** Told which poster has the focus (the preview strip on top of the Movies / Series tabs). */
     onFocused: ((Movie) -> Unit)? = null,
+    snapRows: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     if (paged != null) LoadMoreEffect(gridState, paged, extraItems = 1)
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(5),
+    RowsBringIntoView(SnapTop, enabled = snapRows) { LazyVerticalGrid(
+        columns = GridCells.Fixed(if (snapRows) 6 else 5),
         state = gridState,
         overscrollEffect = null,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 56.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = if (snapRows) SnapTop else 10.dp, bottom = 56.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (snapRows) 14.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(if (snapRows) SnapRowSpacing else 14.dp),
     ) {
         items(items, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { item ->
             PosterCard(
@@ -248,22 +256,22 @@ fun PosterGrid(
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable
-fun SkeletonGrid() {
+fun SkeletonGrid(snapRows: Boolean = false) {
     Box(Modifier.fillMaxSize()) {
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            columns = GridCells.Fixed(5),
+            columns = GridCells.Fixed(if (snapRows) 6 else 5),
             userScrollEnabled = false,
             overscrollEffect = null,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = if (snapRows) SnapTop else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (snapRows) 14.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (snapRows) SnapRowSpacing else 14.dp),
         ) {
-            items((1..10).toList(), key = { it }, contentType = { "skeleton" }) { SkeletonPoster() }
+            items((1..if (snapRows) 12 else 10).toList(), key = { it }, contentType = { "skeleton" }) { SkeletonPoster() }
         }
         Row(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Spinner(size = 22.dp, color = Ink.TextSecondary)

@@ -296,7 +296,7 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                         default = firstKey == "l:${item.mediaType}:${item.id}",
                                         requester = if (firstKey == "l:${item.mediaType}:${item.id}") shell.entry else null,
                                     ),
-                                    width = 140.dp,
+                                    width = HomePosterWidth,
                                     typeBadge = true,
                                 )
                             }
@@ -340,13 +340,14 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                     default = firstKey == null && row == allRows.first() && item == rowItems.first(),
                                     requester = if (firstKey == null && row == allRows.first() && item == rowItems.first()) shell.entry else null,
                                 ),
-                                width = 140.dp,
+                                width = HomePosterWidth,
                                 typeBadge = row.id == "trending" || row.id.startsWith("foryou") || row.id.startsWith("because"),
                             )
                         }
                         if (!row.list.endReached) {
                             item(key = "more", contentType = "more") {
                                 LoadMoreTile(
+                                    width = HomePosterWidth,
                                     loading = row.list.loading,
                                     failed = row.list.error != null,
                                     onClick = {
@@ -527,7 +528,7 @@ internal fun HomePreview(
                     MetaLine(m.year, m.rating, if (m.isTv) "Serial" else "Film")
                     if (m.overview.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
-                        Text(m.overview, style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp), maxLines = if (height < 240.dp) 2 else 3, overflow = TextOverflow.Ellipsis)
+                        Text(m.overview, style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp), maxLines = if (height < 220.dp) 2 else 3, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -535,9 +536,11 @@ internal fun HomePreview(
     }
 }
 
-private val PreviewHeight = 250.dp
+// 540 dp of TV height has to hold the strip, the row title and a whole poster with both caption lines
+private val PreviewHeight = 224.dp
+private val HomePosterWidth = 128.dp
 /** Where the focused card sits below the top of the rows: its row title and a gap above it. */
-private val RowCardTop = 58.dp
+private val RowCardTop = 52.dp
 /** Running along a row: the strip follows only where you stop (no work for every poster passed). */
 private const val PREVIEW_DELAY_MS = 260L
 
@@ -566,7 +569,7 @@ private fun HomeSkeleton() {
                 SkeletonBox(Modifier.width(200.dp).height(20.dp), radius = 6.dp)
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    repeat(9) { SkeletonBox(Modifier.width(140.dp).height(210.dp)) }
+                    repeat(9) { SkeletonBox(Modifier.width(HomePosterWidth).height(HomePosterWidth * 1.5f)) }
                 }
             }
         }
