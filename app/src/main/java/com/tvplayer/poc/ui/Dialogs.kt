@@ -66,8 +66,9 @@ fun TvDialog(onDismiss: () -> Unit, width: Dp = 620.dp, content: @Composable Col
         ) {
             Column(
                 Modifier
-                    .fillMaxWidth()
+                    // the cap first: after fillMaxWidth() the minimum is already the whole screen and widthIn is ignored
                     .widthIn(max = width)
+                    .fillMaxWidth()
                     .then(
                         if (mobile) Modifier.pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState())
                         else Modifier,

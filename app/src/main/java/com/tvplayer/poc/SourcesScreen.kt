@@ -94,7 +94,7 @@ fun SourcesScreen(
     autoPick: Boolean = false,
 ) {
     // Card headlines: movie title (movies) or title + S{se}E{ep} (series), e.g. "Mentalista S1E1".
-    // Same for every source card of this movie; provider numbering goes to the subtitle.
+    // Same for every source card of this movie; the provider / host label goes to the subtitle.
     val headline = if (movie.isTv && season != null && episode != null) {
         "${movie.title} S${season}E${episode}"
     } else movie.title
@@ -303,8 +303,7 @@ private fun SourceList(
     footer: (@Composable () -> Unit)? = null,
     onClick: (StreamSource) -> Unit,
 ) {
-    // subtitles computed once for the whole list: providers without own "#N" get
-    // sequential per-provider numbers ("provider #1")
+    // subtitles computed once for the whole list (duplicate / sequential numbers depend on the other rows)
     val subtitles = remember(streams) { sourceSubtitles(streams) }
     LaunchedEffect(streams) { delay(1_500); holder.revealedToken = holder.searchToken }
     LazyColumn(

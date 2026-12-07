@@ -126,23 +126,30 @@ fun sortSources(sources: List<StreamSource>): List<StreamSource> = sources.sorte
 )
 
 /**
- * Final subtitles for the whole list: "<provider lowercase> #N". Providers that
- * already number their sources ("Name #5 (embed)") keep that number;
- * the others get sequential numbers per provider in list order ("name #1");
- * "(embed)" markers are carried over.
+ * Subtitles for the whole list.
+ * 1. A title already labelled "<provider> · <host>" is shown as is (the provider numbers its own duplicates).
+ * 2. No such label but a host: "<provider> · <host>", with "#2", "#3"… only for duplicates (same host, audio, quality).
+ * 3. Neither (older / external providers): "<provider> #N", keeping the provider's own number.
+ * "(embed)" markers are carried over in 2 and 3.
  */
 internal fun sourceSubtitles(streams: List<StreamSource>): List<String> {
-    val counters = HashMap<String, Int>()
+    val numbers = HashMap<String, Int>()
+    val duplicates = HashMap<String, Int>()
     return streams.map { src ->
-        val prov = src.provider.ifBlank {
+        if ('·' in src.title) return@map src.title.trim()
+        val name = src.provider.ifBlank {
             src.providerId.removePrefix("ext:").ifBlank { "źródło" }
+        }.lowercase()
+        val embedTag = if ("(embed)" in src.title) " (embed)" else ""
+        val host = src.host.trim()
+        if (host.isNotEmpty()) {
+            val label = "$name · $host"
+            val n = duplicates.merge("$label|${src.language}|${src.quality}", 1, Int::plus) ?: 1
+            return@map label + (if (n > 1) " #$n" else "") + embedTag
         }
-        val name = prov.lowercase()
-        val numbered = Regex("#\\s*([0-9]+)").find(src.title)
-        val num = numbered?.groupValues?.get(1)
-            ?: counters.merge(name, 1, Int::plus)?.toString()
+        val num = Regex("#\\s*([0-9]+)").find(src.title)?.groupValues?.get(1)
+            ?: numbers.merge(name, 1, Int::plus)?.toString()
             ?: "1"
-        val embedTag = if (Regex("\\(embed\\)").containsMatchIn(src.title)) " (embed)" else ""
         "$name #$num$embedTag"
     }
 }

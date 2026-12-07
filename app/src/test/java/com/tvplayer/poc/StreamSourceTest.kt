@@ -77,13 +77,35 @@ class StreamSourceTest {
         }
     }
 
-    @Test fun subtitlesNumberSourcesPerProvider() {
+    @Test fun subtitlesShowTheProvidersOwnHostLabel() {
         val streams = listOf(
-            src("Alpha", "PL", "1080p", title = "x"),
-            src("Alpha", "PL", "720p", title = "y (embed)"),
-            src("Beta", "PL", "720p", title = "Beta #7"),
-            src("", "PL", "720p", title = "z").copy(providerId = "ext:gamma.py"),
-            src("alpha", "PL", "480p", title = "w"),
+            src("maxvod", "PL", "1080p", host = "Voe", title = "maxvod · voe.sx"),
+            src("maxvod", "PL", "1080p", host = "CDN", title = "maxvod · CDN"),
+            src("zaluknij", "PL", "720p", host = "", title = "zaluknij · vidmoly #2"),
+        )
+        assertEquals(listOf("maxvod · voe.sx", "maxvod · CDN", "zaluknij · vidmoly #2"), sourceSubtitles(streams))
+    }
+
+    @Test fun subtitlesBuildTheLabelFromTheHostAndNumberOnlyDuplicates() {
+        val streams = listOf(
+            src("Alpha", "PL", "1080p", host = "voe.sx"),
+            src("Alpha", "PL", "1080p", host = "voe.sx"),
+            src("Alpha", "ENG", "1080p", host = "voe.sx"),
+            src("Alpha", "PL", "1080p", host = "vidmoly", title = "y (embed)"),
+        )
+        assertEquals(
+            listOf("alpha · voe.sx", "alpha · voe.sx #2", "alpha · voe.sx", "alpha · vidmoly (embed)"),
+            sourceSubtitles(streams),
+        )
+    }
+
+    @Test fun subtitlesWithoutHostNumberSourcesPerProvider() {
+        val streams = listOf(
+            src("Alpha", "PL", "1080p", host = "", title = "x"),
+            src("Alpha", "PL", "720p", host = "", title = "y (embed)"),
+            src("Beta", "PL", "720p", host = "", title = "Beta #7"),
+            src("", "PL", "720p", host = "", title = "z").copy(providerId = "ext:gamma.py"),
+            src("alpha", "PL", "480p", host = "", title = "w"),
         )
         assertEquals(listOf("alpha #1", "alpha #2 (embed)", "beta #7", "gamma.py #1", "alpha #3"), sourceSubtitles(streams))
     }
