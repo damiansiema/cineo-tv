@@ -74,6 +74,8 @@ class CineoApp : Application() {
         super.onCreate()
         PythonRuntime.init(this)
         Net.init(cacheDir)
-        PythonRuntime.startNow()
+        // Python is started once the start animation has played (see MainShell / MobileShell): starting it here
+        // competed with the logo animation for the CPU and made it stutter on TVs. Anything that needs it earlier
+        // (a launcher "Play Next" card) starts it on first use.
     }
 }

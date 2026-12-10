@@ -43,6 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -215,6 +219,11 @@ private fun PlayerContent(
     var duration by remember(player) { mutableLongStateOf(0L) }
     var buffered by remember(player) { mutableLongStateOf(0L) }
     var textTracks by remember(player) { mutableStateOf<List<TextOption>>(emptyList()) }
+    var audioTracks by remember(player) { mutableStateOf<List<TextOption>>(emptyList()) }
+    /** The quality actually playing (from the decoded picture), shown instead of the provider's label. */
+    var realQuality by remember(player) { mutableStateOf("") }
+    /** The side panel for picking subtitles / audio (instead of cycling through them). */
+    var trackPanel by remember { mutableStateOf(false) }
     var interaction by remember { mutableIntStateOf(0) }
     var overlayVisible by remember { mutableStateOf(true) }
     // series: the next-episode countdown at the end of an episode
@@ -256,11 +265,14 @@ private fun PlayerContent(
                 if (!playing) saveProgress() // pause, end of stream, buffering
             }
             override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { playWhenReady = ready }
+            override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
+                if (size.width > 0 && size.height > 0) realQuality = StreamProbe.qualityLabel(size.width, size.height)
+            }
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
                 ended = state == Player.STATE_ENDED
             }
-            override fun onTracksChanged(tracks: Tracks) { textTracks = textOptions(tracks) }
+            override fun onTracksChanged(tracks: Tracks) { textTracks = textOptions(tracks); audioTracks = audioOptions(tracks) }
             override fun onPlayerError(e: PlaybackException) {
                 Log.w(PythonBridge.TAG, "Player error for ${source.url}: ${e.errorCodeName}", e)
                 error = e
@@ -373,6 +385,7 @@ private fun PlayerContent(
     BackHandler(enabled = nextCard) { nextCancelled = true }
     BackHandler(enabled = endCard) { endCancelled = true }
     BackHandler(enabled = pauseScreen) { interaction++ } // Back first just closes the pause screen
+    BackHandler(enabled = trackPanel) { trackPanel = false; interaction++ }
     // while ◀ / ▶ stays held: move the target every tick (growing steps), seek once it is let go
     LaunchedEffect(holdId) {
         if (holdId == 0) return@LaunchedEffect
@@ -394,8 +407,9 @@ private fun PlayerContent(
     val errorFocus = remember { FocusRequester() }
     val nextFocus = remember { FocusRequester() }
     val endFocus = remember { FocusRequester() }
-    LaunchedEffect(error, nextCard, endCard) {
+    LaunchedEffect(error, nextCard, endCard, trackPanel) {
         withFrameNanos { }
+        if (trackPanel && error == null) return@LaunchedEffect // the panel focuses its selected row itself
         runCatching {
             when {
                 error != null -> errorFocus.requestFocus()
@@ -414,21 +428,27 @@ private fun PlayerContent(
             else -> player.play()
         }
     }
-    /** Cycles subtitles: track 1 -> track 2 -> ... -> off -> track 1. */
-    fun cycleSubtitles() {
+    /** Opens the subtitles / audio panel (when there is something to choose). */
+    fun openTracks() {
         interaction++
-        val opts = textTracks
-        if (opts.isEmpty()) return
-        val cur = opts.indexOfFirst { it.selected }
+        if (textTracks.isNotEmpty() || audioTracks.size > 1) trackPanel = true
+    }
+    /** Turns on one subtitle track, or subtitles off ([opt] = null). */
+    fun selectText(opt: TextOption?) {
+        interaction++
         val params = player.trackSelectionParameters.buildUpon()
-        if (cur == opts.lastIndex) {
-            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-        } else {
-            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-                .addOverride(TrackSelectionOverride(opts[cur + 1].group, 0))
-        }
+        if (opt == null) params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        else params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .addOverride(TrackSelectionOverride(opt.group, 0))
         player.trackSelectionParameters = params.build()
+    }
+    fun selectAudio(opt: TextOption) {
+        interaction++
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .addOverride(TrackSelectionOverride(opt.group, 0))
+            .build()
     }
     fun seekBy(delta: Long) {
         interaction++
@@ -449,7 +469,7 @@ private fun PlayerContent(
             .background(Color.Black)
             .onPreviewKeyEvent { e ->
                 // a panel with buttons is open: let focus move between its buttons
-                if (error != null || nextCard || endCard) return@onPreviewKeyEvent false
+                if (error != null || nextCard || endCard || trackPanel) return@onPreviewKeyEvent false
                 if (e.type == KeyEventType.KeyUp) {
                     if (e.key == Key.DirectionLeft || e.key == Key.DirectionRight) { seekHold.keyUp(e.nativeKeyEvent.eventTime); return@onPreviewKeyEvent true }
                     return@onPreviewKeyEvent false
@@ -463,7 +483,7 @@ private fun PlayerContent(
                     Key.DirectionRight -> { arrowDown(1, e.nativeKeyEvent); true }
                     Key.MediaRewind -> { seekBy(-SEEK_BIG_STEP_MS); true }
                     Key.MediaFastForward -> { seekBy(SEEK_BIG_STEP_MS); true }
-                    Key.DirectionDown, Key.Captions -> { cycleSubtitles(); true }
+                    Key.DirectionDown, Key.Captions -> { openTracks(); true }
                     else -> false
                 }
             }
@@ -511,6 +531,7 @@ private fun PlayerContent(
         }
 
         val shownPosition = seekTarget ?: position
+        val shownSource = if (realQuality.isNotEmpty()) source.copy(quality = realQuality) else source
         val now = java.time.LocalTime.now()
         AnimatedVisibility(
             visible = overlayVisible && error == null && !pauseScreen,
@@ -519,12 +540,12 @@ private fun PlayerContent(
         ) {
             if (touch) {
                 PhoneControls(
-                    info?.heading ?: source.title, source, info, shownPosition, duration, buffered, isPlaying && !ended, textTracks,
+                    info?.heading ?: source.title, shownSource, info, shownPosition, duration, buffered, isPlaying && !ended, textTracks,
                     endsAt = PlayerLogic.endsAt(now, shownPosition, duration),
                     seeking = seekTarget != null,
                     showCentre = !nextCard && !endCard,
                     onBack = onBack,
-                    onSubtitles = ::cycleSubtitles,
+                    onSubtitles = ::openTracks,
                     onRewind = { seekBy(-SEEK_STEP_MS) },
                     onPlayPause = ::togglePlay,
                     onForward = { seekBy(SEEK_STEP_MS) },
@@ -537,7 +558,7 @@ private fun PlayerContent(
                 )
             } else {
                 ControlsOverlay(
-                    info?.heading ?: source.title, source, shownPosition, duration, buffered, isPlaying, ended, textTracks, ::cycleSubtitles,
+                    info?.heading ?: source.title, shownSource, shownPosition, duration, buffered, isPlaying, ended, textTracks, ::openTracks,
                     clock = PlayerLogic.clock(now),
                     endsAt = PlayerLogic.endsAt(now, shownPosition, duration),
                     seeking = seekTarget != null,
@@ -621,6 +642,114 @@ private fun PlayerContent(
                 }
             }
         }
+
+        // subtitles / audio: a side panel to pick from (Down / the "Napisy" button), Back closes it
+        AnimatedVisibility(
+            visible = trackPanel && error == null,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(160)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            TrackPanel(
+                text = textTracks,
+                audio = audioTracks,
+                touch = touch,
+                onText = { selectText(it); trackPanel = false },
+                onAudio = { selectAudio(it); trackPanel = false },
+                onClose = { trackPanel = false; interaction++ },
+            )
+        }
+    }
+}
+
+/** The subtitles / audio picker: a dark panel on the right, the current choice marked in orange. */
+@Composable
+private fun TrackPanel(
+    text: List<TextOption>,
+    audio: List<TextOption>,
+    touch: Boolean,
+    onText: (TextOption?) -> Unit,
+    onAudio: (TextOption) -> Unit,
+    onClose: () -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
+    val textOff = text.none { it.selected }
+    // the row that gets focus on opening: the current subtitles (or "Wyłączone"), else the current audio
+    val focusText: TextOption? = text.firstOrNull { it.selected }
+    Box(
+        Modifier.fillMaxSize()
+            .background(Brush.horizontalGradient(0f to Color.Transparent, 0.55f to Color(0x66000000), 1f to Color(0xCC000000)))
+            // touch: a tap beside the panel closes it (not focusable, so the D-pad stays inside the panel)
+            .then(if (touch) Modifier.pointerInput(Unit) { detectTapGestures { onClose() } } else Modifier),
+    ) {
+        Column(
+            Modifier.align(Alignment.CenterEnd)
+                .padding(end = if (touch) 12.dp else 48.dp, top = 24.dp, bottom = 24.dp)
+                .width(if (touch) 300.dp else 420.dp)
+                .liquidGlass(RoundedCornerShape(24.dp), baseAlpha = 0.92f)
+                .pointerInput(Unit) { detectTapGestures { } } // taps on the panel itself do not close it
+                .verticalScroll(rememberScrollState())
+                .padding(if (touch) 16.dp else 24.dp),
+        ) {
+            if (text.isNotEmpty()) {
+                Text("NAPISY", style = Typo.Overline.copy(color = Ink.Accent))
+                Spacer(Modifier.height(10.dp))
+                TrackRow("Wyłączone", textOff, touch, if (textOff) Modifier.focusRequester(first) else Modifier) { onText(null) }
+                text.forEach { t ->
+                    Spacer(Modifier.height(6.dp))
+                    TrackRow(t.label, t.selected, touch, if (t === focusText) Modifier.focusRequester(first) else Modifier) { onText(t) }
+                }
+            }
+            if (audio.size > 1) {
+                if (text.isNotEmpty()) Spacer(Modifier.height(20.dp))
+                Text("DŹWIĘK", style = Typo.Overline.copy(color = Ink.Accent))
+                Spacer(Modifier.height(10.dp))
+                audio.forEachIndexed { i, a ->
+                    if (i > 0) Spacer(Modifier.height(6.dp))
+                    val m = if (text.isEmpty() && (a.selected || (i == 0 && audio.none { it.selected }))) Modifier.focusRequester(first) else Modifier
+                    TrackRow(a.label, a.selected, touch, m) { onAudio(a) }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(if (touch) "Dotknij obok, aby zamknąć" else "Wstecz  zamknij", style = Typo.Caption.copy(color = Ink.TextTertiary))
+        }
+    }
+}
+
+/** One choice in [TrackPanel]: an orange dot + white text when selected; the focused row is a white pill. */
+@Composable
+private fun TrackRow(label: String, selected: Boolean, touch: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                when {
+                    focused -> Color.White
+                    selected -> Ink.Accent.copy(alpha = 0.16f)
+                    else -> Color.Transparent
+                }
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = if (touch) 10.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(10.dp).clip(CircleShape)
+                .background(if (selected) Ink.Accent else Color.White.copy(alpha = if (focused) 0.25f else 0.12f)),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            label,
+            style = Typo.Label.copy(fontSize = if (touch) 14.sp else 16.sp),
+            color = if (focused) Color(0xFF0A0B0F) else if (selected) Color.White else Ink.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -727,7 +856,7 @@ private fun ControlsOverlay(
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "◀ ▶  przewijanie (przytrzymaj = szybciej)    OK  pauza    ▼  napisy    Wstecz  źródła",
+                    "◀ ▶  przewijanie    OK  pauza    ▼  napisy    Wstecz  źródła",
                     style = Typo.Caption.copy(color = Ink.TextTertiary),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 38.dp).weight(1f),
@@ -909,6 +1038,16 @@ private fun PhonePill(text: String, onClick: () -> Unit) {
         Text(text, style = Typo.Label.copy(fontSize = 13.sp), maxLines = 1)
     }
 }
+
+/** Audio tracks ("Polski", "English 5.1"…). */
+private fun audioOptions(tracks: Tracks): List<TextOption> =
+    tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }.map { g ->
+        val f = g.getTrackFormat(0)
+        val lang = f.language?.takeIf { it.isNotBlank() && it != "und" }
+            ?.let { java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale("pl")).replaceFirstChar(Char::uppercase) }
+        val ch = when (f.channelCount) { 1 -> "mono"; 2 -> "stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> null }
+        TextOption(g.mediaTrackGroup, listOfNotNull(f.label ?: lang ?: "Ścieżka", ch).joinToString("  ·  "), g.isSelected)
+    }
 
 /** One selectable text (subtitle) track. */
 private class TextOption(val group: androidx.media3.common.TrackGroup, val label: String, val selected: Boolean)

@@ -68,6 +68,8 @@ fun ProvidersScreen(
     startPadding: Dp = 56.dp,
     autoFocus: Boolean = onBack != null,
     onAutoFocused: () -> Unit = {},
+    /** Opens TorBox management (files, add, delete). */
+    onTorBox: () -> Unit = {},
 ) {
     // as a tab, Back is handled by the shell (it moves focus to the rail)
     BackHandler(enabled = onBack != null) { onBack?.invoke() }
@@ -172,6 +174,12 @@ fun ProvidersScreen(
                 )
             }
         }
+        item(key = "torbox") {
+            Column {
+                Text("KONTA", style = Typo.Overline, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
+                TorBoxProviderCard(onTorBox, mobile = true)
+            }
+        }
         item(key = "title") { Text("WYKRYCI DOSTAWCY", style = Typo.Overline, modifier = Modifier.padding(top = 6.dp)) }
         val list = providers
         when {
@@ -250,6 +258,9 @@ fun ProvidersScreen(
                 TvButton("Aktualizuj dostawców", ::update, enabled = !busy)
             }
         }
+
+        Spacer(Modifier.height(14.dp))
+        TorBoxProviderCard(onTorBox, mobile = false)
 
         Spacer(Modifier.height(16.dp))
         Text("WYKRYCI DOSTAWCY", style = Typo.Overline)
@@ -422,6 +433,8 @@ private fun CredentialsDialog(
     var info by remember { mutableStateOf("") }
     val loginFocus = remember { FocusRequester() }
     val saveFocus = remember { FocusRequester() }
+    var viaPhone by remember { mutableStateOf(false) }
+    val mobile = LocalMobile.current
 
     fun save() {
         if (saving) return
@@ -444,6 +457,24 @@ private fun CredentialsDialog(
             passwordSet = c.passwordSet
         } catch (t: Throwable) { info = "Błąd odczytu: " + (t.message ?: t.toString()) }
         runCatching { loginFocus.requestFocus() }
+    }
+
+    if (viaPhone) {
+        // the same login + password, typed on the phone: saved as soon as they arrive
+        PhoneLoginDialog(
+            overline = "DOSTAWCA  ·  ${provider.name.removeSuffix("_provider").uppercase()}",
+            title = "Zaloguj się telefonem",
+            fields = listOf(LinkField("login", "Login"), LinkField("password", "Hasło", secret = true)),
+            onResult = { v ->
+                login = v["login"].orEmpty().ifBlank { login }
+                password = v["password"].orEmpty()
+                save()
+            },
+            onDismiss = { viaPhone = false },
+            onManual = { viaPhone = false },
+            status = if (saving) "Zapisuję…" else null,
+        )
+        return
     }
 
     TvDialog(onDismiss = onDismiss) {
@@ -475,6 +506,10 @@ private fun CredentialsDialog(
         Row {
             TvButton("Zapisz", ::save, Modifier.focusRequester(saveFocus), kind = ButtonKind.Primary, enabled = !saving)
             Spacer(Modifier.width(12.dp))
+            if (!mobile) {
+                TvButton("Zaloguj telefonem", { viaPhone = true })
+                Spacer(Modifier.width(12.dp))
+            }
             TvButton("Anuluj", onDismiss)
         }
     }

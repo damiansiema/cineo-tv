@@ -171,6 +171,7 @@ fun MainShell(
     shell: ShellState,
     onItem: (Movie) -> Unit,
     onContinue: (WatchEntry) -> Unit,
+    onTorBox: () -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     val railRequesters = remember { Tab.entries.associateWith { FocusRequester() } }
@@ -193,6 +194,13 @@ fun MainShell(
             // 2) it is not composed (e.g. hero scrolled out of the lazy list): let the tab bring it back
             shell.enterFallback?.invoke()
             if (left()) { shell.pendingEnter = false; return@launch }
+            // the list may need a few frames to lay the entry element out after scrolling: keep trying briefly
+            repeat(8) {
+                withFrameNanos { }
+                if (!shell.railFocused) { shell.pendingEnter = false; return@launch }
+                shell.entry.tryFocus()
+            }
+            if (left()) { shell.pendingEnter = false; return@launch }
             // 3) anything focusable to the right
             focusManager.moveFocus(FocusDirection.Right)
             if (left()) { shell.pendingEnter = false; return@launch }
@@ -205,9 +213,13 @@ fun MainShell(
     val splash = remember { SplashAnim(played = !shell.splash) }
     // the catalogue starts loading at once, under the start screen
     LaunchedEffect(Unit) { if (shell.home.rows == null && shell.home.error == null) shell.home.load() }
+    // the start sound lasts as long as the logo: it fades out when the start screen goes away
+    LaunchedEffect(shell.splash) { if (!shell.splash) StartupSound.fadeOut() }
     LaunchedEffect(Unit) {
         withFrameNanos { }; withFrameNanos { } // start the animation on a settled frame
+        if (!splash.done) StartupSound.play() // the sound starts with the logo, not before it
         splash.play()
+        PythonRuntime.startNow() // only now: nothing heavy competes with the logo animation
         splash.breathe { shell.splash } // Home not ready yet: keep the mark alive, only while the start screen is up
     }
     // Home is built only once the animation has played (nothing heavy runs on the main thread while it plays)
@@ -234,6 +246,7 @@ fun MainShell(
                     startPadding = ContentStart,
                     autoFocus = shell.restoreFocus, // e.g. coming back from Details / Sources / Player
                     onAutoFocused = { shell.restoreFocus = false },
+                    onTorBox = onTorBox,
                 )
             }
         }

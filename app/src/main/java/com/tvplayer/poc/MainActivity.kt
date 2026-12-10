@@ -44,6 +44,8 @@ sealed interface Screen {
     data object Shell : Screen
     /** Full-screen Providers (opened from the sources screen); the same screen is also the "Dostawcy" tab. */
     data object Providers : Screen
+    /** TorBox management: the user's own account (files, add a link, delete). */
+    data object TorBoxFiles : Screen
     data class Details(val movie: Movie) : Screen
     data class Person(val person: CastMember) : Screen
     /** [holder] keeps results/scroll/focus alive while the user is in the player or in Providers. */
@@ -79,6 +81,9 @@ class MainActivity : ComponentActivity() {
         Prefs.init(applicationContext)
         Tmdb.initLogoCache(applicationContext)
         Omdb.init(applicationContext)
+        TorBox.init(applicationContext)
+        // the Cineo sound, once per cold start: decoded in the background now, played together with the logo
+        if (savedInstanceState == null && Prefs.startupSound) StartupSound.prepare(applicationContext)
         SingletonImageLoader.setSafe { ctx ->
             ImageLoader.Builder(ctx)
                 .components { add(OkHttpNetworkFetcherFactory(callFactory = { Net.client })) }
@@ -146,8 +151,10 @@ class MainActivity : ComponentActivity() {
                                     if (e.finished) push(Screen.Details(e.toMovie()))
                                     else push(Screen.Sources(e.toMovie(), SourcesHolder(), e.season, e.episode, autoPick = true))
                                 },
+                                onTorBox = { push(Screen.TorBoxFiles) },
                             )
-                            Screen.Providers -> ProvidersScreen(onBack = ::pop) // has its own phone layout
+                            Screen.Providers -> ProvidersScreen(onBack = ::pop, onTorBox = { stack.add(Screen.TorBoxFiles) }) // has its own phone layout
+                            Screen.TorBoxFiles -> TorBoxScreen(onBack = ::pop, onPlay = { stack.add(Screen.Player(it, null)) })
                             is Screen.Details -> if (mobile && !wideLandscape()) {
                                 MobileDetailsScreen(
                                     screen.movie,

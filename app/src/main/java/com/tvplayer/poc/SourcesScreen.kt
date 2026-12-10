@@ -64,6 +64,7 @@ import com.tvplayer.poc.ui.Spinner
 import com.tvplayer.poc.ui.TvButton
 import com.tvplayer.poc.ui.TvCard
 import com.tvplayer.poc.ui.Typo
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /** Survives navigation to the player / Providers and back: results are not searched again, focus + scroll are restored. */
@@ -123,7 +124,16 @@ fun SourcesScreen(
                     m
                 }
             }
-            holder.result = PythonBridge.findStreams(m, paths, season, episode)
+            // the user's own TorBox files (when a key is set) next to the providers' sources, at the top
+            val found = m
+            val (res, own) = kotlinx.coroutines.coroutineScope {
+                val tb = async { runCatching { TorBox.sourcesFor(found, season, episode) } }
+                PythonBridge.findStreams(found, paths, season, episode) to tb.await()
+            }
+            holder.result = StreamsResult(
+                own.getOrDefault(emptyList()) + res.streams,
+                res.errors + listOfNotNull(own.exceptionOrNull()?.let { ProviderError("TorBox", it.message ?: it.toString()) }),
+            )
         } catch (e: kotlinx.coroutines.CancellationException) {
             holder.loadedToken = -1 // interrupted (e.g. the screen was left): search again next time
             throw e
@@ -143,7 +153,7 @@ fun SourcesScreen(
         resolving = src
         scope.launch {
             try {
-                onSelect(PythonBridge.resolve(src, paths))
+                onSelect(if (src.providerId == TorBox.PROVIDER_ID) TorBox.resolve(src) else PythonBridge.resolve(src, paths))
             } catch (t: Throwable) {
                 resolveError = "Nie udało się rozwiązać źródła (${src.provider}): " +
                     (t.message ?: t.toString()).lines().first().take(200)
@@ -362,6 +372,11 @@ private fun SourceRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // the real quality / subtitles of a direct HLS stream (its playlist is read in the background), else the provider's label
+    val probe by androidx.compose.runtime.produceState<ProbeInfo?>(null, src.url) { value = StreamProbe.probe(src) }
+    val quality = probe?.quality?.takeIf { it.isNotBlank() } ?: src.quality
+    val subs = subtitleLangs(src, probe)
+    val subsLabel = if (subs.isEmpty()) null else "Napisy " + subs.take(3).joinToString(" ")
     // Matte tile (#15171E). Focus = slightly lighter fill (#222631) + a clean light 1.5 dp rim; no glow, barely any scaling.
     LiquidPill(
         onClick = onClick,
@@ -386,9 +401,10 @@ private fun SourceRow(
                 Text(subtitleOverride, style = Typo.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (src.quality.isNotBlank()) GlassTag(src.quality, accent = if (qualityRank(src.quality) <= 1) Ink.AccentSoft else null)
+                    if (quality.isNotBlank()) GlassTag(quality, accent = if (qualityRank(quality) <= 1) Ink.AccentSoft else null)
                     val audio = audioLabel(src)
                     if (audio.isNotBlank()) GlassTag(audio, accent = if (isAiLector(src)) Ink.Warning else if (audioRank(src) == 0) Ink.Success else null)
+                    subsLabel?.let { GlassTag(it, accent = if ("PL" in subs) Ink.Accent else null) }
                     streamType(src)?.let { GlassTag(it) }
                     if (seriesNote && !src.episodeAware) GlassTag("bez odcinka")
                 }
@@ -396,7 +412,7 @@ private fun SourceRow(
         } else {
         // fixed tag columns keep the titles aligned; an unknown quality / language leaves its column empty (no "?" / "—")
         Box(Modifier.width(62.dp), contentAlignment = Alignment.CenterStart) {
-            if (src.quality.isNotBlank()) GlassTag(src.quality, accent = if (qualityRank(src.quality) <= 1) Ink.AccentSoft else null)
+            if (quality.isNotBlank()) GlassTag(quality, accent = if (qualityRank(quality) <= 1) Ink.AccentSoft else null)
         }
         Box(Modifier.width(104.dp), contentAlignment = Alignment.CenterStart) {
             val audio = audioLabel(src)
@@ -411,6 +427,10 @@ private fun SourceRow(
         if (seriesNote && !src.episodeAware) {
             // the provider does not take season/episode: its sources are series-level
             GlassTag("bez wyboru odcinka")
+            Spacer(Modifier.width(8.dp))
+        }
+        subsLabel?.let {
+            GlassTag(it, accent = if ("PL" in subs) Ink.Accent else null)
             Spacer(Modifier.width(8.dp))
         }
         streamType(src)?.let { GlassTag(it) }

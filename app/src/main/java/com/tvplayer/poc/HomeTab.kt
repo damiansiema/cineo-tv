@@ -86,6 +86,8 @@ class HomeTabState {
     val listState = LazyListState()
     private val rowStates = HashMap<String, LazyListState>()
     fun rowState(id: String): LazyListState = rowStates.getOrPut(id) { LazyListState() }
+    /** Every row back at its first card (the dock's entry element is the first card of the first row). */
+    suspend fun rowsToStart() { rowStates.values.forEach { if (it.firstVisibleItemIndex != 0 || it.firstVisibleItemScrollOffset != 0) it.scrollToItem(0) } }
     val focus = FocusMemory()
 
     /** "Polecane dla Ciebie" and "Bo obejrzałeś…" (shown after the first row) and the genre rows (at the end). */
@@ -194,6 +196,8 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
     DisposableEffect(state) {
         val fallback: suspend () -> Unit = {
             state.listState.scrollToItem(0)
+            // the entry card is the first one of its row: a row scrolled sideways has it out of composition
+            state.rowsToStart()
             withFrameNanos { }; withFrameNanos { }
             shell.entry.tryFocus()
         }
@@ -395,6 +399,12 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                         if (Prefs.motion) "Ruch tła: włączony" else "Ruch tła: wyłączony",
                         { Prefs.toggleMotion() },
                         Modifier.rememberFocus(shell, state.focus, "motion-toggle"), compact = true,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    TvButton(
+                        if (Prefs.startupSound) "Dźwięk na starcie: włączony" else "Dźwięk na starcie: wyłączony",
+                        { Prefs.toggleStartupSound() },
+                        Modifier.rememberFocus(shell, state.focus, "sound-toggle"), compact = true,
                     )
                     Spacer(Modifier.width(16.dp))
                     Text("Przytrzymaj OK na plakacie, aby go ocenić", style = Typo.Caption.copy(color = Ink.TextTertiary))

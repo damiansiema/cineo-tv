@@ -70,6 +70,14 @@ fun MobileShell(
         shell.splash = false
         if (shell.home.rows == null && shell.home.error == null) shell.home.load()
     }
+    // no start animation on phones: the start sound just rings briefly under the logo
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }
+        StartupSound.play() // with the first drawn frame (the logo on top), not before it
+        kotlinx.coroutines.delay(1800)
+        StartupSound.fadeOut()
+        PythonRuntime.startNow()
+    }
     // Back on another tab goes to Główna first; on Główna it leaves the app (system)
     BackHandler(enabled = shell.tab != Tab.HOME) { shell.tab = Tab.HOME }
     Column(Modifier.fillMaxSize().background(Ink.Base)) {
@@ -240,6 +248,10 @@ private fun MobileHome(state: HomeTabState, onItem: (Movie) -> Unit, onContinue:
                     TvButton(
                         if (Prefs.motion) "Ruch tła: włączony" else "Ruch tła: wyłączony",
                         { Prefs.toggleMotion() }, Modifier.fillMaxWidth(), compact = true,
+                    )
+                    TvButton(
+                        if (Prefs.startupSound) "Dźwięk na starcie: włączony" else "Dźwięk na starcie: wyłączony",
+                        { Prefs.toggleStartupSound() }, Modifier.fillMaxWidth(), compact = true,
                     )
                     Text("Przytrzymaj plakat, aby go ocenić lub dodać do listy", style = Typo.Caption.copy(color = Ink.TextTertiary))
                 }

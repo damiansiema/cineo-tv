@@ -82,6 +82,9 @@ object Prefs {
     /** Slow movement of the background still on the details screen (can be switched off on weaker TVs). */
     var motion by mutableStateOf(true)
         private set
+    /** The short Cineo chime when the app starts. */
+    var startupSound by mutableStateOf(true)
+        private set
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -91,6 +94,7 @@ object Prefs {
         aspect = AspectMode.parse(p.getString("aspect_mode", null))
         showHero = p.getBoolean("home_hero", false)
         motion = p.getBoolean("bg_motion", !weakDevice(context))
+        startupSound = p.getBoolean("startup_sound", true)
     }
 
     /** Low-RAM TVs (or under ~2.5 GB of memory) start with the background movement off; the button can turn it on. */
@@ -118,6 +122,11 @@ object Prefs {
     fun toggleHero() {
         showHero = !showHero
         prefs?.edit()?.putBoolean("home_hero", showHero)?.apply()
+    }
+
+    fun toggleStartupSound() {
+        startupSound = !startupSound
+        prefs?.edit()?.putBoolean("startup_sound", startupSound)?.apply()
     }
 
     fun toggleMotion() {
