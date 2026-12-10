@@ -96,6 +96,8 @@ fun ProvidersScreen(
         catch (t: Throwable) { status = true to ("Błąd listy dostawców: " + t.message) }
     }
     LaunchedEffect(Unit) { refresh() }
+    // the Cineo account sync installed / switched off plugins: reload the list
+    LaunchedEffect(CineoAccount.syncTick) { if (CineoAccount.syncTick > 0) refresh() }
 
     fun install(target: String = url) {
         if (busy || target.isBlank()) return
@@ -177,6 +179,8 @@ fun ProvidersScreen(
         item(key = "torbox") {
             Column {
                 Text("KONTA", style = Typo.Overline, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
+                CineoAccountCard(mobile = true)
+                Spacer(Modifier.height(10.dp))
                 TorBoxProviderCard(onTorBox, mobile = true)
             }
         }
@@ -260,6 +264,8 @@ fun ProvidersScreen(
         }
 
         Spacer(Modifier.height(14.dp))
+        CineoAccountCard(mobile = false)
+        Spacer(Modifier.height(10.dp))
         TorBoxProviderCard(onTorBox, mobile = false)
 
         Spacer(Modifier.height(16.dp))

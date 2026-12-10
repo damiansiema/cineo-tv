@@ -51,7 +51,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Cineo account server in debug builds: the emulator reaches the host's `wrangler pages dev` at 10.0.2.2:8788.
+            // Override with -PcineoServerUrl=... or in ~/.gradle/gradle.properties (a plain-http host must also be allowed in
+            // src/debug/res/xml/network_security_config.xml).
+            val server = (project.findProperty("cineoServerUrl") as String?)?.trim().orEmpty().ifEmpty { "http://10.0.2.2:8788" }
+            buildConfigField("String", "CINEO_SERVER_URL", "\"${server.trimEnd('/')}\"")
+        }
         release {
+            buildConfigField("String", "CINEO_SERVER_URL", "\"https://cineo-tv.pages.dev\"")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // never falls back to the debug key: without RELEASE_* in local.properties the release build fails (see below)

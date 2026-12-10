@@ -1,0 +1,269 @@
+package com.tvplayer.poc
+
+import android.content.Context
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/**
+ * The Cineo account on this device: logs in with the device-code flow (QR / code approved on the phone), keeps the
+ * device token in [SecretStore] and syncs the plugin list the user manages on the website.
+ * The token is sent ONLY to [serverUrl]; it is never logged.
+ */
+object CineoAccount {
+    private const val TOKEN = "device_token"
+    /** `repo` marker in providers_installed.json for files installed by the account sync. */
+    private const val ACCOUNT_REPO = "cineo-account"
+    private val JSON = "application/json; charset=utf-8".toMediaType()
+
+    val serverUrl: String get() = BuildConfig.CINEO_SERVER_URL.trimEnd('/')
+
+    var signedIn by mutableStateOf(false)
+        private set
+    var syncing by mutableStateOf(false)
+        private set
+    /** Message under the account card: (isError, text). */
+    var status by mutableStateOf<Pair<Boolean, String>?>(null)
+        private set
+    var lastSyncMs by mutableLongStateOf(0L)
+        private set
+    /** Bumped when the sync changed the installed plugins, so the list on the Providers screen reloads. */
+    var syncTick by mutableIntStateOf(0)
+        private set
+
+    private val syncMutex = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val http by lazy { Net.client.newBuilder().callTimeout(20, TimeUnit.SECONDS).build() }
+
+    fun init(context: Context) {
+        SecretStore.init(context)
+        signedIn = SecretStore.get(TOKEN) != null
+        lastSyncMs = AccountState.load(ProviderPaths(context.filesDir).accountFile).lastSync
+    }
+
+    // ---------- device-code login ----------
+
+    suspend fun startDevice(name: String): DeviceStart = withContext(Dispatchers.IO) {
+        requireHttps(serverUrl)
+        val body = JSONObject().put("name", name).toString().toRequestBody(JSON)
+        val (code, text) = call(Request.Builder().url("$serverUrl/api/device/start").post(body).build())
+        if (code == 429) error("Za dużo prób. Spróbuj ponownie za chwilę.")
+        parseDeviceStart(text)
+    }
+
+    suspend fun poll(deviceCode: String): DevicePoll = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("device_code", deviceCode).toString().toRequestBody(JSON)
+        val (code, text) = call(Request.Builder().url("$serverUrl/api/device/poll").post(body).build())
+        parseDevicePoll(code, text)
+    }
+
+    /** Stores the token (delivered once by the server) and marks the device as signed in. */
+    fun saveToken(token: String) {
+        SecretStore.put(TOKEN, token)
+        signedIn = true
+        status = null
+    }
+
+    /** Forgets the token on this device. Installed plugins stay. */
+    fun logout() {
+        SecretStore.remove(TOKEN)
+        signedIn = false
+        status = false to "Wylogowano z konta Cineo. Zainstalowane wtyczki zostają."
+    }
+
+    private fun sessionLost() {
+        SecretStore.remove(TOKEN)
+        signedIn = false
+        status = true to "Sesja wygasła lub urządzenie odłączone, zaloguj ponownie."
+    }
+
+    private fun call(req: Request): Pair<Int, String> = http.newCall(req).execute().use { it.code to it.body?.string().orEmpty() }
+
+    private class SessionLost : Exception()
+
+    // ---------- sync ----------
+
+    /** Manual "Synchronizuj" and right after login: in the app's own scope, so leaving the screen does not cut it off. */
+    fun syncNow(context: Context, manual: Boolean = true) {
+        val app = context.applicationContext
+        scope.launch { runGuarded(app, manual) }
+    }
+
+    /** At start: only when signed in, in the background, quiet on errors (no internet). */
+    suspend fun autoSync(context: Context) {
+        if (!signedIn) return
+        runGuarded(context.applicationContext, manual = false)
+    }
+
+    private suspend fun runGuarded(context: Context, manual: Boolean) {
+        if (!syncMutex.tryLock()) return
+        syncing = true
+        if (manual) status = false to "Synchronizuję…"
+        try {
+            val r = withTimeout(if (manual) 120_000 else 90_000) { doSync(context) }
+            lastSyncMs = System.currentTimeMillis()
+            status = r.errors.isNotEmpty() to r.message()
+            if (r.changed) syncTick++
+        } catch (e: SessionLost) {
+            sessionLost()
+        } catch (e: TimeoutCancellationException) {
+            if (manual) status = true to "Synchronizacja trwa zbyt długo. Spróbuj ponownie."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Log.w(PythonBridge.TAG, "CineoAccount: sync failed: ${(t.message ?: t.toString()).lines().first()}")
+            if (manual) status = true to ("Błąd synchronizacji: " + (t.message ?: t.toString()).lines().first())
+        } finally {
+            syncing = false
+            syncMutex.unlock()
+        }
+    }
+
+    private class Report {
+        val added = mutableListOf<String>()
+        val updated = mutableListOf<String>()
+        var unchanged = 0
+        val disabled = mutableListOf<String>()
+        val enabled = mutableListOf<String>()
+        val manual = mutableListOf<String>()
+        val errors = mutableListOf<String>()
+        val changed get() = added.isNotEmpty() || updated.isNotEmpty() || disabled.isNotEmpty() || enabled.isNotEmpty()
+
+        fun message(): String = buildString {
+            val parts = mutableListOf<String>()
+            if (added.isNotEmpty()) parts += "nowe: " + added.joinToString(", ")
+            if (updated.isNotEmpty()) parts += "zaktualizowane: " + updated.joinToString(", ")
+            if (disabled.isNotEmpty()) parts += "wyłączone: " + disabled.joinToString(", ")
+            if (enabled.isNotEmpty()) parts += "włączone: " + enabled.joinToString(", ")
+            if (unchanged > 0) parts += "bez zmian: $unchanged"
+            append("Zsynchronizowano z kontem Cineo")
+            if (parts.isNotEmpty()) append(": ").append(parts.joinToString("  ·  "))
+            if (manual.isNotEmpty()) append("\nPominięte (zainstalowane ręcznie): ").append(manual.joinToString(", "))
+            if (errors.isNotEmpty()) append("\nBłędy: ").append(errors.joinToString("; "))
+        }
+    }
+
+    private suspend fun doSync(context: Context): Report {
+        val paths = ProviderPaths(context.filesDir)
+        val token = SecretStore.get(TOKEN) ?: throw SessionLost()
+        val (code, body) = withContext(Dispatchers.IO) {
+            call(Request.Builder().url("$serverUrl/api/app/sync").header("Authorization", "Bearer $token").build())
+        }
+        if (code == 401) throw SessionLost()
+        if (code !in 200..299) error("Serwer odpowiedział HTTP $code")
+        val list = parseSync(body)
+
+        val report = Report().also { it.errors += list.skipped }
+        val state = ProviderManager.installed(paths)
+        val acct = AccountState.load(paths.accountFile)
+        val current = linkedSetOf<String>()
+        /** The token goes only to the Cineo server; plugin files on other hosts are public. */
+        fun headers(url: String) = if (sameOrigin(url, serverUrl)) mapOf("Authorization" to "Bearer $token") else emptyMap()
+
+        /** One file: skip when ours and unchanged; refuse to touch a hand-installed one; REQUIRE the sha256 when given. */
+        suspend fun place(fname: String, label: String, url: String, sha: String?, version: Int, library: Boolean, marker: String) {
+            val prev = state.optJSONObject(fname)
+            val existed = File(paths.externalDir, fname).isFile
+            if (existed && (prev == null || prev.optString("repo") != marker)) { report.manual += label; return }
+            if (existed && prev != null && sha != null && prev.optString("sha256") == sha) {
+                report.unchanged++; if (!library) current += fname; return
+            }
+            val bytes = ProviderManager.download(url, 512 * 1024, headers(url))
+            val actual = sha256Hex(bytes)
+            if (sha != null && sha != actual) error("suma sha256 się nie zgadza, plik odrzucony")
+            if (sha == null && existed && prev != null && prev.optString("sha256") == actual) {
+                report.unchanged++; if (!library) current += fname; return
+            }
+            callRunner("install_provider_from_text", fname, String(bytes, Charsets.UTF_8), paths.externalDir.absolutePath).orThrow()
+            state.put(fname, JSONObject().put("version", version).put("sha256", actual).put("repo", marker))
+            val shown = if (version > 0) "$label v$version" else label
+            if (existed) report.updated += shown else report.added += shown
+            if (!library) current += fname
+        }
+        suspend fun guarded(label: String, block: suspend () -> Unit) {
+            try { block() }
+            catch (e: CancellationException) { throw e }
+            catch (t: Throwable) { report.errors += "$label: " + (t.message ?: t.toString()).lines().first() }
+        }
+
+        for (p in list.providers) guarded(p.name) {
+            requireHttps(p.url)
+            place(pluginFileName(p.url)!!, p.name, p.url, p.sha256, p.version, p.library, ACCOUNT_REPO)
+        }
+        val repoLinks = mutableListOf<SyncOwn>()
+        for (o in list.own) {
+            if (o.kind == "file") guarded(o.filename ?: o.id) {
+                requireHttps(o.url)
+                place(o.filename!!, o.filename, o.url, o.sha256, 0, false, ACCOUNT_REPO)
+            } else if (pluginFileName(o.url) != null) guarded(o.url) {
+                requireHttps(o.url)
+                place(pluginFileName(o.url)!!, pluginFileName(o.url)!!, o.url, null, 0, false, o.url)
+            } else repoLinks += o
+        }
+        ProviderManager.saveInstalled(paths, state)
+        // repo.json links go through the regular repository installer (it keeps its own state file, so after ours is saved)
+        for (o in repoLinks) guarded(o.url) {
+            val before = ProviderManager.installed(paths)
+            val touched = linkedSetOf<String>()
+            try { ProviderManager.installRepoQuiet(paths, o.url, touched) } finally { current += touched }
+            val after = ProviderManager.installed(paths)
+            for (f in touched) {
+                val name = f.removeSuffix(".py")
+                val v = after.optJSONObject(f)?.optInt("version", 0) ?: 0
+                val shown = if (v > 0) "$name v$v" else name
+                when {
+                    before.optJSONObject(f) == null -> report.added += shown
+                    before.optJSONObject(f)?.optString("sha256") != after.optJSONObject(f)?.optString("sha256") -> report.updated += shown
+                    else -> report.unchanged++
+                }
+            }
+        }
+
+        // what the account no longer provides is only SWITCHED OFF (never deleted), and only after a clean sync
+        val plan = planSync(acct.managed, acct.disabledBySync, current, applyRemovals = report.errors.isEmpty())
+        val names = plan.toDisable + plan.toEnable
+        if (names.isNotEmpty()) {
+            val infos = ProviderManager.list(paths)
+            for (n in plan.toDisable) infos.firstOrNull { it.filename == n }?.let { ProviderManager.setEnabled(paths, it.id, false); report.disabled += it.name.removeSuffix("_provider") }
+            for (n in plan.toEnable) infos.firstOrNull { it.filename == n }?.let { ProviderManager.setEnabled(paths, it.id, true); report.enabled += it.name.removeSuffix("_provider") }
+        }
+        AccountState(plan.managed, plan.disabledBySync, System.currentTimeMillis()).save(paths.accountFile)
+        Log.d(PythonBridge.TAG, "CineoAccount.sync -> added=${report.added.size} updated=${report.updated.size} unchanged=${report.unchanged} " +
+            "disabled=${report.disabled.size} enabled=${report.enabled.size} manual=${report.manual.size} errors=${report.errors.size}")
+        return report
+    }
+}
+
+/** What the account manages here (file names), what an earlier sync switched off, and when it last ran. */
+class AccountState(val managed: Set<String>, val disabledBySync: Set<String>, val lastSync: Long) {
+    fun save(f: File) = f.writeTextAtomic(
+        JSONObject().put("managed", JSONArray(managed.toList())).put("disabled_by_sync", JSONArray(disabledBySync.toList())).put("last_sync", lastSync).toString(1),
+    )
+
+    companion object {
+        fun load(f: File): AccountState = runCatching {
+            val o = JSONObject(f.readText())
+            fun set(k: String) = o.optJSONArray(k)?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet()
+            AccountState(set("managed"), set("disabled_by_sync"), o.optLong("last_sync", 0L))
+        }.getOrDefault(AccountState(emptySet(), emptySet(), 0L))
+    }
+}

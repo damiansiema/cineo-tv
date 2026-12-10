@@ -23,6 +23,8 @@ class ProviderPaths(filesDir: File) {
     val reposFile = File(filesDir, "providers_repos.json")
     /** What is installed from repositories: `{"<file>.py": {"version": 3, "sha256": "...", "repo": "https://..."}}`. */
     val installedFile = File(filesDir, "providers_installed.json")
+    /** What the Cineo account manages on this device (see AccountSync.kt): `{"managed": [...], "disabled_by_sync": [...]}`. */
+    val accountFile = File(filesDir, "providers_account.json")
 }
 
 /** Writes through a temp file and a rename, so a reader never sees a half-written file. */
@@ -38,16 +40,36 @@ internal fun File.writeTextAtomic(text: String) {
 internal fun sha256Hex(bytes: ByteArray): String =
     java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-/** Only https: over plain http anyone on the network path (Wi-Fi, router, ISP) could swap the plugin code. */
-internal fun requireHttps(url: String) {
-    if (!url.startsWith("https://", ignoreCase = true)) error("Dozwolone są tylko adresy https:// ($url)")
+/**
+ * Only https: over plain http anyone on the network path (Wi-Fi, router, ISP) could swap the plugin code.
+ * One exception, for DEBUG builds only: plain http to the host of the Cineo dev server ([serverUrl], e.g.
+ * `http://10.0.2.2:8788` for the emulator). In release builds [debug] is false, so http is never accepted.
+ */
+internal fun isUrlAllowed(url: String, debug: Boolean, serverUrl: String): Boolean {
+    val u = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return false
+    val host = u.host?.takeIf { it.isNotEmpty() } ?: return false
+    when (u.scheme?.lowercase()) {
+        "https" -> return true
+        "http" -> {
+            if (!debug) return false
+            val s = runCatching { java.net.URI(serverUrl.trim()) }.getOrNull() ?: return false
+            if (!s.scheme.equals("http", ignoreCase = true)) return false
+            val sh = s.host ?: return false
+            return host.equals(sh, ignoreCase = true) && (if (u.port < 0) 80 else u.port) == (if (s.port < 0) 80 else s.port)
+        }
+        else -> return false
+    }
 }
 
-private suspend fun callRunner(fn: String, vararg args: Any?): JSONObject = withContext(Dispatchers.IO) {
+internal fun requireHttps(url: String) {
+    if (!isUrlAllowed(url, BuildConfig.DEBUG, BuildConfig.CINEO_SERVER_URL)) error("Dozwolone są tylko adresy https:// ($url)")
+}
+
+internal suspend fun callRunner(fn: String, vararg args: Any?): JSONObject = withContext(Dispatchers.IO) {
     JSONObject(PythonRuntime.get().getModule("runner").callAttr(fn, *args).toString())
 }
 
-private fun JSONObject.orThrow(): JSONObject {
+internal fun JSONObject.orThrow(): JSONObject {
     if (!optBoolean("ok")) error(optString("error", "unknown error") + optString("traceback").let { if (it.isBlank()) "" else "\n$it" })
     return this
 }
@@ -112,6 +134,12 @@ object ProviderManager {
         return msg
     }
 
+    /** Installs a repo.json for the Cineo account sync: like [install] but not remembered in the saved repositories; [touched] gets the file names. */
+    internal suspend fun installRepoQuiet(p: ProviderPaths, repoUrl: String, touched: MutableSet<String>): String {
+        requireHttps(repoUrl)
+        return installRepo(p, repoUrl, touched)
+    }
+
     /**
      * Checks every saved repository and installs only what changed (new `version`, new `sha256`, or - for
      * repositories without versions - different file content). Returns a per-repository report.
@@ -138,13 +166,14 @@ object ProviderManager {
         p.reposFile.writeTextAtomic(JSONObject().put("repos", org.json.JSONArray(all)).toString())
     }
 
-    private fun installed(p: ProviderPaths): JSONObject =
+    internal fun installed(p: ProviderPaths): JSONObject =
         runCatching { JSONObject(p.installedFile.readText()) }.getOrDefault(JSONObject())
 
-    private fun saveInstalled(p: ProviderPaths, o: JSONObject) = p.installedFile.writeTextAtomic(o.toString(1))
+    internal fun saveInstalled(p: ProviderPaths, o: JSONObject) = p.installedFile.writeTextAtomic(o.toString(1))
 
-    private suspend fun download(url: String, maxBytes: Long): ByteArray = withContext(Dispatchers.IO) {
-        val req = okhttp3.Request.Builder().url(url).header("User-Agent", "TvPlayerPoc/1.0").header("Cache-Control", "no-cache").build()
+    internal suspend fun download(url: String, maxBytes: Long, headers: Map<String, String> = emptyMap()): ByteArray = withContext(Dispatchers.IO) {
+        val req = okhttp3.Request.Builder().url(url).header("User-Agent", "TvPlayerPoc/1.0").header("Cache-Control", "no-cache")
+            .apply { headers.forEach { (k, v) -> header(k, v) } }.build()
         Net.client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) error("HTTP ${r.code} dla $url")
             val body = r.body ?: error("Pusta odpowiedź: $url")
@@ -160,7 +189,7 @@ object ProviderManager {
      *  - `version`: when equal to the installed one (and sha256 unchanged), the file is not downloaded again.
      * A file name already installed from a DIFFERENT repository is not overwritten (name clash).
      */
-    private suspend fun installRepo(p: ProviderPaths, repoUrl: String): String {
+    private suspend fun installRepo(p: ProviderPaths, repoUrl: String, touched: MutableSet<String>? = null): String {
         val manifest = JSONObject(String(download(repoUrl, 256 * 1024), Charsets.UTF_8))
         val arr = manifest.optJSONArray("providers") ?: error("repo.json bez listy \"providers\"")
         val name = manifest.optString("name", repoUrl)
@@ -188,17 +217,18 @@ object ProviderManager {
                 }
                 if (prev != null && existedBefore && version >= 0 && prev.optInt("version", -2) == version &&
                     (expectedSha.isEmpty() || expectedSha == prev.optString("sha256"))
-                ) { unchanged++; continue }
+                ) { unchanged++; touched?.add(fname); continue }
 
                 val bytes = download(file.toString(), 512 * 1024)
                 val sha = sha256Hex(bytes)
                 if (expectedSha.isNotEmpty() && expectedSha != sha) {
                     error("suma sha256 się nie zgadza - plik odrzucony (oczekiwano ${expectedSha.take(12)}…, jest ${sha.take(12)}…)")
                 }
-                if (prev != null && existedBefore && prev.optString("sha256") == sha) { unchanged++; continue }
+                if (prev != null && existedBefore && prev.optString("sha256") == sha) { unchanged++; touched?.add(fname); continue }
 
                 callRunner("install_provider_from_text", fname, String(bytes, Charsets.UTF_8), p.externalDir.absolutePath).orThrow()
                 state.put(fname, JSONObject().put("version", version).put("sha256", sha).put("repo", repoUrl))
+                touched?.add(fname)
                 when {
                     prev == null || !existedBefore -> added += "$label" + if (version >= 0) " v$version" else ""
                     else -> {

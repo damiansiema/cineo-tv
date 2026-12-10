@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
         Tmdb.initLogoCache(applicationContext)
         Omdb.init(applicationContext)
         TorBox.init(applicationContext)
+        CineoAccount.init(applicationContext)
         // the Cineo sound, once per cold start: decoded in the background now, played together with the logo
         if (savedInstanceState == null && Prefs.startupSound) StartupSound.prepare(applicationContext)
         SingletonImageLoader.setSafe { ctx ->
@@ -100,6 +101,8 @@ class MainActivity : ComponentActivity() {
                     val stack = remember { mutableStateListOf<Screen>(Screen.Shell) }
                     val shell = remember { ShellState() }
                     LaunchedEffect(Unit) { StartupGate.homeReady.await(); Updater.checkOnStart() }
+                    // Cineo account: sync the plugin list in the background once the first content is up (quiet when offline)
+                    LaunchedEffect(Unit) { StartupGate.homeReady.await(); delay(3000); CineoAccount.autoSync(applicationContext) }
                     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
                     /** Leaving the shell: when we come back, put focus on the element that was focused. */
                     fun push(screen: Screen) { shell.restoreFocus = true; stack.add(screen) }
