@@ -44,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import com.tvplayer.poc.ui.CategoryChip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +82,10 @@ class SourcesHolder {
     /** The list already slid in once (coming back from the player it is simply there). */
     var revealedToken: Int = -1
     val listState = LazyListState()
+    /** The selected tab; null until the results arrive (then [defaultSourceTab]). Kept while searching again. Not saved to disk. */
+    var tab by mutableStateOf<SourceTab?>(null)
+    /** False right after a tab was picked: the list must not grab the focus from the pill. */
+    var listMayTakeFocus = true
 }
 
 @Composable
@@ -112,6 +118,7 @@ fun SourcesScreen(
         holder.result = null
         holder.failure = null
         holder.focusIndex = 0
+        holder.listMayTakeFocus = true
         try {
             // Make sure we have imdb_id/original_title even if the user clicked "Odtwórz" before DetailsScreen finished.
             var m = movie
@@ -166,10 +173,24 @@ fun SourcesScreen(
     val searching = r == null && holder.failure == null
     val mobile = LocalMobile.current // phone / tablet: upright layout, back arrow, provider errors under the list
 
+    // the tab the previous episode was watched from (this session), or - when continuing - the remembered source's category
+    fun preferredTab(): SourceTab? = SourceTabSession.last(movie)
+        ?: if (autoPick) SourceMemory.last(movie)?.let { if (isTorBoxSource(it.providerId)) SourceTab.TORBOX else SourceTab.CINEO } else null
+    val tab = holder.tab ?: r?.let { defaultSourceTab(it.streams, preferredTab()) } ?: SourceTab.CINEO
+    LaunchedEffect(r) { if (r != null && holder.tab == null) holder.tab = tab }
+    val pillRequesters = remember { SourceTab.entries.associateWith { FocusRequester() } }
+    fun selectTab(t: SourceTab) {
+        if (holder.tab == t) return
+        holder.tab = t
+        holder.focusIndex = 0
+        holder.listMayTakeFocus = false
+        scope.launch { holder.listState.scrollToItem(0) }
+    }
+
     LaunchedEffect(r) {
         if (!autoPick || r == null || holder.autoTried) return@LaunchedEffect
         holder.autoTried = true
-        val src = SourceMemory.choose(SourceMemory.last(movie), r.streams) ?: return@LaunchedEffect
+        val src = chooseForAutoplay(SourceMemory.last(movie), r.streams) ?: return@LaunchedEffect
         Log.d(PythonBridge.TAG, "SourcesScreen: auto-starting remembered source ${src.providerId} / ${src.host}")
         play(src)
     }
@@ -245,17 +266,14 @@ fun SourcesScreen(
             }
             mobile -> Column(Modifier.weight(1f).fillMaxWidth()) {
                 val res = r!!
-                Text("DOSTĘPNE ŹRÓDŁA  ·  ${res.streams.size}", style = Typo.Overline)
+                val shown = streamsFor(tab, res.streams)
+                Text("DOSTĘPNE ŹRÓDŁA", style = Typo.Overline)
                 Spacer(Modifier.height(8.dp))
-                if (res.streams.isEmpty()) {
+                SourceTabPills(res.streams, tab, ::selectTab, pillRequesters)
+                Spacer(Modifier.height(10.dp))
+                if (shown.isEmpty()) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        Panel(Modifier.fillMaxWidth()) {
-                            Text("Nie znaleziono źródeł", style = Typo.Headline)
-                            Spacer(Modifier.height(6.dp))
-                            Text("Włącz więcej dostawców albo dodaj nowego w ekranie Dostawcy.", style = Typo.BodySecondary)
-                            Spacer(Modifier.height(16.dp))
-                            TvButton("Otwórz Dostawców", onOpenProviders, kind = ButtonKind.Primary)
-                        }
+                        EmptyTabPanel(tab, onOpenProviders)
                         if (res.errors.isNotEmpty()) {
                             Spacer(Modifier.height(12.dp))
                             ProviderErrorsCard(res.errors, onOpenProviders, Modifier.fillMaxWidth())
@@ -263,7 +281,7 @@ fun SourcesScreen(
                     }
                 } else {
                     SourceList(
-                        res.streams, holder, seriesNote = movie.isTv, headline = headline, enabled = resolving == null,
+                        shown, holder, seriesNote = movie.isTv, headline = headline, enabled = resolving == null, upTo = pillRequesters.getValue(tab),
                         footer = {
                             if (res.errors.isNotEmpty()) ProviderErrorsCard(res.errors, onOpenProviders, Modifier.fillMaxWidth().padding(top = 8.dp))
                         },
@@ -272,24 +290,17 @@ fun SourcesScreen(
             }
             else -> Row(Modifier.weight(1f).fillMaxWidth()) {
                 val res = r!!
-                // ---- left: playable sources ----
+                val shown = streamsFor(tab, res.streams)
+                // ---- left: the tabs + playable sources ----
                 Column(Modifier.weight(1f)) {
-                    Text("DOSTĘPNE ŹRÓDŁA  ·  ${res.streams.size}", style = Typo.Overline)
-                    Spacer(Modifier.height(10.dp))
-                    if (res.streams.isEmpty()) {
-                        Panel(Modifier.fillMaxWidth()) {
-                            Text("Nie znaleziono źródeł", style = Typo.Headline)
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "Włącz więcej dostawców albo dodaj nowego w ekranie Dostawcy.",
-                                style = Typo.BodySecondary,
-                            )
-                            Spacer(Modifier.height(16.dp))
-                            TvButton("Otwórz Dostawców", onOpenProviders, kind = ButtonKind.Primary)
-                        }
-                    } else {
-                        SourceList(res.streams, holder, seriesNote = movie.isTv, headline = headline, enabled = resolving == null) { src -> play(src) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("DOSTĘPNE ŹRÓDŁA", style = Typo.Overline)
+                        Spacer(Modifier.width(18.dp))
+                        SourceTabPills(res.streams, tab, ::selectTab, pillRequesters)
                     }
+                    Spacer(Modifier.height(10.dp))
+                    if (shown.isEmpty()) EmptyTabPanel(tab, onOpenProviders)
+                    else SourceList(shown, holder, seriesNote = movie.isTv, headline = headline, enabled = resolving == null, upTo = pillRequesters.getValue(tab)) { src -> play(src) }
                 }
                 // ---- right: provider errors, kept apart from playable sources ----
                 if (res.errors.isNotEmpty()) {
@@ -309,6 +320,8 @@ private fun SourceList(
     seriesNote: Boolean,
     headline: String,
     enabled: Boolean,
+    /** Up from the first source goes to the active tab pill. */
+    upTo: FocusRequester? = null,
     /** Phone / tablet: shown after the last source (the provider errors). */
     footer: (@Composable () -> Unit)? = null,
     onClick: (StreamSource) -> Unit,
@@ -326,7 +339,7 @@ private fun SourceList(
         itemsIndexed(streams, key = { i, s -> "$i:${s.url}" }, contentType = { _, _ -> "source" }) { i, src ->
             val fr = remember { FocusRequester() }
             LaunchedEffect(Unit) {
-                if (i == holder.focusIndex) { withFrameNanos { }; runCatching { fr.requestFocus() } }
+                if (i == holder.focusIndex && holder.listMayTakeFocus) { withFrameNanos { }; runCatching { fr.requestFocus() } }
             }
             // first time the results arrive the cards slide up one after another
             val reveal = remember { Animatable(if (holder.revealedToken == holder.searchToken) 1f else 0f) }
@@ -340,7 +353,9 @@ private fun SourceList(
                 subtitleOverride = subtitles[i],
                 enabled = enabled,
                 onClick = { holder.focusIndex = i; onClick(src) },
-                modifier = Modifier.focusRequester(fr).onFocusChanged { if (it.isFocused) holder.focusIndex = i }
+                modifier = Modifier.focusRequester(fr)
+                    .let { m -> if (i == 0 && upTo != null) m.focusProperties { up = upTo } else m }
+                    .onFocusChanged { if (it.isFocused) { holder.focusIndex = i; holder.listMayTakeFocus = true } }
                     .graphicsLayer { alpha = reveal.value; translationY = (1f - reveal.value) * 28.dp.toPx() },
             )
         }
@@ -467,5 +482,31 @@ private fun ProviderErrorsCard(errors: List<ProviderError>, onOpenProviders: () 
             Spacer(Modifier.height(12.dp))
         }
         TvButton("Otwórz Dostawców", onOpenProviders, compact = true)
+    }
+}
+
+/** "Cineo · 12" / "TorBox · 58": always both pills, even when a category is empty. */
+@Composable
+private fun SourceTabPills(streams: List<StreamSource>, selected: SourceTab, onSelect: (SourceTab) -> Unit, requesters: Map<SourceTab, FocusRequester>) {
+    val counts = tabCounts(streams)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        for (t in SourceTab.entries) {
+            CategoryChip(tabLabel(t, counts[t] ?: 0), selected = t == selected, onClick = { onSelect(t) }, modifier = Modifier.focusRequester(requesters.getValue(t)))
+        }
+    }
+}
+
+/** A short message instead of an empty list. */
+@Composable
+private fun EmptyTabPanel(tab: SourceTab, onOpenProviders: () -> Unit) {
+    val (title, text) = emptyTabMessage(tab, TorBox.apiKey.isNotBlank())
+    Panel(Modifier.fillMaxWidth()) {
+        Text(title, style = Typo.Headline)
+        Spacer(Modifier.height(6.dp))
+        Text(text, style = Typo.BodySecondary)
+        if (tab == SourceTab.CINEO) {
+            Spacer(Modifier.height(16.dp))
+            TvButton("Otwórz Dostawców", onOpenProviders, kind = ButtonKind.Primary)
+        }
     }
 }

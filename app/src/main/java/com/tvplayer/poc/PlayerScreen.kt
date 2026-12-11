@@ -261,7 +261,7 @@ private fun PlayerContent(
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
                 // the source works: start it again next time ("Kontynuuj oglądanie", next episode)
-                if (playing && !played) { played = true; info?.let { SourceMemory.remember(it.movie, source) } }
+                if (playing && !played) { played = true; info?.let { SourceMemory.remember(it.movie, source); SourceTabSession.remember(it.movie, source) } }
                 if (!playing) saveProgress() // pause, end of stream, buffering
             }
             override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { playWhenReady = ready }
