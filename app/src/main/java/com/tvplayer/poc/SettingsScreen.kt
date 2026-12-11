@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -556,6 +557,7 @@ private fun FocusBox(
     shape: Shape,
     enabled: Boolean = true,
     outerRing: Dp? = 2.25.dp,
+    onFocused: () -> Unit = {},
     content: @Composable androidx.compose.foundation.layout.BoxScope.(Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -573,7 +575,7 @@ private fun FocusBox(
                     drawRoundRect(Color.White, Offset(-1.5f * w, -1.5f * w), Size(size.width + 3 * w, size.height + 3 * w), CornerRadius(r + 1.5f * w), style = Stroke(w))
                 }
             }
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onClick),
     ) { content(focused) }
 }
@@ -605,43 +607,46 @@ private fun SettingsButton(
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ProviderRowItem(row: ProviderRow, onToggle: (Boolean) -> Unit, onConfig: () -> Unit) {
-    val rowReq = remember { FocusRequester() }
-    val gearReq = remember { FocusRequester() }
-    FocusBox(
-        onClick = { onToggle(!row.enabled) },
-        modifier = Modifier.fillMaxWidth().height(42.dp).focusRequester(rowReq)
-            .focusProperties { if (row.requiresConfig) right = gearReq },
-        shape = RowShape,
-        outerRing = null,
-    ) { focused ->
-        Row(
-            Modifier.fillMaxSize()
-                .background(Color.White.copy(alpha = if (focused) 0.08f else 0.03f), RowShape)
-                .border(1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.08f), RowShape)
-                .padding(horizontal = 13.5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(row.name, style = Typo.Headline.copy(fontSize = 16.5.sp, lineHeight = 20.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(row.filename, style = Typo.Caption.copy(fontSize = 11.sp, lineHeight = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.width(10.5.dp))
-            if (row.requiresConfig) {
-                FocusBox(
-                    onClick = onConfig,
-                    modifier = Modifier.size(width = 39.dp, height = 28.dp).focusRequester(gearReq).focusProperties { left = rowReq },
-                    shape = SmallBtnShape,
-                    outerRing = 1.5.dp,
-                ) {
-                    Box(Modifier.fillMaxSize().background(Ink.SurfaceHigh, SmallBtnShape).border(1.dp, Ink.BorderStrong, SmallBtnShape), contentAlignment = Alignment.Center) {
-                        Text("⚙", style = Typo.Label.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
-                    }
-                }
-            } else Spacer(Modifier.width(39.dp))
-            Spacer(Modifier.width(10.5.dp))
-            SwitchVisual(row.enabled)
+    // The row itself is not focusable: only the gear and the switch are. Whichever gets focus scrolls the WHOLE row into view.
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val onChildFocus = { scope.launch { bring.bringIntoView() }; Unit }
+    Row(
+        Modifier.fillMaxWidth().height(42.dp)
+            .bringIntoViewRequester(bring)
+            .background(Color.White.copy(alpha = 0.03f), RowShape)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RowShape)
+            .padding(horizontal = 13.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(row.name, style = Typo.Headline.copy(fontSize = 16.5.sp, lineHeight = 20.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(row.filename, style = Typo.Caption.copy(fontSize = 11.sp, lineHeight = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        Spacer(Modifier.width(10.5.dp))
+        if (row.requiresConfig) {
+            FocusBox(
+                onClick = onConfig,
+                modifier = Modifier.size(width = 39.dp, height = 28.dp),
+                shape = SmallBtnShape,
+                outerRing = 1.5.dp,
+                onFocused = onChildFocus,
+            ) {
+                Box(Modifier.fillMaxSize().background(Ink.SurfaceHigh, SmallBtnShape).border(1.dp, Ink.BorderStrong, SmallBtnShape), contentAlignment = Alignment.Center) {
+                    Text("⚙", style = Typo.Label.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+                }
+            }
+        } else Spacer(Modifier.width(39.dp))
+        Spacer(Modifier.width(10.5.dp))
+        FocusBox(
+            onClick = { onToggle(!row.enabled) },
+            modifier = Modifier.size(width = 39.dp, height = 22.5.dp),
+            shape = RoundedCornerShape(11.25.dp),
+            outerRing = 1.5.dp,
+            onFocused = onChildFocus,
+        ) { SwitchVisual(row.enabled) }
     }
 }
 
