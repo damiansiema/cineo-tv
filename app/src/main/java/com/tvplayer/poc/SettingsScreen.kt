@@ -406,14 +406,20 @@ private fun SettingsCard(modifier: Modifier = Modifier, content: @Composable and
 }
 
 @Composable
-private fun CardHeader(letter: String, brand: Boolean, title: String, text: String, textColor: Color) {
+private fun CardHeader(logo: Int, title: String, text: String, textColor: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val shape = RoundedCornerShape(12.dp)
         Box(
-            Modifier.size(44.dp).clip(shape).let { if (brand) it.background(BrandBrush) else it.background(Ink.SurfaceHigh).border(1.dp, Ink.BorderStrong, shape) },
+            Modifier.size(44.dp).clip(shape).background(Ink.SurfaceHigh).border(1.dp, Ink.BorderStrong, shape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(letter, style = Typo.Label.copy(fontSize = if (brand) 20.sp else 19.sp, fontWeight = FontWeight.Bold), color = if (brand) Ink.Base else Ink.AccentSoft)
+            // Bundled resources only (no network). Same Cineo mark as the dock; TorBox logo: see ic_torbox_logo.xml for its source.
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(logo),
+                contentDescription = title,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(7.dp),
+            )
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -433,7 +439,7 @@ private fun AccountCard(a: SettingsActions, modifier: Modifier = Modifier) {
     SettingsCard(modifier) {
         val synced = CineoAccount.lastSyncMs.takeIf { it > 0 }?.let { "  ·  zsynchronizowano " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }.orEmpty()
         CardHeader(
-            "C", true, "Konto Cineo",
+            com.tvplayer.poc.R.drawable.ic_cineo_logo, "Konto Cineo",
             if (signedIn) "✓ Połączono$synced" else "Dostawcy z Twojego konta na stronie, na każdym urządzeniu. Zaloguj się kodem QR.",
             if (signedIn) Ink.Success else Ink.TextSecondary,
         )
@@ -459,7 +465,7 @@ private fun TorBoxCard(a: SettingsActions, modifier: Modifier = Modifier) {
     SettingsCard(modifier) {
         val acc = TorBox.account
         CardHeader(
-            "T", false, "TorBox",
+            com.tvplayer.poc.R.drawable.ic_torbox_logo, "TorBox",
             when {
                 !signedIn -> "Twoja chmura: pliki z konta jako źródła. Zaloguj się kodem QR."
                 fromAccount -> "✓ Klucz aktywny  ·  z konta Cineo"

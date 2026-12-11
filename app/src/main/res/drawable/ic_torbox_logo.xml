@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  TorBox logo, used ONLY to mark the TorBox integration (Settings card / source tabs).
+  Source: official logo SVG served by https://torbox.app (https://torbox.app/assets/logo-bb7a9579.svg, downloaded 2026-12-11),
+  converted mechanically to a VectorDrawable (4 polygons, original colours and geometry; viewBox 367 308 766 884 shifted to the origin).
+  Not redrawn. TorBox is a trademark of its owner; no affiliation implied.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="76.6dp"
+    android:height="88.4dp"
+    android:viewportWidth="766"
+    android:viewportHeight="884">
+    <path android:fillColor="#FF00444D" android:pathData="M382.99,441.99 L382.99,883.96 L0.25,662.97 L0.25,221.01 Z" />
+    <path android:fillColor="#FF34BA90" android:pathData="M765.75,221.01 L765.75,662.97 L382.99,883.96 L382.99,441.99 L505.87,371.05 L589.71,322.66 Z" />
+    <path android:fillColor="#FF52A153" android:pathData="M765.75,221.01 L382.99,441.99 L0.25,221.01 L382.99,0.04 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M676.04,431.36 L591.66,749.08 L585.40,543.84 L472.71,607.39 L505.87,371.05 L589.71,322.66 L564.81,491.21 Z" />
+</vector>
