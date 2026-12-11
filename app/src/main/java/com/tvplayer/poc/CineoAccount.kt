@@ -86,12 +86,14 @@ object CineoAccount {
     /** Forgets the token on this device. Installed plugins stay. */
     fun logout() {
         SecretStore.remove(TOKEN)
+        TorBox.dropHandoffKey()
         signedIn = false
         status = false to "Wylogowano z konta Cineo. Zainstalowane wtyczki zostają."
     }
 
     private fun sessionLost() {
         SecretStore.remove(TOKEN)
+        TorBox.dropHandoffKey()
         signedIn = false
         status = true to "Sesja wygasła lub urządzenie odłączone, zaloguj ponownie."
     }
@@ -121,7 +123,7 @@ object CineoAccount {
         try {
             val r = withTimeout(if (manual) 120_000 else 90_000) { doSync(context) }
             lastSyncMs = System.currentTimeMillis()
-            status = r.errors.isNotEmpty() to r.message()
+            status = (r.errors.isNotEmpty() || r.torboxFailed) to r.message()
             if (r.changed) syncTick++
         } catch (e: SessionLost) {
             sessionLost()
@@ -146,6 +148,8 @@ object CineoAccount {
         val enabled = mutableListOf<String>()
         val manual = mutableListOf<String>()
         val errors = mutableListOf<String>()
+        var torboxReceived = false
+        var torboxFailed = false
         val changed get() = added.isNotEmpty() || updated.isNotEmpty() || disabled.isNotEmpty() || enabled.isNotEmpty()
 
         fun message(): String = buildString {
@@ -159,6 +163,8 @@ object CineoAccount {
             if (parts.isNotEmpty()) append(": ").append(parts.joinToString("  ·  "))
             if (manual.isNotEmpty()) append("\nPominięte (zainstalowane ręcznie): ").append(manual.joinToString(", "))
             if (errors.isNotEmpty()) append("\nBłędy: ").append(errors.joinToString("; "))
+            if (torboxReceived) append("\nKlucz TorBox odebrany")
+            if (torboxFailed) append("\nNie udało się zapisać klucza, wyślij go ponownie ze strony")
         }
     }
 
@@ -173,6 +179,14 @@ object CineoAccount {
         val list = parseSync(body)
 
         val report = Report().also { it.errors += list.skipped }
+        if (list.torboxPending) {
+            // first: the server deletes the key on delivery, so nothing else in this sync may get in the way
+            when (withContext(Dispatchers.IO) { TorBoxHandoff.receive(serverUrl, token, TorBox.keys) { call(it) } }) {
+                HandoffOutcome.Saved -> { TorBox.reloadFromStore(); report.torboxReceived = true }
+                HandoffOutcome.SaveFailed -> report.torboxFailed = true
+                HandoffOutcome.Empty, HandoffOutcome.Retry -> Unit // nothing lost: asked again at the next sync
+            }
+        }
         val state = ProviderManager.installed(paths)
         val acct = AccountState.load(paths.accountFile)
         val current = linkedSetOf<String>()

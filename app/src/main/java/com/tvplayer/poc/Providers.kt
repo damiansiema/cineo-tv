@@ -273,12 +273,17 @@ object ProviderManager {
     data class Credentials(val login: String, val passwordSet: Boolean)
 
     suspend fun getCredentials(p: ProviderPaths, id: String): Credentials {
+        if (credKey(id) == TORBOX_PLUGIN_ID) return Credentials("", TorBox.apiKey.isNotBlank()) // the key lives in the encrypted store
         val o = callRunner("get_provider_credentials", credKey(id), p.credentialsFile.absolutePath).orThrow()
         val c = o.getJSONObject("credentials")
         return Credentials(c.optString("login"), c.optBoolean("password_set", false))
     }
 
     suspend fun saveCredentials(p: ProviderPaths, id: String, login: String, password: String) {
+        if (credKey(id) == TORBOX_PLUGIN_ID) { // never into provider_credentials.json (plaintext)
+            TorBox.saveKey(password.ifBlank { login })
+            return
+        }
         callRunner("set_provider_credentials", credKey(id), login, password, p.credentialsFile.absolutePath).orThrow()
         Log.d("TVPlayer", "ProviderManager.saveCredentials id='$id' login='${login.take(2)}…'")
     }

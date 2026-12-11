@@ -18,7 +18,7 @@ data class SyncProvider(
 /** One of the user's own repositories (`own`): an uploaded .py file, or a link to a repo.json / .py. */
 data class SyncOwn(val id: String, val kind: String, val url: String, val filename: String?, val sha256: String?)
 
-data class SyncList(val providers: List<SyncProvider>, val own: List<SyncOwn>, val skipped: List<String>)
+data class SyncList(val providers: List<SyncProvider>, val own: List<SyncOwn>, val skipped: List<String>, val torboxPending: Boolean = false)
 
 private val SHA256_RE = Regex("^[0-9a-f]{64}$")
 internal val PLUGIN_FILE_RE = Regex("^[A-Za-z0-9][A-Za-z0-9_.-]*\\.py$")
@@ -68,7 +68,7 @@ fun parseSync(body: String): SyncList {
             }
         }
     }
-    return SyncList(providers, own, skipped)
+    return SyncList(providers, own, skipped, root.optBoolean("torboxPending", false))
 }
 
 /**

@@ -159,3 +159,24 @@ def test_normalize_passes_subtitles_and_stays_compatible():
     assert out["subtitles"] == [{"url": "https://e/pl.vtt", "lang": "pl", "label": "Polski"},
                                 {"url": "https://e/en.vtt", "lang": "en", "label": "en"}]
     assert out["url"] == base["url"] and out["provider_id"] == "p"
+
+
+def test_runtime_credentials_are_in_memory_only_and_override_the_file(tmp_path):
+    """The TorBox key comes from the app's encrypted store at run time: exposed to the module, never written to disk."""
+    import types
+    creds = tmp_path / "provider_credentials.json"
+    creds.write_text(json.dumps({"torbox_provider": {"login": "old", "password": "from-file"}}))
+    try:
+        assert json.loads(runner.set_runtime_credentials("torbox_provider", "torbox", "SECRET-KEY"))["ok"]
+        mod = types.SimpleNamespace()
+        runner._expose_credentials(mod, str(creds), "ext:torbox_provider")
+        assert mod.CREDENTIALS == {"login": "torbox", "password": "SECRET-KEY"}
+        other = types.SimpleNamespace()
+        runner._expose_credentials(other, str(creds), "ext:filman_provider")
+        assert other.CREDENTIALS == {}
+        assert "SECRET-KEY" not in creds.read_text()
+        runner.set_runtime_credentials("torbox_provider", "torbox", "")  # empty = forget
+        runner._expose_credentials(mod, str(creds), "ext:torbox_provider")
+        assert mod.CREDENTIALS["password"] == "from-file"
+    finally:
+        runner._RUNTIME_CREDENTIALS.clear()

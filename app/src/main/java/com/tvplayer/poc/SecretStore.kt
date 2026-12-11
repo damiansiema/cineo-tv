@@ -19,7 +19,7 @@ import javax.crypto.spec.GCMParameterSpec
  * value falls back to the private storage without encryption (still app-private) rather than losing the login.
  * Values are never logged.
  */
-object SecretStore {
+object SecretStore : SecretVault {
     private const val ALIAS = "cineo_account_v1"
     private var prefs: SharedPreferences? = null
 
@@ -27,7 +27,7 @@ object SecretStore {
         if (prefs == null) prefs = context.getSharedPreferences("cineo_account", Context.MODE_PRIVATE)
     }
 
-    fun get(name: String): String? {
+    override fun get(name: String): String? {
         val raw = prefs?.getString(name, null) ?: return null
         return when {
             raw.startsWith("k1:") -> runCatching { decrypt(raw.removePrefix("k1:")) }.getOrNull()
@@ -36,7 +36,7 @@ object SecretStore {
         }
     }
 
-    fun put(name: String, value: String) {
+    override fun put(name: String, value: String) {
         val stored = runCatching { "k1:" + encrypt(value) }.getOrElse {
             Log.w(PythonBridge.TAG, "SecretStore: Keystore unavailable, storing app-private without encryption")
             "p1:$value"
@@ -44,7 +44,13 @@ object SecretStore {
         prefs?.edit()?.putString(name, stored)?.apply()
     }
 
-    fun remove(name: String) { prefs?.edit()?.remove(name)?.apply() }
+    override fun putStrict(name: String, value: String): Boolean {
+        val p = prefs ?: return false
+        val enc = runCatching { "k1:" + encrypt(value) }.getOrNull() ?: return false
+        return p.edit().putString(name, enc).commit() && get(name) == value
+    }
+
+    override fun remove(name: String) { prefs?.edit()?.remove(name)?.apply() }
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

@@ -48,20 +48,48 @@ data class TorBoxItem(
 object TorBox {
     private const val API = "https://api.torbox.app/v1/api"
     private var prefs: SharedPreferences? = null
+    internal val keys = TorBoxKeyStore(SecretStore)
 
     var apiKey by mutableStateOf("")
         private set
 
     fun init(context: Context) {
         if (prefs != null) return
+        SecretStore.init(context)
         val p = context.getSharedPreferences("cineo_torbox", Context.MODE_PRIVATE).also { prefs = it }
-        apiKey = p.getString("api_key", "") ?: ""
+        // one-off: plaintext copies (old preference, provider_credentials.json) move to the encrypted store and are deleted
+        runCatching {
+            val creds = ProviderPaths(context.filesDir).credentialsFile
+            val m = migrateLegacyTorBox(keys, p.getString("api_key", null), creds.takeIf { it.isFile }?.readText())
+            m.credsJson?.let { creds.writeTextAtomic(it) }
+            if (m.clearPrefs) p.edit().remove("api_key").apply()
+        }
+        // if the encrypted store could not take it (broken Keystore), the old copy keeps the login working
+        apiKey = keys.load() ?: p.getString("api_key", "") ?: ""
     }
 
+    /** Typed / QR login: stored encrypted (the plaintext preference is gone). */
     fun saveKey(key: String) {
         apiKey = key.trim()
-        prefs?.edit()?.putString("api_key", apiKey)?.apply()
+        if (apiKey.isEmpty()) keys.clear() else keys.saveManual(apiKey)
+        prefs?.edit()?.remove("api_key")?.apply()
         account = null
+    }
+
+    /** The key was just stored by [TorBoxHandoff]: show it as the logged-in account. */
+    fun reloadFromStore() {
+        apiKey = keys.load().orEmpty()
+        account = null
+    }
+
+    /** Cineo account logout / device unlinked: forgets a key that came from the website (not one typed or scanned here). */
+    fun dropHandoffKey() {
+        if (keys.clearHandoffKey()) { apiKey = ""; account = null }
+    }
+
+    /** The plugin reads the key from memory (never from a file): handed to runner.py before each search / resolve. */
+    internal fun pushToPlugin(runner: com.chaquo.python.PyObject) {
+        runner.callAttr("set_runtime_credentials", TORBOX_PLUGIN_ID, "torbox", apiKey)
     }
 
     /** Forgets the key (the account itself is untouched). */

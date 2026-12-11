@@ -438,6 +438,20 @@ def _load_external_providers(directory, errors, skip=(), skipped=None, credentia
     return found
 
 
+# In-memory credentials supplied by the app at run time (e.g. the TorBox key from the encrypted store): never written
+# to disk and never logged. Looked up under the module name, like provider_credentials.json.
+_RUNTIME_CREDENTIALS = {}
+
+
+def set_runtime_credentials(provider_id, login, password):
+    """Keeps (or, for an empty password, forgets) a provider's credentials in memory only."""
+    if password:
+        _RUNTIME_CREDENTIALS[provider_id] = {"login": login or "", "password": password}
+    else:
+        _RUNTIME_CREDENTIALS.pop(provider_id, None)
+    return json.dumps({"ok": True})
+
+
 def _expose_credentials(mod, credentials_path, provider_id=None):
     """Providers read login/password through module attributes (optional; modules that don't use them are
     unaffected):
@@ -449,6 +463,12 @@ def _expose_credentials(mod, credentials_path, provider_id=None):
             key = (provider_id or "")[4:] if (provider_id or "").startswith("ext:") else (provider_id or "")
             entry = _read_credentials(credentials_path).get(key) if key else None
             setattr(mod, "CREDENTIALS", dict(entry) if isinstance(entry, dict) else {})
+        except Exception:
+            pass
+    key = (provider_id or "")[4:] if (provider_id or "").startswith("ext:") else (provider_id or "")
+    if key in _RUNTIME_CREDENTIALS:
+        try:
+            setattr(mod, "CREDENTIALS", dict(_RUNTIME_CREDENTIALS[key]))
         except Exception:
             pass
 
