@@ -11,6 +11,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -257,15 +259,48 @@ private fun SettingsTv(subtitle: String, a: SettingsActions, startPadding: Dp, m
         Text("Ustawienia", style = Typo.Title.copy(fontSize = 32.sp, letterSpacing = (-0.3).sp, lineHeight = 37.sp))
         Text(subtitle, style = Typo.BodySecondary.copy(fontSize = 16.sp, lineHeight = 20.sp), modifier = Modifier.padding(top = 1.5.dp))
         Row(Modifier.padding(top = 15.dp).fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.width(345.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.5.dp)) {
-                AccountCard(a, Modifier.weight(1.25f))
-                TorBoxCard(a, Modifier.weight(1.1f))
-                AppCard(a, Modifier.weight(0.8f))
+            // Cards are as tall as their content needs (so a bigger font scale / lower density never clips a button) and
+            // only the spare height is shared out, so the column still ends level with the providers panel.
+            // If the content is still taller than the screen allows (huge font scale), the column scrolls instead of
+            // running over the bar below.
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(345.dp).fillMaxHeight()) {
+                val available = maxHeight
+                Box(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    FlexColumn(10.5.dp, listOf(1.25f, 1.1f, 0.8f), Modifier.fillMaxWidth().heightIn(min = available)) {
+                        AccountCard(a)
+                        TorBoxCard(a)
+                        AppCard(a)
+                    }
+                }
             }
             ProvidersPanel(a, Modifier.weight(1f).fillMaxHeight())
         }
         Spacer(Modifier.height(10.5.dp))
         InfoBar(a.signedIn)
+    }
+}
+
+/**
+ * Column whose children get their natural (intrinsic) height; spare height is shared between them by [weights].
+ * When the content is taller than the space, nothing is squeezed: the children keep their natural height.
+ */
+@Composable
+private fun FlexColumn(gap: Dp, weights: List<Float>, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, c ->
+        val w = c.maxWidth
+        val gapPx = gap.roundToPx()
+        val natural = measurables.map { it.maxIntrinsicHeight(w) }
+        val total = natural.sum() + gapPx * (measurables.size - 1).coerceAtLeast(0)
+        val target = if (c.hasBoundedHeight) c.maxHeight else c.minHeight
+        val extra = (target - total).coerceAtLeast(0)
+        val sumW = weights.take(measurables.size).sum().takeIf { it > 0f } ?: 1f
+        val heights = measurables.indices.map { natural[it] + (extra * (weights.getOrElse(it) { 1f } / sumW)).toInt() }
+        val placeables = measurables.mapIndexed { i, m -> m.measure(androidx.compose.ui.unit.Constraints.fixed(w, heights[i])) }
+        val height = heights.sum() + gapPx * (measurables.size - 1).coerceAtLeast(0)
+        layout(w, height) {
+            var y = 0
+            placeables.forEach { it.placeRelative(0, y); y += it.height + gapPx }
+        }
     }
 }
 
@@ -407,7 +442,7 @@ private fun SettingsCard(modifier: Modifier = Modifier, content: @Composable and
 }
 
 @Composable
-private fun CardHeader(logo: Int, title: String, text: String, textColor: Color) {
+private fun CardHeader(logo: Int, title: String, text: String, textColor: Color, maxLines: Int = 3) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val shape = RoundedCornerShape(12.dp)
         Box(
@@ -425,7 +460,7 @@ private fun CardHeader(logo: Int, title: String, text: String, textColor: Color)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = Typo.Headline.copy(fontSize = 22.sp, lineHeight = 26.sp), maxLines = 1)
-            Text(text, style = Typo.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp), color = textColor, modifier = Modifier.padding(top = 1.5.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(text, style = Typo.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp), color = textColor, modifier = Modifier.padding(top = 1.5.dp), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -441,7 +476,7 @@ private fun AccountCard(a: SettingsActions, modifier: Modifier = Modifier) {
         val synced = CineoAccount.lastSyncMs.takeIf { it > 0 }?.let { "  ·  zsynchronizowano " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }.orEmpty()
         CardHeader(
             com.tvplayer.poc.R.drawable.ic_cineo_logo, "Konto Cineo",
-            if (signedIn) "✓ Połączono$synced" else "Dostawcy z Twojego konta na stronie, na każdym urządzeniu. " + if (LocalMobile.current) "Zaloguj się w przeglądarce." else "Zaloguj się kodem QR.",
+            if (signedIn) "✓ Połączono$synced" else "Dostawcy z konta na każdym urządzeniu." + if (LocalMobile.current) " Zaloguj się w przeglądarce." else "",
             if (signedIn) Ink.Success else Ink.TextSecondary,
         )
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -468,12 +503,13 @@ private fun TorBoxCard(a: SettingsActions, modifier: Modifier = Modifier) {
         CardHeader(
             com.tvplayer.poc.R.drawable.ic_torbox_logo, "TorBox",
             when {
-                !signedIn -> "Twoja chmura: pliki z konta jako źródła. Zaloguj się kodem QR."
+                !signedIn -> "Twoje pliki TorBox jako źródła."
                 fromAccount -> "✓ Klucz aktywny  ·  z konta Cineo"
                 acc != null -> "✓ ${acc.email}" + (acc.plan.takeIf { it.isNotBlank() }?.let { "  ·  $it" } ?: "")
                 else -> "✓ Klucz aktywny"
             },
             if (signedIn) Ink.Success else Ink.TextSecondary,
+            maxLines = 1,
         )
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (signedIn) {
