@@ -19,6 +19,8 @@ class ProviderPaths(filesDir: File) {
     val externalDir = File(filesDir, "providers").also { it.mkdirs() }
     val configFile = File(filesDir, "providers_config.json")
     val credentialsFile = File(filesDir, "provider_credentials.json")
+    /** What the last account sync said about the account's providers (see [AccountView]). */
+    val accountViewFile = File(filesDir, "account_view.json")
     /** Added repository URLs (`{"repos": [...]}`), used by "Aktualizuj". */
     val reposFile = File(filesDir, "providers_repos.json")
     /** What is installed from repositories: `{"<file>.py": {"version": 3, "sha256": "...", "repo": "https://..."}}`. */

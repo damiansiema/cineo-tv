@@ -89,7 +89,7 @@ fun MobileShell(
                 else -> MobileHome(shell.home, onItem, onContinue)
             }
         }
-        MobileNavBar(shell.tab) { t -> if (t == Tab.PROVIDERS) onProviders() else shell.tab = t }
+        MobileNavBar(shell.tab) { t -> if (t == Tab.SETTINGS) onProviders() else shell.tab = t }
     }
 }
 

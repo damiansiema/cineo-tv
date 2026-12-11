@@ -49,6 +49,11 @@ object CineoAccount {
     /** Bumped when the sync changed the installed plugins, so the list on the Providers screen reloads. */
     var syncTick by mutableIntStateOf(0)
         private set
+    /** The account's providers as of the last sync (ids for PUT, switched-off ones); empty until a sync ran. */
+    var view by mutableStateOf(AccountView.EMPTY)
+        private set
+    private var lastAttemptMs = 0L
+    private var viewFile: File? = null
 
     private val syncMutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -57,7 +62,10 @@ object CineoAccount {
     fun init(context: Context) {
         SecretStore.init(context)
         signedIn = SecretStore.get(TOKEN) != null
-        lastSyncMs = AccountState.load(ProviderPaths(context.filesDir).accountFile).lastSync
+        val paths = ProviderPaths(context.filesDir)
+        lastSyncMs = AccountState.load(paths.accountFile).lastSync
+        viewFile = paths.accountViewFile
+        view = AccountView.fromJson(runCatching { paths.accountViewFile.takeIf { it.isFile }?.readText() }.getOrNull())
     }
 
     // ---------- device-code login ----------
@@ -81,6 +89,7 @@ object CineoAccount {
         SecretStore.put(TOKEN, token)
         signedIn = true
         status = null
+        TorBox.applyPluginRule() // signed in: the account decides, the rule steps aside
     }
 
     /** Forgets the token on this device. Installed plugins stay. */
@@ -88,14 +97,46 @@ object CineoAccount {
         SecretStore.remove(TOKEN)
         TorBox.dropHandoffKey()
         signedIn = false
+        clearView()
         status = false to "Wylogowano z konta Cineo. Zainstalowane wtyczki zostają."
+        TorBox.applyPluginRule() // signed out: the plugin follows the TorBox key again
     }
 
-    private fun sessionLost() {
+    /** 401 from any call: the token is no longer valid (device unlinked / session gone). */
+    internal fun sessionLost() {
         SecretStore.remove(TOKEN)
         TorBox.dropHandoffKey()
         signedIn = false
+        clearView()
         status = true to "Sesja wygasła lub urządzenie odłączone, zaloguj ponownie."
+        TorBox.applyPluginRule()
+    }
+
+    private fun clearView() {
+        view = AccountView.EMPTY
+        runCatching { viewFile?.delete() }
+    }
+
+    /** Switch a provider on / off on the account (the Settings list). 401 signs out like everywhere else. */
+    suspend fun setProviderOnAccount(id: String, enabled: Boolean): ToggleResult = withContext(Dispatchers.IO) {
+        val token = SecretStore.get(TOKEN) ?: return@withContext ToggleResult.Unauthorized.also { sessionLost() }
+        val r = sendProviderToggle(serverUrl, token, id, enabled) { call(it) }
+        if (r == ToggleResult.Unauthorized) sessionLost()
+        r
+    }
+
+    /** Remember an accepted switch so the list stays right until the next sync. */
+    fun noteToggled(accountId: String, filename: String, name: String, enabled: Boolean) {
+        val v = view.withToggled(accountId, filename, name, enabled)
+        view = v
+        runCatching { viewFile?.writeTextAtomic(v.toJson()) }
+    }
+
+    /** Sync when the Settings screen opens, but not more often than every [minGapMs] (counted from the last attempt). */
+    fun syncIfStale(context: Context, minGapMs: Long = 60_000) {
+        if (!signedIn || syncing) return
+        if (System.currentTimeMillis() - lastAttemptMs < minGapMs) return
+        syncNow(context, manual = false)
     }
 
     private fun call(req: Request): Pair<Int, String> = http.newCall(req).execute().use { it.code to it.body?.string().orEmpty() }
@@ -118,6 +159,7 @@ object CineoAccount {
 
     private suspend fun runGuarded(context: Context, manual: Boolean) {
         if (!syncMutex.tryLock()) return
+        lastAttemptMs = System.currentTimeMillis()
         syncing = true
         if (manual) status = false to "Synchronizuję…"
         try {
@@ -138,6 +180,16 @@ object CineoAccount {
             syncing = false
             syncMutex.unlock()
         }
+    }
+
+    /** File name -> account id (for PUT) and the switched-off providers, kept for the Settings list. */
+    private fun rememberView(paths: ProviderPaths, list: SyncList) {
+        val ids = linkedMapOf<String, String>()
+        for (p in list.providers) pluginFileName(p.url)?.let { ids[it] = p.id }
+        for (o in list.own) if (o.kind == "file" && o.filename != null) ids[o.filename] = o.id
+        val v = AccountView(ids, list.disabled)
+        view = v
+        runCatching { paths.accountViewFile.writeTextAtomic(v.toJson()) }
     }
 
     private class Report {
@@ -177,6 +229,7 @@ object CineoAccount {
         if (code == 401) throw SessionLost()
         if (code !in 200..299) error("Serwer odpowiedział HTTP $code")
         val list = parseSync(body)
+        rememberView(paths, list)
 
         val report = Report().also { it.errors += list.skipped }
         if (list.torboxPending) {

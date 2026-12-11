@@ -80,7 +80,7 @@ enum class Tab(val label: String, val icon: NavIcon) {
     MOVIES("Filmy", NavIcon.Film),
     SERIES("Seriale", NavIcon.Tv),
     SEARCH("Wyszukiwanie", NavIcon.Search),
-    PROVIDERS("Dostawcy", NavIcon.Extensions),
+    SETTINGS("Ustawienia", NavIcon.Sliders),
 }
 
 /** Floating "dock" island: width collapsed (focus on content) / expanded (focus inside), and its gap from the screen edge. */
@@ -240,7 +240,7 @@ fun MainShell(
                 Tab.MOVIES -> BrowseTab(shell, shell.movies, "Filmy", onItem)
                 Tab.SERIES -> BrowseTab(shell, shell.series, "Seriale", onItem)
                 Tab.SEARCH -> SearchTab(shell, shell.search, onItem)
-                Tab.PROVIDERS -> ProvidersScreen(
+                Tab.SETTINGS -> SettingsScreen(
                     onBack = null,
                     entryRequester = shell.entry,
                     startPadding = ContentStart,
@@ -393,7 +393,7 @@ private fun NavRail(
             }
         }
         IslandSeparator()
-        RailItem(Tab.PROVIDERS, shell, expanded, requesters.getValue(Tab.PROVIDERS), onFocus = focusCb(Tab.PROVIDERS), onEnterContent)
+        RailItem(Tab.SETTINGS, shell, expanded, requesters.getValue(Tab.SETTINGS), onFocus = focusCb(Tab.SETTINGS), onEnterContent)
     }
 }
 

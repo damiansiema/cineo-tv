@@ -18,7 +18,14 @@ data class SyncProvider(
 /** One of the user's own repositories (`own`): an uploaded .py file, or a link to a repo.json / .py. */
 data class SyncOwn(val id: String, val kind: String, val url: String, val filename: String?, val sha256: String?)
 
-data class SyncList(val providers: List<SyncProvider>, val own: List<SyncOwn>, val skipped: List<String>, val torboxPending: Boolean = false)
+data class SyncList(
+    val providers: List<SyncProvider>,
+    val own: List<SyncOwn>,
+    val skipped: List<String>,
+    val torboxPending: Boolean = false,
+    /** Providers the account switched off (may never have been downloaded here). Older servers send none. */
+    val disabled: List<SyncDisabled> = emptyList(),
+)
 
 private val SHA256_RE = Regex("^[0-9a-f]{64}$")
 internal val PLUGIN_FILE_RE = Regex("^[A-Za-z0-9][A-Za-z0-9_.-]*\\.py$")
@@ -68,7 +75,13 @@ fun parseSync(body: String): SyncList {
             }
         }
     }
-    return SyncList(providers, own, skipped, root.optBoolean("torboxPending", false))
+    val disabled = root.optJSONArray("disabled")?.let { a ->
+        List(a.length()) { i -> a.optJSONObject(i) }.filterNotNull().mapNotNull { e ->
+            val id = e.optString("id"); val file = e.optString("filename")
+            if (id.isBlank() || !PLUGIN_FILE_RE.matches(file)) null else SyncDisabled(id, e.optString("name", id), file, e.optString("section"))
+        }
+    } ?: emptyList()
+    return SyncList(providers, own, skipped, root.optBoolean("torboxPending", false), disabled)
 }
 
 /**

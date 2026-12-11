@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
         Omdb.init(applicationContext)
         TorBox.init(applicationContext)
         CineoAccount.init(applicationContext)
+        TorBox.applyPluginRule() // at every start (after both inits): key present = plugin on, no key = off, signed out of Cineo only
         // the Cineo sound, once per cold start: decoded in the background now, played together with the logo
         if (savedInstanceState == null && Prefs.startupSound) StartupSound.prepare(applicationContext)
         SingletonImageLoader.setSafe { ctx ->
@@ -157,7 +158,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onTorBox = { push(Screen.TorBoxFiles) },
                             )
-                            Screen.Providers -> ProvidersScreen(onBack = ::pop, onTorBox = { stack.add(Screen.TorBoxFiles) }) // has its own phone layout
+                            Screen.Providers -> SettingsScreen(onBack = ::pop, onTorBox = { stack.add(Screen.TorBoxFiles) }) // has its own phone layout
                             Screen.TorBoxFiles -> TorBoxScreen(onBack = ::pop, onPlay = { stack.add(Screen.Player(it, null)) })
                             is Screen.Details -> if (mobile && !wideLandscape()) {
                                 MobileDetailsScreen(

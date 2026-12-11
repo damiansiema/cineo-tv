@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class NavIcon { Home, Film, Tv, Search, Extensions }
+enum class NavIcon { Home, Film, Tv, Search, Extensions, Sliders }
 
 /** Thin-line icons drawn on a 24x24 grid (no icon-font / extra dependency). */
 @Composable
@@ -51,6 +51,14 @@ fun NavIconView(icon: NavIcon, color: Color, modifier: Modifier = Modifier, size
             NavIcon.Search -> {
                 drawCircle(color, radius = 6.6f * s, center = o(10.5f, 10.5f), style = stroke)
                 drawLine(color, o(15.4f, 15.4f), o(20.8f, 20.8f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+            NavIcon.Sliders -> {
+                // two lines with a knob each: M4 7h9 M17 7h3 (knob at 15,7) and M4 17h3 M11 17h9 (knob at 9,17)
+                for ((x1, x2, y) in listOf(Triple(4f, 13f, 7f), Triple(17f, 20f, 7f), Triple(4f, 7f, 17f), Triple(11f, 20f, 17f))) {
+                    drawLine(color, o(x1, y), o(x2, y), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                }
+                drawCircle(color, radius = 2f * s, center = o(15f, 7f), style = stroke)
+                drawCircle(color, radius = 2f * s, center = o(9f, 17f), style = stroke)
             }
             NavIcon.Extensions -> {
                 val r = CornerRadius(2.2f * s)

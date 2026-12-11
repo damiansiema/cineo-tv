@@ -48,6 +48,7 @@ data class TorBoxItem(
 object TorBox {
     private const val API = "https://api.torbox.app/v1/api"
     private var prefs: SharedPreferences? = null
+    private var appContext: Context? = null
     internal val keys = TorBoxKeyStore(SecretStore)
 
     var apiKey by mutableStateOf("")
@@ -56,6 +57,7 @@ object TorBox {
     fun init(context: Context) {
         if (prefs != null) return
         SecretStore.init(context)
+        appContext = context.applicationContext
         val p = context.getSharedPreferences("cineo_torbox", Context.MODE_PRIVATE).also { prefs = it }
         // one-off: plaintext copies (old preference, provider_credentials.json) move to the encrypted store and are deleted
         runCatching {
@@ -68,23 +70,34 @@ object TorBox {
         apiKey = keys.load() ?: p.getString("api_key", "") ?: ""
     }
 
+    /** Re-applies [TorBoxPlugin] off the main thread (file edit only, no Python). */
+    fun applyPluginRule() {
+        val c = appContext ?: return
+        kotlin.concurrent.thread(name = "torbox-plugin-rule", isDaemon = true) { TorBoxPlugin.apply(c) }
+    }
+
     /** Typed / QR login: stored encrypted (the plaintext preference is gone). */
     fun saveKey(key: String) {
         apiKey = key.trim()
         if (apiKey.isEmpty()) keys.clear() else keys.saveManual(apiKey)
         prefs?.edit()?.remove("api_key")?.apply()
         account = null
+        applyPluginRule()
     }
+
+    /** True when the key came from the Cineo account (the website), not from this app's own TorBox login. */
+    val keyFromAccount: Boolean get() = SecretStore.get(TorBoxKeyStore.SOURCE) == TorBoxKeyStore.HANDOFF
 
     /** The key was just stored by [TorBoxHandoff]: show it as the logged-in account. */
     fun reloadFromStore() {
         apiKey = keys.load().orEmpty()
         account = null
+        applyPluginRule()
     }
 
     /** Cineo account logout / device unlinked: forgets a key that came from the website (not one typed or scanned here). */
     fun dropHandoffKey() {
-        if (keys.clearHandoffKey()) { apiKey = ""; account = null }
+        if (keys.clearHandoffKey()) { apiKey = ""; account = null; applyPluginRule() }
     }
 
     /** The plugin reads the key from memory (never from a file): handed to runner.py before each search / resolve. */
