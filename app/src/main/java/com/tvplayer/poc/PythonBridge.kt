@@ -39,7 +39,7 @@ object PythonBridge {
                 "running=${raw.optJSONArray("providers")}; skipped(disabled)=${raw.optJSONArray("skipped")}; " +
                 "perProvider=$perProvider",
         )
-        result.errors.forEach { Log.w(TAG, "findStreams provider error: ${it.provider}: ${it.error}") }
+        result.errors.forEach { Log.w(TAG, "findStreams provider error: ${it.provider}: ${LogMask.mask(it.error)}") }
         result
     }
 
@@ -49,8 +49,8 @@ object PythonBridge {
             val providerId = src.providerId.ifBlank { src.provider }
             Log.d(
                 TAG,
-                "resolve -> provider=$providerId title='${src.title}' url=${src.url} " +
-                    "resolve_data=${src.resolveData} timeout=${timeoutSec}s",
+                "resolve -> provider=$providerId title='${src.title}' url=${LogMask.mask(src.url)} " +
+                    "resolve_data=${LogMask.mask(src.resolveData)} timeout=${timeoutSec}s",
             )
             val t0 = System.currentTimeMillis()
             val runner = PythonRuntime.get().getModule("runner")
@@ -60,15 +60,15 @@ object PythonBridge {
             ).toString()
             val root = JSONObject(json)
             if (!root.optBoolean("ok")) {
-                val msg = root.optString("error", "nieznany błąd resolve")
+                val msg = LogMask.mask(root.optString("error", "nieznany błąd resolve"))
                 Log.w(TAG, "resolve <- FAILED provider=$providerId in ${System.currentTimeMillis() - t0}ms: $msg")
-                root.optString("traceback").takeIf { it.isNotBlank() }?.let { Log.w(TAG, "resolve traceback:\n$it") }
+                root.optString("traceback").takeIf { it.isNotBlank() }?.let { Log.w(TAG, "resolve traceback:\n${LogMask.mask(it)}") }
                 error(msg)
             }
             val out = parseSource(root.getJSONObject("source"))
             Log.d(
                 TAG,
-                "resolve <- OK provider=$providerId in ${System.currentTimeMillis() - t0}ms url=${out.url} " +
+                "resolve <- OK provider=$providerId in ${System.currentTimeMillis() - t0}ms url=${LogMask.mask(out.url)} " +
                     "quality=${out.quality} headerKeys=${out.headers.keys}",
             )
             out

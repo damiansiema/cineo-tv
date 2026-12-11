@@ -1,6 +1,7 @@
 """Entry point called from Kotlin. Always returns a JSON string."""
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -71,9 +72,54 @@ def get_test_streams():
 # ---------------------------------------------------------------------------
 LOG_TAG = "TVPlayer"
 
+# Secrets in URLs / headers (a resolved TorBox link carries the user's API key as ?token=...). Everything this module
+# logs, and everything any plugin prints or logs through stdout/stderr, goes through _mask_secrets first.
+_BEARER_RE = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=\-]+")
+_PARAM_RE = re.compile(
+    r"""(?im)(^|[?&#;,\s"'(\[{])"""
+    r"""((?:access_|api_|x-api-|auth_|refresh_)?(?:token|key)|apikey|auth|authorization|password|passwd|secret|signature|sig)"""
+    r"""("?\s*[=:]\s*"?)([^&\s"'),;\]}]+)""")
+
+
+def _mask_secrets(text):
+    if not isinstance(text, str) or not text:
+        return text
+    text = _BEARER_RE.sub("Bearer ***", text)
+    return _PARAM_RE.sub(lambda m: m.group(1) + m.group(2) + m.group(3) + "***", text)
+
+
+class _MaskedStream(object):
+    """Wraps sys.stdout / sys.stderr (Chaquopy sends both to logcat) so plugin print()s cannot leak a key."""
+
+    def __init__(self, inner):
+        self._inner = inner
+
+    def write(self, s):
+        if isinstance(s, str):
+            self._inner.write(_mask_secrets(s))
+            return len(s)
+        return self._inner.write(s)
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
+def _install_log_mask():
+    for name in ("stdout", "stderr"):
+        cur = getattr(sys, name, None)
+        if cur is not None and not isinstance(cur, _MaskedStream):
+            try:
+                setattr(sys, name, _MaskedStream(cur))
+            except Exception:
+                pass
+
+
+_install_log_mask()
+
 
 def _log(msg):
     """Log to Android logcat (tag TVPlayer) when running on device, to stderr otherwise."""
+    msg = _mask_secrets(msg)
     try:
         from java import jclass
         jclass("android.util.Log").d(LOG_TAG, "[py] " + msg)

@@ -60,14 +60,14 @@ fun parseStreams(json: String): List<StreamSource> = parseStreamsResult(json).st
 fun parseStreamsResult(json: String): StreamsResult {
     val root = JSONObject(json)
     if (!root.optBoolean("ok")) {
-        error(root.optString("error") + "\n" + root.optString("traceback"))
+        error(LogMask.mask(root.optString("error") + "\n" + root.optString("traceback")))
     }
     val arr = root.getJSONArray("streams")
     val streams = List(arr.length()) { i -> parseSource(arr.getJSONObject(i)) }
     val errs = root.optJSONArray("errors")
     val errors = if (errs == null) emptyList() else List(errs.length()) { i ->
         val e = errs.getJSONObject(i)
-        ProviderError(e.optString("provider"), e.optString("error"))
+        ProviderError(e.optString("provider"), LogMask.mask(e.optString("error")))
     }
     return StreamsResult(sortSources(streams), errors)
 }

@@ -89,7 +89,7 @@ object Omdb {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                Log.w(PythonBridge.TAG, "Omdb: $imdbId failed: $t")
+                Log.w(PythonBridge.TAG, "Omdb: $imdbId failed: ${LogMask.describe(t)}")
                 null
             }
         }

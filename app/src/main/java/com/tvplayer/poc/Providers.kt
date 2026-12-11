@@ -151,7 +151,7 @@ object ProviderManager {
         for (r in repos) {
             try { lines += installRepo(p, r) }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Throwable) { lines += "$r: ${(e.message ?: e.toString()).lines().first()}" }
+            catch (e: Throwable) { lines += "$r: ${e.safeMessage()}" }
         }
         return lines.joinToString("\n")
     }
@@ -238,10 +238,10 @@ object ProviderManager {
                     }
                 }
             } catch (t: kotlinx.coroutines.CancellationException) { throw t
-            } catch (t: Throwable) { errors += "$label: " + (t.message ?: t.toString()).lines().first() }
+            } catch (t: Throwable) { errors += "$label: " + t.safeMessage() }
         }
         saveInstalled(p, state)
-        Log.d("TVPlayer", "ProviderManager.installRepo $repoUrl -> added=$added updated=$updated unchanged=$unchanged warnings=$warnings errors=$errors")
+        Log.d("TVPlayer", "ProviderManager.installRepo ${LogMask.mask(repoUrl)} -> added=$added updated=$updated unchanged=$unchanged warnings=$warnings errors=$errors")
         if (added.isEmpty() && updated.isEmpty() && unchanged == 0) {
             error("Nie zainstalowano żadnego dostawcy ($name): " + errors.joinToString("; "))
         }

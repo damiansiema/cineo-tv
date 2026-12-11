@@ -274,7 +274,7 @@ private fun PlayerContent(
             }
             override fun onTracksChanged(tracks: Tracks) { textTracks = textOptions(tracks); audioTracks = audioOptions(tracks) }
             override fun onPlayerError(e: PlaybackException) {
-                Log.w(PythonBridge.TAG, "Player error for ${source.url}: ${e.errorCodeName}", e)
+                Log.w(PythonBridge.TAG, "Player error for ${LogMask.mask(source.url)}: ${e.errorCodeName} (${LogMask.describe(e)})")
                 error = e
             }
         }

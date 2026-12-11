@@ -132,7 +132,7 @@ fun SourcesScreen(
             }
             holder.result = StreamsResult(
                 own.getOrDefault(emptyList()) + res.streams,
-                res.errors + listOfNotNull(own.exceptionOrNull()?.let { ProviderError("TorBox", it.message ?: it.toString()) }),
+                res.errors + listOfNotNull(own.exceptionOrNull()?.let { ProviderError("TorBox", it.safeMessage()) }),
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             holder.loadedToken = -1 // interrupted (e.g. the screen was left): search again next time
@@ -156,7 +156,7 @@ fun SourcesScreen(
                 onSelect(if (src.providerId == TorBox.PROVIDER_ID) TorBox.resolve(src) else PythonBridge.resolve(src, paths))
             } catch (t: Throwable) {
                 resolveError = "Nie udało się rozwiązać źródła (${src.provider}): " +
-                    (t.message ?: t.toString()).lines().first().take(200)
+                    t.safeMessage().take(200)
             }
             resolving = null
         }

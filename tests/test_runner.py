@@ -180,3 +180,37 @@ def test_runtime_credentials_are_in_memory_only_and_override_the_file(tmp_path):
         assert mod.CREDENTIALS["password"] == "from-file"
     finally:
         runner._RUNTIME_CREDENTIALS.clear()
+
+
+_KEY = "28622fAAAA-bbbb-cccc-dddd-eeeeeeeeeeee"
+
+
+@pytest.mark.parametrize("text", [
+    "https://nexus.tb-cdn.st/dld/abc?token=" + _KEY,
+    "x?a=1&api_key=" + _KEY + "&b=2",
+    "x?access_token=" + _KEY,
+    "Authorization: Bearer " + _KEY,
+    "bearer " + _KEY,
+    '{"key": "' + _KEY + '"}',
+    "HTTPSConnectionPool(host='h', port=443): Max retries exceeded with url: /v1/requestdl?token=" + _KEY + "&id=1 (Caused by X)",
+])
+def test_mask_secrets_removes_keys(text):
+    out = runner._mask_secrets(text)
+    assert "28622f" not in out and "eeeeeeeeeeee" not in out
+    assert "***" in out
+
+
+def test_mask_secrets_leaves_harmless_text_alone():
+    s = "find_streams ok; monkey=banana; tokens=3; https://example.com/a?id=7&page=2"
+    assert runner._mask_secrets(s) == s
+
+
+def test_masked_stream_masks_plugin_prints_and_log(capsys):
+    import io
+    buf = io.StringIO()
+    w = runner._MaskedStream(buf)
+    assert w.write("resolved https://h/x?token=" + _KEY + "\n") > 0
+    assert _KEY not in buf.getvalue() and "token=***" in buf.getvalue()
+    runner._log("provider failed: https://h/x?token=" + _KEY)  # off-device: goes to stderr
+    err = capsys.readouterr().err
+    assert _KEY not in err and "28622f" not in err

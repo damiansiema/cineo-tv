@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) deepLink.value = intent?.data
+        Media3LogMask.install() // before any player exists: no stream URL / key in Media3's own log lines
         WatchHistory.init(applicationContext.filesDir)
         SourceMemory.init(applicationContext.filesDir)
         MyList.init(applicationContext.filesDir)

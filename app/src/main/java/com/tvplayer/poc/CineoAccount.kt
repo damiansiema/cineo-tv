@@ -132,8 +132,8 @@ object CineoAccount {
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            Log.w(PythonBridge.TAG, "CineoAccount: sync failed: ${(t.message ?: t.toString()).lines().first()}")
-            if (manual) status = true to ("Błąd synchronizacji: " + (t.message ?: t.toString()).lines().first())
+            Log.w(PythonBridge.TAG, "CineoAccount: sync failed: ${t.safeMessage()}")
+            if (manual) status = true to ("Błąd synchronizacji: " + t.safeMessage())
         } finally {
             syncing = false
             syncMutex.unlock()
@@ -216,7 +216,7 @@ object CineoAccount {
         suspend fun guarded(label: String, block: suspend () -> Unit) {
             try { block() }
             catch (e: CancellationException) { throw e }
-            catch (t: Throwable) { report.errors += "$label: " + (t.message ?: t.toString()).lines().first() }
+            catch (t: Throwable) { report.errors += "$label: " + t.safeMessage() }
         }
 
         for (p in list.providers) guarded(p.name) {

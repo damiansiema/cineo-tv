@@ -70,7 +70,7 @@ fun TorBoxScreen(onBack: () -> Unit, onPlay: (StreamSource) -> Unit) {
         scope.launch {
             busy = true
             error = null
-            try { entries = TorBox.list() } catch (t: Throwable) { error = t.message ?: "Błąd połączenia z TorBox." }
+            try { entries = TorBox.list() } catch (t: Throwable) { error = t.safeMessage("Błąd połączenia z TorBox.") }
             busy = false
         }
     }
@@ -91,7 +91,7 @@ fun TorBoxScreen(onBack: () -> Unit, onPlay: (StreamSource) -> Unit) {
                         provider = "TorBox",
                     )
                 )
-            } catch (t: Throwable) { error = t.message ?: "Nie udało się pobrać linku." }
+            } catch (t: Throwable) { error = t.safeMessage("Nie udało się pobrać linku.") }
             busy = false
         }
     }
@@ -163,7 +163,7 @@ fun TorBoxScreen(onBack: () -> Unit, onPlay: (StreamSource) -> Unit) {
                         busy = true
                         error = null
                         try { TorBox.add(l); link = ""; info = "Dodano. Pobieranie widać poniżej."; entries = TorBox.list() }
-                        catch (t: Throwable) { error = t.message ?: "Nie udało się dodać." }
+                        catch (t: Throwable) { error = t.safeMessage("Nie udało się dodać.") }
                         busy = false
                     }
                 }
@@ -226,7 +226,7 @@ fun TorBoxScreen(onBack: () -> Unit, onPlay: (StreamSource) -> Unit) {
                     scope.launch {
                         busy = true
                         try { TorBox.delete(item); entries = entries?.filterNot { it.kind == item.kind && it.id == item.id } }
-                        catch (t: Throwable) { error = t.message ?: "Nie udało się usunąć." }
+                        catch (t: Throwable) { error = t.safeMessage("Nie udało się usunąć.") }
                         busy = false
                         // the deleted card (and its focused button) is gone: put focus back on top
                         if (!mobile) { androidx.compose.runtime.withFrameNanos { }; runCatching { firstFocus.requestFocus() } }
@@ -321,7 +321,7 @@ fun TorBoxLoginDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
                 runCatching { TorBox.me() }
                 onDone()
             } catch (t: Throwable) {
-                status = t.message ?: "Nie udało się zalogować."
+                status = t.safeMessage("Nie udało się zalogować.")
                 statusError = true
                 attempt++ // a fresh QR link for another try
             }
