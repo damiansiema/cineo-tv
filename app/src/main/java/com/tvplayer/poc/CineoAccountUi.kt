@@ -114,6 +114,8 @@ private enum class Phase { Starting, Waiting, Denied, Expired, Failed }
  */
 @Composable
 fun CineoLoginDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
+    // phone / tablet: the login page opens in the browser (no QR / code to copy); TV keeps the QR code and the code to type
+    if (LocalMobile.current) { CineoMobileLoginDialog(onDismiss, onDone); return }
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
     var phase by remember { mutableStateOf(Phase.Starting) }

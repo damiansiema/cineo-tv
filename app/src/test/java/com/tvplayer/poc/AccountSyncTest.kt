@@ -250,4 +250,16 @@ class AccountSyncTest {
         assertEquals("cineo-tv.pages.dev/link", linkDisplay("https://cineo-tv.pages.dev"))
         assertEquals("10.0.2.2:8788/link", linkDisplay("http://10.0.2.2:8788/"))
     }
+
+    @Test fun loginPageOpensOnlyOnTheCineoServerOverHttps() {
+        val server = "https://cineo-tv.pages.dev"
+        assertTrue(canOpenLoginPage("https://cineo-tv.pages.dev/link?code=ABCD-EFGH", server, debug = false))
+        assertFalse(canOpenLoginPage("http://cineo-tv.pages.dev/link?code=ABCD-EFGH", server, debug = false))
+        assertFalse(canOpenLoginPage("http://10.0.2.2:8788/link?code=A", "http://10.0.2.2:8788", debug = false))
+        assertTrue(canOpenLoginPage("http://10.0.2.2:8788/link?code=A", "http://10.0.2.2:8788", debug = true))
+        assertFalse(canOpenLoginPage("https://evil.example/link?code=ABCD-EFGH", server))
+        assertFalse(canOpenLoginPage("https://cineo-tv.pages.dev.evil.example/link", server))
+        assertFalse(canOpenLoginPage("javascript:alert(1)", server))
+        assertFalse(canOpenLoginPage("", server))
+    }
 }

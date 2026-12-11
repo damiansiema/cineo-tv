@@ -78,6 +78,7 @@ import java.util.Date
 
 private const val DEFAULT_REPO = "cineo-tv.pages.dev"
 private const val SETTINGS_SITE = "cineo-tv.pages.dev/dostawcy"
+private const val SETTINGS_HOST = "cineo-tv.pages.dev"
 
 // Mockup (design/ustawienia): 1280x720 px = 960x540 dp, so dp = px x 0.75.
 private val CardShape = RoundedCornerShape(16.dp)
@@ -440,7 +441,7 @@ private fun AccountCard(a: SettingsActions, modifier: Modifier = Modifier) {
         val synced = CineoAccount.lastSyncMs.takeIf { it > 0 }?.let { "  ·  zsynchronizowano " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }.orEmpty()
         CardHeader(
             com.tvplayer.poc.R.drawable.ic_cineo_logo, "Konto Cineo",
-            if (signedIn) "✓ Połączono$synced" else "Dostawcy z Twojego konta na stronie, na każdym urządzeniu. Zaloguj się kodem QR.",
+            if (signedIn) "✓ Połączono$synced" else "Dostawcy z Twojego konta na stronie, na każdym urządzeniu. " + if (LocalMobile.current) "Zaloguj się w przeglądarce." else "Zaloguj się kodem QR.",
             if (signedIn) Ink.Success else Ink.TextSecondary,
         )
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -527,21 +528,14 @@ private fun InfoBar(signedIn: Boolean) {
         InfoIcon()
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
-                if (signedIn) {
-                    append("Dostawców instalujesz i dodajesz na stronie ")
-                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Ink.AccentSoft, fontWeight = FontWeight.SemiBold))
-                    append(SETTINGS_SITE)
-                    pop()
-                    append(". Włączać i wyłączać możesz też tutaj.")
-                } else {
-                    pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
-                    append("Własne repozytoria i zarządzanie dostawcami:")
-                    pop()
-                    append(" zaloguj się kontem Cineo i zrób to na stronie.")
-                }
+                append("Od następnej aktualizacji dostawcami i kluczem TorBox zarządzasz wyłącznie na stronie ")
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = Ink.AccentSoft, fontWeight = FontWeight.SemiBold))
+                append(SETTINGS_HOST)
+                pop()
+                append(". Aplikacja będzie korzystać z tego, co włączysz na koncie. W tej wersji dostawców włączysz i wyłączysz jeszcze tutaj.")
             },
             style = Typo.Body.copy(fontSize = 13.sp, lineHeight = 18.sp),
-            maxLines = 2,
+            maxLines = if (LocalMobile.current) 8 else 3, // TV: two lines; a narrow phone wraps the whole sentence
         )
     }
 }
