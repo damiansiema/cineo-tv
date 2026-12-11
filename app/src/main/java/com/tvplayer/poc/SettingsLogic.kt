@@ -99,10 +99,12 @@ fun settingsSubtitle(signedIn: Boolean, rows: List<ProviderRow>?): String = when
 }
 
 /**
- * Whether the TorBox plugin should be on, decided by the app: signed out of Cineo, it is on exactly when a TorBox key is
- * present. Signed in, the account decides (null = hands off).
+ * Whether the TorBox plugin should be on: exactly when a TorBox key is on the device, with one exception - a signed-in
+ * Cineo account that explicitly switched it off ([accountDisabled]: listed in `disabled` of the last sync). An account that
+ * merely does not mention the plugin never switches it off. No key = off (the plugin is hidden in Settings anyway).
  */
-fun torboxPluginDesired(cineoSignedIn: Boolean, hasTorBoxKey: Boolean): Boolean? = if (cineoSignedIn) null else hasTorBoxKey
+fun torboxPluginDesired(cineoSignedIn: Boolean, hasTorBoxKey: Boolean, accountDisabled: Boolean = false): Boolean =
+    hasTorBoxKey && !(cineoSignedIn && accountDisabled)
 
 enum class ToggleResult { Ok, Unauthorized, NotOnAccount, RateLimited, Failed }
 

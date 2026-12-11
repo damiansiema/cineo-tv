@@ -136,6 +136,12 @@ object ProviderManager {
         return msg
     }
 
+    /** Installs ONLY the plugin with manifest id [id] from [repoUrl] (same safeguards as a full install: https, size limit, sha256, compile). */
+    internal suspend fun installOne(p: ProviderPaths, repoUrl: String, id: String): String {
+        requireHttps(repoUrl)
+        return installRepo(p, repoUrl, null, id)
+    }
+
     /** Installs a repo.json for the Cineo account sync: like [install] but not remembered in the saved repositories; [touched] gets the file names. */
     internal suspend fun installRepoQuiet(p: ProviderPaths, repoUrl: String, touched: MutableSet<String>): String {
         requireHttps(repoUrl)
@@ -191,7 +197,7 @@ object ProviderManager {
      *  - `version`: when equal to the installed one (and sha256 unchanged), the file is not downloaded again.
      * A file name already installed from a DIFFERENT repository is not overwritten (name clash).
      */
-    private suspend fun installRepo(p: ProviderPaths, repoUrl: String, touched: MutableSet<String>? = null): String {
+    private suspend fun installRepo(p: ProviderPaths, repoUrl: String, touched: MutableSet<String>? = null, only: String? = null): String {
         val manifest = JSONObject(String(download(repoUrl, 256 * 1024), Charsets.UTF_8))
         val arr = manifest.optJSONArray("providers") ?: error("repo.json bez listy \"providers\"")
         val name = manifest.optString("name", repoUrl)
@@ -203,6 +209,7 @@ object ProviderManager {
         val errors = mutableListOf<String>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
+            if (only != null && o.optString("id") != only) continue // single-plugin install (TorBox)
             val label = o.optString("name", o.optString("id", "#$i"))
             try {
                 val file = java.net.URI(repoUrl).resolve(o.getString("url")) // absolute or relative to repo.json

@@ -93,7 +93,13 @@ fun parseSync(body: String): SyncList {
  */
 data class SyncPlan(val managed: Set<String>, val toDisable: Set<String>, val toEnable: Set<String>, val disabledBySync: Set<String>)
 
-fun planSync(prevManaged: Set<String>, prevDisabledBySync: Set<String>, current: Set<String>, applyRemovals: Boolean): SyncPlan {
+fun planSync(prevManaged: Set<String>, prevDisabledBySync: Set<String>, current: Set<String>, applyRemovals: Boolean, exempt: Set<String> = emptySet()): SyncPlan {
+    // [exempt] (the TorBox plugin) is owned by the TorBox key rule, never by the account list: sync neither switches it off nor on
+    val p = planSyncCore(prevManaged, prevDisabledBySync, current, applyRemovals)
+    return SyncPlan(p.managed - exempt, p.toDisable - exempt, p.toEnable - exempt, p.disabledBySync - exempt)
+}
+
+private fun planSyncCore(prevManaged: Set<String>, prevDisabledBySync: Set<String>, current: Set<String>, applyRemovals: Boolean): SyncPlan {
     if (!applyRemovals) {
         // some download failed: do not guess what is gone; keep everything known and only add the new
         return SyncPlan(prevManaged + current, emptySet(), prevDisabledBySync intersect current, prevDisabledBySync - current)

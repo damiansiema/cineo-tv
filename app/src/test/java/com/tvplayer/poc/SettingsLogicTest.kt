@@ -8,11 +8,24 @@ class SettingsLogicTest {
     private fun p(file: String, enabled: Boolean = true, cfg: Boolean = false) =
         ProviderInfo("ext:" + file.removeSuffix(".py"), file.removeSuffix(".py"), "external", file, enabled, cfg)
 
-    @Test fun torboxRule() {
+    @Test fun torboxRuleMatrix() {
+        // signed out: the key decides
         assertEquals(true, torboxPluginDesired(false, true))
         assertEquals(false, torboxPluginDesired(false, false))
-        assertNull(torboxPluginDesired(true, true))
-        assertNull(torboxPluginDesired(true, false))
+        // signed out: a leftover "account switched it off" flag is ignored
+        assertEquals(true, torboxPluginDesired(false, true, accountDisabled = true))
+        // signed in, key present: on when the account enables it or does not mention it, off only when it explicitly disabled it
+        assertEquals(true, torboxPluginDesired(true, true, accountDisabled = false)) // enabled on the account / silent
+        assertEquals(false, torboxPluginDesired(true, true, accountDisabled = true))
+        // no key: off whatever the account says
+        assertEquals(false, torboxPluginDesired(true, false, accountDisabled = false))
+        assertEquals(false, torboxPluginDesired(true, false, accountDisabled = true))
+    }
+
+    @Test fun configIsSwitchedBothWaysByTheRule() {
+        val off = withProviderEnabled(null, TorBoxPlugin.ID, false)!!
+        assertNull(withProviderEnabled(off, TorBoxPlugin.ID, false))            // already off: nothing to write
+        assertEquals("""{"disabled":[]}""", withProviderEnabled(off, TorBoxPlugin.ID, true))
     }
 
     @Test fun listHidesTorboxAndStripsSuffix() {

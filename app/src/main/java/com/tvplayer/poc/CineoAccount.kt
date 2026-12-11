@@ -303,14 +303,16 @@ object CineoAccount {
         }
 
         // what the account no longer provides is only SWITCHED OFF (never deleted), and only after a clean sync
-        val plan = planSync(acct.managed, acct.disabledBySync, current, applyRemovals = report.errors.isEmpty())
+        val plan = planSync(acct.managed, acct.disabledBySync, current, applyRemovals = report.errors.isEmpty(), exempt = setOf("$TORBOX_PLUGIN_ID.py"))
         val names = plan.toDisable + plan.toEnable
         if (names.isNotEmpty()) {
             val infos = ProviderManager.list(paths)
             for (n in plan.toDisable) infos.firstOrNull { it.filename == n }?.let { ProviderManager.setEnabled(paths, it.id, false); report.disabled += it.name.removeSuffix("_provider") }
             for (n in plan.toEnable) infos.firstOrNull { it.filename == n }?.let { ProviderManager.setEnabled(paths, it.id, true); report.enabled += it.name.removeSuffix("_provider") }
         }
-        AccountState(plan.managed, plan.disabledBySync, System.currentTimeMillis()).save(paths.accountFile)
+        val torboxOff = list.disabled.any { isTorBoxPlugin(it.filename) } // the account explicitly switched TorBox off (not merely silent about it)
+        AccountState(plan.managed, plan.disabledBySync, System.currentTimeMillis(), torboxOff).save(paths.accountFile)
+        TorBox.applyPluginRule() // the key rule has the last word: install / switch the TorBox plugin after the sync
         Log.d(PythonBridge.TAG, "CineoAccount.sync -> added=${report.added.size} updated=${report.updated.size} unchanged=${report.unchanged} " +
             "disabled=${report.disabled.size} enabled=${report.enabled.size} manual=${report.manual.size} errors=${report.errors.size}")
         return report
@@ -318,16 +320,16 @@ object CineoAccount {
 }
 
 /** What the account manages here (file names), what an earlier sync switched off, and when it last ran. */
-class AccountState(val managed: Set<String>, val disabledBySync: Set<String>, val lastSync: Long) {
+class AccountState(val managed: Set<String>, val disabledBySync: Set<String>, val lastSync: Long, val torboxDisabled: Boolean = false) {
     fun save(f: File) = f.writeTextAtomic(
-        JSONObject().put("managed", JSONArray(managed.toList())).put("disabled_by_sync", JSONArray(disabledBySync.toList())).put("last_sync", lastSync).toString(1),
+        JSONObject().put("managed", JSONArray(managed.toList())).put("disabled_by_sync", JSONArray(disabledBySync.toList())).put("last_sync", lastSync).put("torbox_disabled", torboxDisabled).toString(1),
     )
 
     companion object {
         fun load(f: File): AccountState = runCatching {
             val o = JSONObject(f.readText())
             fun set(k: String) = o.optJSONArray(k)?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet()
-            AccountState(set("managed"), set("disabled_by_sync"), o.optLong("last_sync", 0L))
+            AccountState(set("managed"), set("disabled_by_sync"), o.optLong("last_sync", 0L), o.optBoolean("torbox_disabled", false))
         }.getOrDefault(AccountState(emptySet(), emptySet(), 0L))
     }
 }

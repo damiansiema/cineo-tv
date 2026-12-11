@@ -127,6 +127,50 @@ class AccountSyncTest {
         assertEquals(emptySet<String>(), p.managed)
     }
 
+    // ---------- TorBox is owned by the key rule, not by the account list ----------
+
+    private val TB = "torbox_provider.py"
+
+    @Test fun accountSilentAboutTorboxNeverSwitchesItOff() {
+        // TorBox was provided by an earlier sync, now the account does not mention it at all (not in providers, not in disabled)
+        val p = planSync(setOf("a.py", TB), emptySet(), setOf("a.py"), applyRemovals = true, exempt = setOf(TB))
+        assertFalse(TB in p.toDisable)
+        assertFalse(TB in p.managed || TB in p.disabledBySync)
+        assertEquals(emptySet<String>(), p.toDisable)
+    }
+
+    @Test fun accountProvidingTorboxDoesNotReEnableItEither() {
+        // a previous sync had switched it off; it is back on the list, but the key rule decides (no key = stays off)
+        val p = planSync(setOf("a.py"), setOf(TB), setOf("a.py", TB), applyRemovals = true, exempt = setOf(TB))
+        assertFalse(TB in p.toEnable)
+        assertFalse(TB in p.managed)
+        assertEquals(emptySet<String>(), p.disabledBySync)
+    }
+
+    @Test fun otherPluginsStillFollowTheAccountWhenTorboxIsExempt() {
+        val p = planSync(setOf("a.py", "b.py", TB), emptySet(), setOf("a.py"), applyRemovals = true, exempt = setOf(TB))
+        assertEquals(setOf("b.py"), p.toDisable)
+        assertEquals(setOf("a.py"), p.managed)
+    }
+
+    @Test fun planWithErrorsAlsoKeepsTorboxOut() {
+        val p = planSync(setOf("a.py", TB), emptySet(), setOf("a.py"), applyRemovals = false, exempt = setOf(TB))
+        assertEquals(emptySet<String>(), p.toDisable)
+        assertFalse(TB in p.managed)
+    }
+
+    @Test fun accountStateRemembersWhetherTheAccountSwitchedTorboxOff() {
+        val f = java.io.File.createTempFile("acct", ".json")
+        try {
+            AccountState(setOf("a.py"), emptySet(), 5L, torboxDisabled = true).save(f)
+            assertTrue(AccountState.load(f).torboxDisabled)
+            AccountState(setOf("a.py"), emptySet(), 6L).save(f)
+            assertFalse(AccountState.load(f).torboxDisabled)
+            f.delete()
+            assertFalse(AccountState.load(f).torboxDisabled) // no file / old file: not disabled
+        } finally { f.delete() }
+    }
+
     // ---------- the http rule ----------
 
     private val dev = "http://10.0.2.2:8788"
