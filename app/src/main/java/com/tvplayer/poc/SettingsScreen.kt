@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -257,20 +255,15 @@ private fun SettingsTv(subtitle: String, a: SettingsActions, startPadding: Dp, m
         Text("Ustawienia", style = Typo.Title.copy(fontSize = 32.sp, letterSpacing = (-0.3).sp, lineHeight = 37.sp))
         Text(subtitle, style = Typo.BodySecondary.copy(fontSize = 16.sp, lineHeight = 20.sp), modifier = Modifier.padding(top = 1.5.dp))
         Row(Modifier.padding(top = 15.dp).fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(
-                Modifier.width(345.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.5.dp),
-            ) {
-                AccountCard(a)
-                TorBoxCard(a)
-                AppCard(a)
+            Column(Modifier.width(345.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.5.dp)) {
+                AccountCard(a, Modifier.weight(1.25f))
+                TorBoxCard(a, Modifier.weight(1.1f))
+                AppCard(a, Modifier.weight(0.8f))
             }
             ProvidersPanel(a, Modifier.weight(1f).fillMaxHeight())
         }
-        if (a.signedIn) {
-            Spacer(Modifier.height(10.5.dp))
-            InfoBar()
-        }
+        Spacer(Modifier.height(10.5.dp))
+        InfoBar(a.signedIn)
     }
 }
 
@@ -293,10 +286,8 @@ private fun SettingsPhone(subtitle: String, a: SettingsActions, onBack: (() -> U
         item(key = "account") { AccountCard(a) }
         item(key = "torbox") { TorBoxCard(a) }
         item(key = "app") { AppCard(a) }
-        if (a.signedIn) item(key = "bar") { InfoBar() } else {
-            item(key = "banner") { InfoBanner() }
-            item(key = "repo") { RepoButtons(a) }
-        }
+        item(key = "bar") { InfoBar(a.signedIn) }
+        if (!a.signedIn) item(key = "repo") { RepoButtons(a) }
         item(key = "title") {
             Text(if (a.signedIn) "AKTYWNI DOSTAWCY" else "WYKRYCI DOSTAWCY", style = Typo.Overline.copy(color = Overline), modifier = Modifier.padding(top = 6.dp))
         }
@@ -314,12 +305,11 @@ private fun SettingsPhone(subtitle: String, a: SettingsActions, onBack: (() -> U
 private fun ProvidersPanel(a: SettingsActions, modifier: Modifier) {
     Column(modifier.background(Ink.Surface, CardShape).border(1.dp, Ink.Border, CardShape).padding(16.dp)) {
         if (!a.signedIn) {
-            InfoBanner()
-            Box(Modifier.padding(top = 12.dp)) { RepoButtons(a) }
+            RepoButtons(a)
             a.repoNote?.let { (isErr, msg) ->
                 Text(msg, style = Typo.Caption.copy(fontSize = 11.sp), color = if (isErr) Ink.Danger else Ink.Success, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
             }
-            Text("WYKRYCI DOSTAWCY", style = OverlineStyle, modifier = Modifier.padding(top = 16.5.dp))
+            Text("WYKRYCI DOSTAWCY", style = OverlineStyle, modifier = Modifier.padding(top = 14.dp))
             Spacer(Modifier.height(9.dp))
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -407,7 +397,11 @@ private fun Modifier.scrollbar(state: LazyListState): Modifier = drawWithContent
 
 @Composable
 private fun SettingsCard(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().background(Ink.Surface, CardShape).border(1.dp, Ink.Border, CardShape).padding(16.dp), content = content)
+    Column(
+        modifier.fillMaxWidth().background(Ink.Surface, CardShape).border(1.dp, Ink.Border, CardShape).padding(16.dp),
+        verticalArrangement = Arrangement.Center,
+        content = content,
+    )
 }
 
 @Composable
@@ -429,13 +423,13 @@ private fun CardHeader(letter: String, brand: Boolean, title: String, text: Stri
 }
 
 @Composable
-private fun AccountCard(a: SettingsActions) {
+private fun AccountCard(a: SettingsActions, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var login by remember { mutableStateOf(false) }
     val signedIn = a.signedIn
     val syncing = CineoAccount.syncing
     if (login) CineoLoginDialog(onDismiss = { login = false }, onDone = { login = false })
-    SettingsCard {
+    SettingsCard(modifier) {
         val synced = CineoAccount.lastSyncMs.takeIf { it > 0 }?.let { "  ·  zsynchronizowano " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }.orEmpty()
         CardHeader(
             "C", true, "Konto Cineo",
@@ -455,13 +449,13 @@ private fun AccountCard(a: SettingsActions) {
 }
 
 @Composable
-private fun TorBoxCard(a: SettingsActions) {
+private fun TorBoxCard(a: SettingsActions, modifier: Modifier = Modifier) {
     var login by remember { mutableStateOf(false) }
     val signedIn = TorBox.apiKey.isNotBlank()
     LaunchedEffect(signedIn) { if (signedIn && TorBox.account == null) runCatching { TorBox.me() } }
     if (login) TorBoxLoginDialog(onDismiss = { login = false }, onDone = { login = false })
     val fromAccount = remember(TorBox.apiKey) { signedIn && TorBox.keyFromAccount }
-    SettingsCard {
+    SettingsCard(modifier) {
         val acc = TorBox.account
         CardHeader(
             "T", false, "TorBox",
@@ -483,8 +477,8 @@ private fun TorBoxCard(a: SettingsActions) {
 }
 
 @Composable
-private fun AppCard(a: SettingsActions) {
-    SettingsCard {
+private fun AppCard(a: SettingsActions, modifier: Modifier = Modifier) {
+    SettingsCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Aplikacja", style = Typo.Headline.copy(fontSize = 22.sp, lineHeight = 26.sp))
@@ -515,24 +509,9 @@ private fun InfoIcon(modifier: Modifier = Modifier) {
     }
 }
 
-/** Signed out: why own repositories and provider management are not here. */
+/** The orange bar under both columns (same component, same look, signed in or out). */
 @Composable
-private fun InfoBanner() {
-    Row(
-        Modifier.fillMaxWidth().background(BannerBg, BannerShape).border(1.dp, BannerBorder, BannerShape).padding(horizontal = 12.dp, vertical = 10.5.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.5.dp),
-    ) {
-        InfoIcon(Modifier.padding(top = 1.dp))
-        Column {
-            Text("Własne repozytoria i zarządzanie dostawcami", style = Typo.Body.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold))
-            Text("Zaloguj się kontem Cineo i zrób to na stronie, z telefonu lub komputera.", style = Typo.Body.copy(fontSize = 13.sp, lineHeight = 18.sp, color = Ink.TextSecondary), modifier = Modifier.padding(top = 1.5.dp))
-        }
-    }
-}
-
-/** Signed in, full width under both columns. */
-@Composable
-private fun InfoBar() {
+private fun InfoBar(signedIn: Boolean) {
     Row(
         Modifier.fillMaxWidth().background(BannerBg, BannerShape).border(1.dp, BannerBorder, BannerShape).padding(horizontal = 13.5.dp, vertical = 10.5.dp),
         horizontalArrangement = Arrangement.spacedBy(10.5.dp),
@@ -541,11 +520,18 @@ private fun InfoBar() {
         InfoIcon()
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
-                append("Dostawców instalujesz i dodajesz na stronie ")
-                pushStyle(androidx.compose.ui.text.SpanStyle(color = Ink.AccentSoft, fontWeight = FontWeight.SemiBold))
-                append(SETTINGS_SITE)
-                pop()
-                append(". Włączać i wyłączać możesz też tutaj.")
+                if (signedIn) {
+                    append("Dostawców instalujesz i dodajesz na stronie ")
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Ink.AccentSoft, fontWeight = FontWeight.SemiBold))
+                    append(SETTINGS_SITE)
+                    pop()
+                    append(". Włączać i wyłączać możesz też tutaj.")
+                } else {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+                    append("Własne repozytoria i zarządzanie dostawcami:")
+                    pop()
+                    append(" zaloguj się kontem Cineo i zrób to na stronie.")
+                }
             },
             style = Typo.Body.copy(fontSize = 13.sp, lineHeight = 18.sp),
             maxLines = 2,
