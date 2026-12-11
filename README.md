@@ -34,6 +34,8 @@ wbudowanych. Interfejs po polsku.
 * **Odtwarzacz Media3 (ExoPlayer):** własna nakładka pod pilota, strumienie HLS, napisy (w tym automatyczne polskie dla źródeł ENG), czytelne oznaczenia ścieżek audio (m.in. **Lektor AI**, Lektor, Dubbing, ENG) i odliczanie do następnego odcinka.
 * **Kontynuuj oglądanie:** pozycja wznowienia zapisywana lokalnie, po obejrzanym odcinku karta przechodzi na następny, po filmie pojawia się jego kontynuacja. Ten sam rząd trafia do „Play Next” na ekranie głównym TV.
 * **Z myślą o słabszym sprzęcie:** leniwy start środowiska wtyczek, dyskowy cache TMDb i odchudzony APK (~39 MB, tylko ARMv7 + ARM64). Zaprojektowane z myślą o urządzeniach z 1 GB RAM (np. Mi TV Stick), choć głównie testowane na emulatorze.
+* **Konto Cineo (opcjonalne):** zakładka **Ustawienia** z listą dostawców i suwakami zsynchronizowanymi z kontem na stronie w obie strony; logowanie kodem QR na TV albo przez stronę na telefonie, klucz **TorBox** przekazywany ze strony na telewizor (TorBox działa też lokalnie, bez konta).
+* **Źródła w kategoriach:** zakładki **Cineo** i **TorBox** na liście źródeł, autoplay następnego odcinka w obrębie wybranej kategorii.
 * **Auto-aktualizacje:** wbudowane sprawdzanie i instalacja nowych wersji z GitHub Releases.
 
 ---
@@ -84,7 +86,7 @@ innym kluczem - jeśli masz ją zainstalowaną, odinstaluj ją przed instalacją
 
 ## Repozytoria wtyczek
 
-W zakładce **Dostawcy** wpisz adres repozytorium albo samą domenę: `example.com` zamieni się na
+W zakładce **Ustawienia** (lista dostawców) albo na stronie konta Cineo wpisz adres repozytorium albo samą domenę: `example.com` zamieni się na
 `https://example.com/repo.json`. Działa też bezpośredni link do pojedynczego pliku `.py`.
 
 > Wtyczka to dowolny kod Pythona uruchamiany na Twoim urządzeniu. Instaluj wyłącznie ze źródeł, którym ufasz.
@@ -145,7 +147,7 @@ class Provider(BaseProvider):
   `requests` bez podanego `timeout` dostaje domyślnie 8 s, żeby zawieszona wtyczka nie blokowała wątku w nieskończoność.
 - `season` i `episode` trafiają do `search()` tylko wtedy, gdy wtyczka je deklaruje.
 - Wtyczka wymagająca logowania odczytuje atrybut modułu `CREDENTIALS` - słownik `{"login": ..., "password": ...}`
-  zawierający **tylko jej własne** dane (pusty, gdy nic nie zapisano). Wtedy w zakładce Dostawcy pojawia się dla niej
+  zawierający **tylko jej własne** dane (pusty, gdy nic nie zapisano). Wtedy w zakładce Ustawienia pojawia się dla niej
   przycisk ustawień. Starszy atrybut `CREDENTIALS_FILE` (ścieżka do wspólnego pliku) nadal działa. Dane logowania leżą
   lokalnie, jawnym tekstem, i nie trafiają do kopii zapasowej Androida.
 
