@@ -246,24 +246,21 @@ object CineoAccount {
         /** The token goes only to the Cineo server; plugin files on other hosts are public. */
         fun headers(url: String) = if (sameOrigin(url, serverUrl)) mapOf("Authorization" to "Bearer $token") else emptyMap()
 
-        /** One file: skip when ours and unchanged; refuse to touch a hand-installed one; REQUIRE the sha256 when given. */
+        /** One file; the decision itself is [placePlugin] (unit-tested). */
         suspend fun place(fname: String, label: String, url: String, sha: String?, version: Int, library: Boolean, marker: String) {
-            val prev = state.optJSONObject(fname)
             val existed = File(paths.externalDir, fname).isFile
-            if (existed && (prev == null || prev.optString("repo") != marker)) { report.manual += label; return }
-            if (existed && prev != null && sha != null && prev.optString("sha256") == sha) {
-                report.unchanged++; if (!library) current += fname; return
-            }
-            val bytes = ProviderManager.download(url, 512 * 1024, headers(url))
-            val actual = sha256Hex(bytes)
-            if (sha != null && sha != actual) error("suma sha256 się nie zgadza, plik odrzucony")
-            if (sha == null && existed && prev != null && prev.optString("sha256") == actual) {
-                report.unchanged++; if (!library) current += fname; return
-            }
-            callRunner("install_provider_from_text", fname, String(bytes, Charsets.UTF_8), paths.externalDir.absolutePath).orThrow()
-            state.put(fname, JSONObject().put("version", version).put("sha256", actual).put("repo", marker))
+            val outcome = placePlugin(
+                state, existed, fname, sha, version, marker,
+                download = { ProviderManager.download(url, 512 * 1024, headers(url)) },
+                install = { bytes -> callRunner("install_provider_from_text", fname, String(bytes, Charsets.UTF_8), paths.externalDir.absolutePath).orThrow() },
+            )
             val shown = if (version > 0) "$label v$version" else label
-            if (existed) report.updated += shown else report.added += shown
+            when (outcome) {
+                PlaceOutcome.Manual -> { report.manual += label; return }
+                PlaceOutcome.Unchanged -> report.unchanged++
+                PlaceOutcome.Added -> report.added += shown
+                PlaceOutcome.Updated -> report.updated += shown
+            }
             if (!library) current += fname
         }
         suspend fun guarded(label: String, block: suspend () -> Unit) {

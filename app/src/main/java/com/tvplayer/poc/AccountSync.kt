@@ -155,3 +155,45 @@ fun sameOrigin(url: String, serverUrl: String): Boolean {
     fun port(u: java.net.URI, scheme: String) = if (u.port >= 0) u.port else if (scheme == "https") 443 else 80
     return s == b.scheme?.lowercase() && ah.equals(bh, ignoreCase = true) && port(a, s) == port(b, s)
 }
+
+
+enum class PlaceOutcome { Manual, Unchanged, Added, Updated }
+
+internal const val ACCOUNT_MARKER = "cineo-account"
+
+/**
+ * Puts one plugin file from the account on the device and keeps [state] (providers_installed.json) up to date.
+ *  - exists but has NO entry in the state (put there by hand): left alone -> [PlaceOutcome.Manual];
+ *  - exists with an entry from ANOTHER repository, and this is an account plugin ([marker] = [ACCOUNT_MARKER]): taken over,
+ *    i.e. downloaded, verified and replaced like any account plugin, and the entry is re-marked as the account's;
+ *    identical content only re-marks it (-> Unchanged);
+ *  - a differing entry for a non-account source (a linked repository) is still left alone (Manual);
+ *  - [sha] given: it must match the download, otherwise the file is rejected (exception) and nothing is touched.
+ */
+internal suspend fun placePlugin(
+    state: org.json.JSONObject,
+    existed: Boolean,
+    fname: String,
+    sha: String?,
+    version: Int,
+    marker: String,
+    download: suspend () -> ByteArray,
+    install: suspend (ByteArray) -> Unit,
+): PlaceOutcome {
+    val prev = state.optJSONObject(fname)
+    if (existed && prev == null) return PlaceOutcome.Manual
+    val foreign = existed && prev != null && prev.optString("repo") != marker
+    if (foreign && marker != ACCOUNT_MARKER) return PlaceOutcome.Manual
+    fun remark(actual: String) { state.put(fname, org.json.JSONObject().put("version", version).put("sha256", actual).put("repo", marker)) }
+    if (existed && prev != null && !foreign && sha != null && prev.optString("sha256") == sha) return PlaceOutcome.Unchanged
+    val bytes = download()
+    val actual = sha256Hex(bytes)
+    if (sha != null && sha != actual) error("suma sha256 się nie zgadza, plik odrzucony")
+    if (existed && prev != null && prev.optString("sha256") == actual) {
+        if (foreign) remark(actual) // same content: only the owner changes
+        return PlaceOutcome.Unchanged
+    }
+    install(bytes)
+    remark(actual)
+    return if (existed) PlaceOutcome.Updated else PlaceOutcome.Added
+}
