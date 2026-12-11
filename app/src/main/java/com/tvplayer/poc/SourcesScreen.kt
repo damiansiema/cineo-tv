@@ -492,7 +492,9 @@ private fun SourceTabPills(streams: List<StreamSource>, selected: SourceTab, onS
     val counts = tabCounts(streams)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         for (t in SourceTab.entries) {
-            CategoryChip(tabLabel(t, counts[t] ?: 0), selected = t == selected, onClick = { onSelect(t) }, modifier = Modifier.focusRequester(requesters.getValue(t)))
+            CategoryChip(tabLabel(t, counts[t] ?: 0), selected = t == selected, onClick = { onSelect(t) }, modifier = Modifier.focusRequester(requesters.getValue(t)),
+                // focus alone switches the category (no OK needed); the same pill keeps focus, only the list below changes
+                onFocusChange = { if (it && shouldSwitchTab(selected, t)) onSelect(t) })
         }
     }
 }

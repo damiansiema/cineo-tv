@@ -116,3 +116,14 @@ class SourceTabsTest {
         assertEquals("voe.sx", chooseForAutoplay(pick, next)!!.host)
     }
 }
+
+class SourceTabFocusTest {
+    @org.junit.Test fun focusOnOtherPillSwitchesCategory() {
+        assert(shouldSwitchTab(SourceTab.CINEO, SourceTab.TORBOX))
+        assert(shouldSwitchTab(SourceTab.TORBOX, SourceTab.CINEO))
+    }
+    @org.junit.Test fun focusOnActivePillChangesNothing() {
+        assert(!shouldSwitchTab(SourceTab.CINEO, SourceTab.CINEO))
+        assert(!shouldSwitchTab(SourceTab.TORBOX, SourceTab.TORBOX))
+    }
+}

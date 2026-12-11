@@ -31,6 +31,9 @@ fun defaultSourceTab(streams: List<StreamSource>, preferred: SourceTab? = null):
     return if ((c[SourceTab.CINEO] ?: 0) == 0 && (c[SourceTab.TORBOX] ?: 0) > 0) SourceTab.TORBOX else SourceTab.CINEO
 }
 
+/** Focusing a pill selects it at once; false when it already is the active one (nothing to reset). */
+fun shouldSwitchTab(current: SourceTab, focused: SourceTab) = current != focused
+
 /** Pill text, e.g. "Cineo · 12". */
 fun tabLabel(tab: SourceTab, count: Int) = "${tab.label} · $count"
 
