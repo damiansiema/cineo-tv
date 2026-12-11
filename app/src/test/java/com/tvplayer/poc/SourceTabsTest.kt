@@ -100,4 +100,19 @@ class SourceTabsTest {
         assertEquals(SourceTab.TORBOX, defaultSourceTab(ep2, SourceTabSession.last(tv)))
         SourceTabSession.clear()
     }
+
+    @Test fun rememberedPickUsesTheListedHostNotTheResolvedOne() {
+        val listed = src("ext:maxvod_provider", host = "voe.sx", quality = "1080p")
+        val resolved = listed.copy(host = "Latencywriter-uplink", quality = "720p", listed = listed)
+        assertEquals(SourceMemory.Pick("ext:maxvod_provider", "voe.sx", "PL", "1080p"), SourceMemory.pickOf(resolved))
+        // a source that never went through resolve is remembered as it is
+        assertEquals(SourceMemory.Pick("torbox", "h", "PL", "1080p"), SourceMemory.pickOf(src("torbox")))
+    }
+
+    @Test fun autoplayThenPicksTheSameHostAgain() {
+        val listed = src("ext:maxvod_provider", host = "voe.sx")
+        val pick = SourceMemory.pickOf(listed.copy(host = "Latencywriter-uplink", listed = listed))
+        val next = listOf(src("ext:maxvod_provider", host = "doodstream"), src("ext:maxvod_provider", host = "voe.sx"))
+        assertEquals("voe.sx", chooseForAutoplay(pick, next)!!.host)
+    }
 }

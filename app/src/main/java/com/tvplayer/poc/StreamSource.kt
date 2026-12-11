@@ -24,6 +24,8 @@ data class StreamSource(
     val episodeAware: Boolean = true,
     /** Optional external .vtt subtitles; empty when the provider returns none. */
     val subtitles: List<SubtitleTrack> = emptyList(),
+    /** The source exactly as the list showed it (before "resolve" changed its host / quality / language); what autoplay matches on. */
+    val listed: StreamSource? = null,
 )
 
 data class ProviderError(val provider: String, val error: String)

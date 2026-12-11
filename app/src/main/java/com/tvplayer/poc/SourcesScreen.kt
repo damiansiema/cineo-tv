@@ -160,7 +160,8 @@ fun SourcesScreen(
         resolving = src
         scope.launch {
             try {
-                onSelect(if (src.providerId == TorBox.PROVIDER_ID) TorBox.resolve(src) else PythonBridge.resolve(src, paths))
+                val resolved = if (src.providerId == TorBox.PROVIDER_ID) TorBox.resolve(src) else PythonBridge.resolve(src, paths)
+                onSelect(resolved.copy(listed = src))
             } catch (t: Throwable) {
                 resolveError = "Nie udało się rozwiązać źródła (${src.provider}): " +
                     t.safeMessage().take(200)

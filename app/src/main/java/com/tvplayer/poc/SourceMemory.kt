@@ -40,13 +40,19 @@ object SourceMemory {
     @Synchronized
     fun last(movie: Movie): Pick? = picks[key(movie)]
 
+    /**
+     * What is remembered about a source: its values as the LIST showed them. A resolved source reports its final host / quality
+     * (e.g. "Latencywriter-uplink" for what the list called "voe.sx"), which would never match the next episode's list.
+     */
+    fun pickOf(source: StreamSource): Pick = (source.listed ?: source).let { Pick(source.providerId, it.host, it.language, it.quality) }
+
     /** Called when a source actually started playing. */
     @Synchronized
     fun remember(movie: Movie, source: StreamSource) {
         if (source.providerId.isBlank()) return
         val k = key(movie)
         picks.remove(k) // re-insert as the newest
-        picks[k] = Pick(source.providerId, source.host, source.language, source.quality)
+        picks[k] = pickOf(source)
         while (picks.size > MAX_TITLES) picks.remove(picks.keys.first())
         val json = JSONObject().also { o ->
             picks.forEach { (key, p) ->
