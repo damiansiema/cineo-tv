@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
         Tmdb.initLogoCache(applicationContext)
         Omdb.init(applicationContext)
         TorBox.init(applicationContext)
+        Tb7.init(applicationContext)
         CineoAccount.init(applicationContext)
         TorBox.applyPluginRule() // at every start (after both inits): key present = plugin on, no key = off, signed out of Cineo only
         // the Cineo sound, once per cold start: decoded in the background now, played together with the logo

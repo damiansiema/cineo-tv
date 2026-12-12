@@ -79,12 +79,16 @@ _PARAM_RE = re.compile(
     r"""(?im)(^|[?&#;,\s"'(\[{])"""
     r"""((?:access_|api_|x-api-|auth_|refresh_)?(?:token|key)|apikey|auth|authorization|password|passwd|secret|signature|sig)"""
     r"""("?\s*[=:]\s*"?)([^&\s"'),;\]}]+)""")
+_TB7_PATH_RE = re.compile(r"(?i)(tb7\.pl/mojekonto/sciagaj)(/[^\s\"')\],;]*)?")
+_DOWNLOAD_TOKEN_RE = re.compile(r"(?i)(download_token\"?\s*[=:]\s*\"?)[^&\s\"'),;\]}]+")
 
 
 def _mask_secrets(text):
     if not isinstance(text, str) or not text:
         return text
     text = _BEARER_RE.sub("Bearer ***", text)
+    text = _TB7_PATH_RE.sub(lambda m: m.group(1) + ("/***" if m.group(2) else ""), text)
+    text = _DOWNLOAD_TOKEN_RE.sub(lambda m: m.group(1) + "***", text)
     return _PARAM_RE.sub(lambda m: m.group(1) + m.group(2) + m.group(3) + "***", text)
 
 
@@ -489,13 +493,39 @@ def _load_external_providers(directory, errors, skip=(), skipped=None, credentia
 _RUNTIME_CREDENTIALS = {}
 
 
-def set_runtime_credentials(provider_id, login, password):
-    """Keeps (or, for an empty password, forgets) a provider's credentials in memory only."""
+def set_runtime_credentials(provider_id, login, password, tmdb_key=""):
+    """Keeps (or, for an empty password, forgets) a provider's credentials in memory only.
+    Optional tmdb_key (the app's own TMDb key, for plugins that search by English titles) goes to CREDENTIALS["tmdb_key"]."""
     if password:
-        _RUNTIME_CREDENTIALS[provider_id] = {"login": login or "", "password": password}
+        entry = {"login": login or "", "password": password}
+        if tmdb_key:
+            entry["tmdb_key"] = tmdb_key
+        _RUNTIME_CREDENTIALS[provider_id] = entry
     else:
         _RUNTIME_CREDENTIALS.pop(provider_id, None)
     return json.dumps({"ok": True})
+
+
+def check_login(provider_id, external_providers_dir):
+    """ONE login attempt through the plugin's own _login() with the credentials pushed in memory. No retry here.
+    result: "ok" | "rejected" (plugin refused / empty credentials) | "unavailable" (network etc.) | "unsupported".
+    Never returns or logs messages (they could repeat user input)."""
+    try:
+        mod = _load_provider_module(provider_id, external_providers_dir)
+        _expose_credentials(mod, None, provider_id)
+        fn = getattr(mod, "_login", None)
+        if not callable(fn):
+            return json.dumps({"ok": True, "result": "unsupported"})
+        try:
+            fn()
+            return json.dumps({"ok": True, "result": "ok"})
+        except ValueError:
+            return json.dumps({"ok": True, "result": "rejected"})
+        except Exception as e:
+            _log("check_login %s: %s" % (provider_id, type(e).__name__))
+            return json.dumps({"ok": True, "result": "unavailable"})
+    except Exception as e:
+        return json.dumps({"ok": False, "error": type(e).__name__})
 
 
 def _expose_credentials(mod, credentials_path, provider_id=None):

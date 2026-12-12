@@ -23,6 +23,7 @@ data class SyncList(
     val own: List<SyncOwn>,
     val skipped: List<String>,
     val torboxPending: Boolean = false,
+    val tb7Pending: Boolean = false,
     /** Providers the account switched off (may never have been downloaded here). Older servers send none. */
     val disabled: List<SyncDisabled> = emptyList(),
 )
@@ -81,7 +82,7 @@ fun parseSync(body: String): SyncList {
             if (id.isBlank() || !PLUGIN_FILE_RE.matches(file)) null else SyncDisabled(id, e.optString("name", id), file, e.optString("section"))
         }
     } ?: emptyList()
-    return SyncList(providers, own, skipped, root.optBoolean("torboxPending", false), disabled)
+    return SyncList(providers, own, skipped, root.optBoolean("torboxPending", false), root.optBoolean("tb7Pending", false), disabled)
 }
 
 /**

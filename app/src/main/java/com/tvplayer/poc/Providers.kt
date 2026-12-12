@@ -90,6 +90,9 @@ private fun java.io.InputStream.readUpTo(limit: Long): ByteArray {
     return out.toByteArray()
 }
 
+/** Plugins that make no sense without the user's own login: skipped by "install repository" / "update"; the account sync (or a login sent from the website) brings them. */
+internal val ACCOUNT_ONLY_PLUGINS = setOf(TB7_PLUGIN_ID)
+
 object ProviderManager {
     suspend fun list(p: ProviderPaths): List<ProviderInfo> {
         val arr = callRunner("list_providers", p.externalDir.absolutePath, p.configFile.absolutePath).orThrow().getJSONArray("providers")
@@ -209,7 +212,8 @@ object ProviderManager {
         val errors = mutableListOf<String>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            if (only != null && o.optString("id") != only) continue // single-plugin install (TorBox)
+            if (only != null && o.optString("id") != only) continue // single-plugin install (TorBox, tb7)
+            if (only == null && o.optString("id") in ACCOUNT_ONLY_PLUGINS) continue // needs the user's own login: arrives through the account, never from a bulk install
             val label = o.optString("name", o.optString("id", "#$i"))
             try {
                 val file = java.net.URI(repoUrl).resolve(o.getString("url")) // absolute or relative to repo.json
@@ -283,6 +287,7 @@ object ProviderManager {
 
     suspend fun getCredentials(p: ProviderPaths, id: String): Credentials {
         if (credKey(id) == TORBOX_PLUGIN_ID) return Credentials("", TorBox.apiKey.isNotBlank()) // the key lives in the encrypted store
+        if (credKey(id) == TB7_PLUGIN_ID) return Credentials(Tb7.store.login(), Tb7.store.hasPassword()) // encrypted store, never the plaintext file
         val o = callRunner("get_provider_credentials", credKey(id), p.credentialsFile.absolutePath).orThrow()
         val c = o.getJSONObject("credentials")
         return Credentials(c.optString("login"), c.optBoolean("password_set", false))
@@ -291,6 +296,11 @@ object ProviderManager {
     suspend fun saveCredentials(p: ProviderPaths, id: String, login: String, password: String) {
         if (credKey(id) == TORBOX_PLUGIN_ID) { // never into provider_credentials.json (plaintext)
             TorBox.saveKey(password.ifBlank { login })
+            return
+        }
+        if (credKey(id) == TB7_PLUGIN_ID) { // encrypted store; the plugin gets it in memory
+            if (!Tb7.store.saveManual(login, password)) error("Nie udało się zapisać danych logowania")
+            Log.d("TVPlayer", "ProviderManager.saveCredentials id='$id' (zaszyfrowane)")
             return
         }
         callRunner("set_provider_credentials", credKey(id), login, password, p.credentialsFile.absolutePath).orThrow()

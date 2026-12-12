@@ -214,3 +214,67 @@ def test_masked_stream_masks_plugin_prints_and_log(capsys):
     runner._log("provider failed: https://h/x?token=" + _KEY)  # off-device: goes to stderr
     err = capsys.readouterr().err
     assert _KEY not in err and "28622f" not in err
+
+
+def test_runtime_credentials_carry_tmdb_key_only_when_given(tmp_path):
+    import types
+    try:
+        runner.set_runtime_credentials("tb7_provider", "u", "p", "TMDB-TEST-KEY")
+        mod = types.SimpleNamespace()
+        runner._expose_credentials(mod, None, "ext:tb7_provider")
+        assert mod.CREDENTIALS == {"login": "u", "password": "p", "tmdb_key": "TMDB-TEST-KEY"}
+        runner.set_runtime_credentials("tb7_provider", "u", "p")
+        runner._expose_credentials(mod, None, "ext:tb7_provider")
+        assert "tmdb_key" not in mod.CREDENTIALS
+    finally:
+        runner._RUNTIME_CREDENTIALS.clear()
+
+
+def _tb7_dir(tmp_path, body):
+    d = tmp_path / "providers"
+    d.mkdir()
+    (d / "tb7_provider.py").write_text(body)
+    return str(d)
+
+
+def test_check_login_makes_exactly_one_attempt_and_reports_result(tmp_path):
+    calls = tmp_path / "calls.txt"
+    body = ("CREDENTIALS = {}\n"
+            "def _login():\n"
+            "    open(%r, 'a').write('x')\n"
+            "    if CREDENTIALS.get('password') != 'good':\n"
+            "        raise ValueError('nope')\n"
+            "    return 1\n" % str(calls))
+    d = _tb7_dir(tmp_path, body)
+    try:
+        runner.set_runtime_credentials("tb7_provider", "u", "bad")
+        res = json.loads(runner.check_login("ext:tb7_provider", d))
+        assert res == {"ok": True, "result": "rejected"}
+        assert calls.read_text() == "x"            # one attempt, no retry
+        runner.set_runtime_credentials("tb7_provider", "u", "good")
+        assert json.loads(runner.check_login("ext:tb7_provider", d))["result"] == "ok"
+    finally:
+        runner._RUNTIME_CREDENTIALS.clear()
+
+
+def test_check_login_network_error_is_unavailable_and_message_not_returned(tmp_path):
+    body = "CREDENTIALS = {}\ndef _login():\n    raise OSError('boom SECRET-PW')\n"
+    d = _tb7_dir(tmp_path, body)
+    try:
+        runner.set_runtime_credentials("tb7_provider", "u", "SECRET-PW")
+        out = runner.check_login("ext:tb7_provider", d)
+        assert json.loads(out)["result"] == "unavailable"
+        assert "SECRET-PW" not in out
+    finally:
+        runner._RUNTIME_CREDENTIALS.clear()
+
+
+def test_check_login_missing_plugin_is_not_ok(tmp_path):
+    out = json.loads(runner.check_login("ext:tb7_provider", str(tmp_path)))
+    assert out["ok"] is False
+
+
+def test_tb7_links_are_masked_in_logs():
+    t = runner._mask_secrets("GET https://tb7.pl/mojekonto/sciagaj/AbC123SECRET/film.mkv?download_token=TOK123 end")
+    assert "AbC123SECRET" not in t and "TOK123" not in t
+    assert runner._mask_secrets("https://tb7.pl/mojekonto/szukaj") == "https://tb7.pl/mojekonto/szukaj"

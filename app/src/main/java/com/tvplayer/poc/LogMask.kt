@@ -19,9 +19,17 @@ object LogMask {
         RegexOption.MULTILINE,
     )
 
+    /** tb7 download links: everything after `tb7.pl/mojekonto/sciagaj` is a one-off id of the user's file. */
+    private val TB7_PATH = Regex("""(?i)(tb7\.pl/mojekonto/sciagaj)(/[^\s"')\],;]*)?""")
+
+    /** `download_token=<value>` (tb7 hosters); the general PARAM rule needs a known prefix and misses it. */
+    private val DOWNLOAD_TOKEN = Regex("""(?i)(download_token"?\s*[=:]\s*"?)[^&\s"'),;\]}]+""")
+
     fun mask(text: String?): String {
         if (text.isNullOrEmpty()) return text.orEmpty()
-        return PARAM.replace(BEARER.replace(text, "Bearer $MASK")) { m -> m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + MASK }
+        val a = TB7_PATH.replace(text) { m -> m.groupValues[1] + if (m.groupValues[2].isEmpty()) "" else "/$MASK" }
+        val b = DOWNLOAD_TOKEN.replace(a) { m -> m.groupValues[1] + MASK }
+        return PARAM.replace(BEARER.replace(b, "Bearer $MASK")) { m -> m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + MASK }
     }
 
     /** One line for a log: exception class + masked message, and the same for up to 3 causes. No stack trace. */

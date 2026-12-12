@@ -81,4 +81,37 @@ class LogMaskTest {
         val body = """{"ok":false,"error":"boom https://h/x?token=$k","traceback":"Traceback...\nurl=https://h/y?apikey=$k"}"""
         try { parseStreamsResult(body); error("expected exception") } catch (e: IllegalStateException) { noLeak(e.message.orEmpty()) }
     }
+
+    // ---------- tb7 ----------
+    private val tb7Id = "AbCdEf123456SECRETFILEID"
+
+    @Test fun masksTb7DownloadPath() {
+        val out = LogMask.mask("resolve -> https://tb7.pl/mojekonto/sciagaj/$tb7Id/film.mkv failed")
+        assertFalse(out.contains(tb7Id)); assertFalse(out.contains("film.mkv"))
+        assertEquals("resolve -> https://tb7.pl/mojekonto/sciagaj/*** failed", out)
+    }
+
+    @Test fun masksTb7DownloadPathWithQueryAndInQuotes() {
+        val out = LogMask.mask("""url="https://tb7.pl/mojekonto/sciagaj/$tb7Id?x=1&y=2" next""")
+        assertFalse(out.contains(tb7Id)); assertFalse(out.contains("x=1"))
+        assertTrue(out.endsWith("\" next"))
+    }
+
+    @Test fun keepsTheBareTb7AddressAndOtherTb7Paths() {
+        assertEquals("GET https://tb7.pl/mojekonto/szukaj ok", LogMask.mask("GET https://tb7.pl/mojekonto/szukaj ok"))
+        assertEquals("https://tb7.pl/mojekonto/sciagaj", LogMask.mask("https://tb7.pl/mojekonto/sciagaj"))
+    }
+
+    @Test fun masksDownloadToken() {
+        val out = LogMask.mask("https://s1.wrzucaj.pl/f/x.mkv?a=1&download_token=$k&b=2")
+        noLeak(out)
+        assertEquals("https://s1.wrzucaj.pl/f/x.mkv?a=1&download_token=***&b=2", out)
+        noLeak(LogMask.mask("""{"download_token": "$k"}"""))
+    }
+
+    @Test fun masksTb7InExceptionDescriptions() {
+        val e = IOException("failed https://tb7.pl/mojekonto/sciagaj/$tb7Id?download_token=$k")
+        val d = LogMask.describe(e)
+        noLeak(d); assertFalse(d.contains(tb7Id))
+    }
 }

@@ -25,6 +25,7 @@ object PythonBridge {
         val t0 = System.currentTimeMillis()
         val runner = PythonRuntime.get().getModule("runner")
         TorBox.pushToPlugin(runner)
+        Tb7.pushToPlugin(runner)
         val json = runner.callAttr(
             "find_streams",
             movie.id, imdb, movie.title, original, year, movie.mediaType,
@@ -55,6 +56,7 @@ object PythonBridge {
             val t0 = System.currentTimeMillis()
             val runner = PythonRuntime.get().getModule("runner")
             TorBox.pushToPlugin(runner)
+        Tb7.pushToPlugin(runner)
             val json = runner.callAttr(
                 "resolve_stream", providerId, src.rawJson, paths.externalDir.absolutePath, timeoutSec,
             ).toString()

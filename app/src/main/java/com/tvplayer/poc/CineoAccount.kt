@@ -96,6 +96,7 @@ object CineoAccount {
     fun logout() {
         SecretStore.remove(TOKEN)
         TorBox.dropHandoffKey()
+        Tb7.dropHandoff()
         signedIn = false
         clearView()
         status = false to "Wylogowano z konta Cineo. Zainstalowane wtyczki zostają."
@@ -106,6 +107,7 @@ object CineoAccount {
     internal fun sessionLost() {
         SecretStore.remove(TOKEN)
         TorBox.dropHandoffKey()
+        Tb7.dropHandoff()
         signedIn = false
         clearView()
         status = true to "Sesja wygasła lub urządzenie odłączone, zaloguj ponownie."
@@ -165,7 +167,7 @@ object CineoAccount {
         try {
             val r = withTimeout(if (manual) 120_000 else 90_000) { doSync(context) }
             lastSyncMs = System.currentTimeMillis()
-            status = (r.errors.isNotEmpty() || r.torboxFailed) to r.message()
+            status = (r.errors.isNotEmpty() || r.torboxFailed || r.tb7Failed || r.tb7Rejected) to r.message()
             if (r.changed) syncTick++
         } catch (e: SessionLost) {
             sessionLost()
@@ -202,6 +204,9 @@ object CineoAccount {
         val errors = mutableListOf<String>()
         var torboxReceived = false
         var torboxFailed = false
+        var tb7Received = false
+        var tb7Failed = false
+        var tb7Rejected = false
         val changed get() = added.isNotEmpty() || updated.isNotEmpty() || disabled.isNotEmpty() || enabled.isNotEmpty()
 
         fun message(): String = buildString {
@@ -217,6 +222,9 @@ object CineoAccount {
             if (errors.isNotEmpty()) append("\nBłędy: ").append(errors.joinToString("; "))
             if (torboxReceived) append("\nKlucz TorBox odebrany")
             if (torboxFailed) append("\nNie udało się zapisać klucza, wyślij go ponownie ze strony")
+            if (tb7Received && !tb7Rejected) append("\nDane tb7 odebrane")
+            if (tb7Rejected) append("\n").append(TB7_REJECTED_MESSAGE).append(", wyślij je ponownie ze strony")
+            if (tb7Failed) append("\nNie udało się zapisać danych tb7, wyślij je ponownie ze strony")
         }
     }
 
@@ -228,7 +236,7 @@ object CineoAccount {
         }
         if (code == 401) throw SessionLost()
         if (code !in 200..299) error("Serwer odpowiedział HTTP $code")
-        val list = parseSync(body)
+        var list = parseSync(body)
         rememberView(paths, list)
 
         val report = Report().also { it.errors += list.skipped }
@@ -238,6 +246,25 @@ object CineoAccount {
                 HandoffOutcome.Saved -> { TorBox.reloadFromStore(); report.torboxReceived = true }
                 HandoffOutcome.SaveFailed -> report.torboxFailed = true
                 HandoffOutcome.Empty, HandoffOutcome.Retry -> Unit // nothing lost: asked again at the next sync
+            }
+        }
+        if (list.tb7Pending) {
+            // same rule as TorBox: the server deletes the login on delivery, so this goes before anything else can fail
+            when (withContext(Dispatchers.IO) { Tb7Handoff.receive(serverUrl, token, Tb7.store) { call(it) } }) {
+                HandoffOutcome.Saved -> {
+                    report.tb7Received = true
+                    withContext(Dispatchers.IO) { Tb7.ensurePluginFile(paths) } // only when the file is missing; silent on network errors
+                    // ONE login attempt through the plugin, no retry; a refusal is remembered so nothing tries again by itself
+                    val check = runCatching { Tb7.checkLogin(paths, PythonRuntime.get().getModule("runner")) }.getOrElse { if (it is CancellationException) throw it; Tb7LoginCheck.Unavailable }
+                    if (check == Tb7LoginCheck.Rejected) { Tb7.store.markRejected(true); report.tb7Rejected = true }
+                    // the account lists tb7 only after delivery: ask again so the plugin is placed and shown in this same sync
+                    runCatching {
+                        val (c2, b2) = withContext(Dispatchers.IO) { call(Request.Builder().url("$serverUrl/api/app/sync").header("Authorization", "Bearer $token").build()) }
+                        if (c2 in 200..299) { list = parseSync(b2); rememberView(paths, list); report.errors += list.skipped.filter { it !in report.errors } }
+                    }.onFailure { if (it is CancellationException) throw it }
+                }
+                HandoffOutcome.SaveFailed -> report.tb7Failed = true
+                HandoffOutcome.Empty, HandoffOutcome.Retry -> Unit
             }
         }
         val state = ProviderManager.installed(paths)
