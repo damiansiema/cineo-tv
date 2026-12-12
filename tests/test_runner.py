@@ -314,3 +314,19 @@ def test_transfer_info_missing_error_and_timeout_mean_no_data(tmp_path):
     assert json.loads(runner.transfer_info("ext:x_provider", d2, 5)) == {"ok": True, "remaining_gb": None}
     d3 = _plugin_dir(tmp_path / "c", "import time\ndef transfer_info():\n    time.sleep(1.5)\n    return 9\n") if (tmp_path / "c").mkdir() is None else ""
     assert json.loads(runner.transfer_info("ext:x_provider", d3, 0.2))["remaining_gb"] is None
+
+
+def test_resolve_stream_passes_exactly_the_chosen_source_to_the_plugin(tmp_path):
+    """Two sources of one title (same name, other host): each resolve gets its own resolve_data, nothing from the other one."""
+    body = ("def resolve(source):\n"
+            "    rd = source['resolve_data']\n"
+            "    return {'url': 'https://cdn/' + rd['host'] + '/' + rd['link'], 'host': rd['host']}\n")
+    d = _tb7_dir(tmp_path, body)
+    def src(host, link):
+        return json.dumps({"title": "Film", "url": link, "needs_resolve": True, "host": host, "provider": "tb7",
+                           "resolve_data": {"host": host, "link": link}})
+    first = json.loads(runner.resolve_stream("ext:tb7_provider", src("Rapidgator", "l1"), d, 5))
+    second = json.loads(runner.resolve_stream("ext:tb7_provider", src("Nitroflare", "l2"), d, 5))
+    assert first["source"]["url"] == "https://cdn/Rapidgator/l1"
+    assert second["source"]["url"] == "https://cdn/Nitroflare/l2"
+    assert second["source"]["needs_resolve"] is False

@@ -166,9 +166,13 @@ fun SourcesScreen(
             try {
                 val resolved = if (src.providerId == TorBox.PROVIDER_ID) TorBox.resolve(src) else PythonBridge.resolve(src, paths)
                 onSelect(resolved.copy(listed = src))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (t: Throwable) {
-                resolveError = "Nie udało się rozwiązać źródła (${src.provider}): " +
-                    t.safeMessage().take(200)
+                val msg = t.safeMessage()
+                resolveError = resolveFailureText(src, msg)
+                // an expired link stays in the list, but the next press asks before buying again
+                if (isExpiredLink(msg)) holder.result = holder.result?.let { it.copy(streams = markNotOwned(it.streams, src)) }
             }
             resolving = null
         }
@@ -219,7 +223,8 @@ fun SourcesScreen(
     LaunchedEffect(r) {
         if (!autoPick || r == null || holder.autoTried) return@LaunchedEffect
         holder.autoTried = true
-        val src = chooseForAutoplay(SourceMemory.last(movie), r.streams) ?: return@LaunchedEffect
+        val src = chooseForAutoplay(SourceMemory.last(movie), r.streams)?.takeIf { mayAutoplay(it) }
+            ?: return@LaunchedEffect // nothing fitting, or a file that costs transfer: the list stays for the user to choose
         Log.d(PythonBridge.TAG, "SourcesScreen: auto-starting remembered source ${src.providerId} / ${src.host}")
         play(src)
     }
