@@ -142,6 +142,12 @@ fun sendProviderToggle(serverUrl: String, deviceToken: String, id: String, enabl
  * providers_config.json (`{"disabled": [ids]}`, the runner's format) with [id] switched on or off; null when nothing
  * changes. Done in plain Kotlin so the TorBox rule can run at start without waking Python.
  */
+/** True unless providers_config.json (`{"disabled": [ids]}`) lists [id]. A missing / unreadable file = enabled (the runner's rule). */
+fun isProviderEnabledInConfig(configText: String?, id: String): Boolean = runCatching {
+    val a = JSONObject(configText ?: return@runCatching true).optJSONArray("disabled") ?: return@runCatching true
+    (0 until a.length()).none { a.optString(it).equals(id, ignoreCase = true) }
+}.getOrDefault(true)
+
 fun withProviderEnabled(configText: String?, id: String, enabled: Boolean): String? {
     val current = runCatching {
         JSONObject(configText ?: return@runCatching emptyList<String>()).optJSONArray("disabled")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()

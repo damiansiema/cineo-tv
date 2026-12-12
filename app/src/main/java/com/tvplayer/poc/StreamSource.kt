@@ -26,6 +26,10 @@ data class StreamSource(
     val subtitles: List<SubtitleTrack> = emptyList(),
     /** The source exactly as the list showed it (before "resolve" changed its host / quality / language); what autoplay matches on. */
     val listed: StreamSource? = null,
+    /** Optional size text from the provider ("9,74 GB"); only shown (grey, after the host), never used for matching. */
+    val size: String = "",
+    /** Optional: false = a file not yet on the user's account (pressing it buys / downloads it: asks first); null = the provider does not say. */
+    val owned: Boolean? = null,
 )
 
 data class ProviderError(val provider: String, val error: String)
@@ -48,6 +52,8 @@ fun parseSource(o: JSONObject): StreamSource {
         providerId = o.optString("provider_id"),
         rawJson = o.toString(),
         episodeAware = o.optBoolean("episode_aware", true),
+        size = when (val v = o.opt("size")) { is Number -> sizeTextFromBytes(v.toLong()); is String -> if (v.isNotBlank() && v.all(Char::isDigit)) sizeTextFromBytes(v.toLong()) else normalizeSize(v); else -> "" },
+        owned = if (o.has("owned") && !o.isNull("owned")) o.optBoolean("owned") else null,
         subtitles = o.optJSONArray("subtitles")?.let { a ->
             List(a.length()) { i -> a.optJSONObject(i) }.filterNotNull().mapNotNull { t ->
                 val u = t.optString("url")

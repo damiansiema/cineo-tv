@@ -32,7 +32,7 @@ class SourceTabsTest {
         val all = listOf(src("torbox"), src("ext:a_provider"), src("ext:torbox_provider"), src("ext:b_provider"), src("ext:c_provider"))
         assertEquals(2, streamsFor(SourceTab.TORBOX, all).size)
         assertEquals(3, streamsFor(SourceTab.CINEO, all).size)
-        assertEquals(mapOf(SourceTab.CINEO to 3, SourceTab.TORBOX to 2), tabCounts(all))
+        assertEquals(mapOf(SourceTab.CINEO to 3, SourceTab.TORBOX to 2, SourceTab.TB7 to 0), tabCounts(all))
         assertEquals("Cineo · 3", tabLabel(SourceTab.CINEO, 3)); assertEquals("TorBox · 58", tabLabel(SourceTab.TORBOX, 58))
     }
 

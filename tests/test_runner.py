@@ -278,3 +278,39 @@ def test_tb7_links_are_masked_in_logs():
     t = runner._mask_secrets("GET https://tb7.pl/mojekonto/sciagaj/AbC123SECRET/film.mkv?download_token=TOK123 end")
     assert "AbC123SECRET" not in t and "TOK123" not in t
     assert runner._mask_secrets("https://tb7.pl/mojekonto/szukaj") == "https://tb7.pl/mojekonto/szukaj"
+
+
+def test_normalize_passes_size_and_owned_only_when_given():
+    base = {"url": "https://h/x", "title": "t"}
+    a = runner._normalize(dict(base, size=" 9,74 GB ", owned=False), "p", "ext:p")
+    assert a["size"] == "9,74 GB" and a["owned"] is False
+    b = runner._normalize(dict(base), "p", "ext:p")
+    assert b["size"] == "" and "owned" not in b
+    assert "owned" not in runner._normalize(dict(base, owned="no"), "p", "ext:p")  # only a real bool counts
+
+
+def _plugin_dir(tmp_path, body):
+    d = tmp_path / "providers"
+    d.mkdir()
+    (d / "x_provider.py").write_text(body)
+    return str(d)
+
+
+@pytest.mark.parametrize("ret,expected", [("12.5", 12.5), ("12,5", 12.5), (7, 7.0), ("{'remaining_gb': 3}", None), (None, None), ("abc", None), (-1, None)])
+def test_transfer_info_values(tmp_path, ret, expected):
+    d = _plugin_dir(tmp_path, "def transfer_info():\n    return %r\n" % (ret,))
+    out = json.loads(runner.transfer_info("ext:x_provider", d, 5))
+    assert out == {"ok": True, "remaining_gb": expected}
+
+
+def test_transfer_info_dict_answer(tmp_path):
+    d = _plugin_dir(tmp_path, "def transfer_info():\n    return {'remaining_gb': 4.25}\n")
+    assert json.loads(runner.transfer_info("ext:x_provider", d, 5))["remaining_gb"] == 4.25
+
+
+def test_transfer_info_missing_error_and_timeout_mean_no_data(tmp_path):
+    assert json.loads(runner.transfer_info("ext:x_provider", _plugin_dir(tmp_path / "a", "X = 1\n") if (tmp_path / "a").mkdir() is None else "", 5))["remaining_gb"] is None
+    d2 = _plugin_dir(tmp_path / "b", "def transfer_info():\n    raise RuntimeError('boom')\n") if (tmp_path / "b").mkdir() is None else ""
+    assert json.loads(runner.transfer_info("ext:x_provider", d2, 5)) == {"ok": True, "remaining_gb": None}
+    d3 = _plugin_dir(tmp_path / "c", "import time\ndef transfer_info():\n    time.sleep(1.5)\n    return 9\n") if (tmp_path / "c").mkdir() is None else ""
+    assert json.loads(runner.transfer_info("ext:x_provider", d3, 0.2))["remaining_gb"] is None

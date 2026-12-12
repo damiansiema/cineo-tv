@@ -44,6 +44,23 @@ object PythonBridge {
         result
     }
 
+    /**
+     * The provider's optional transfer_info() (remaining transfer in GB), with a time limit; null = no data
+     * (no such function, error, timeout). Never throws: the question just falls back to the file size.
+     */
+    suspend fun transferInfo(src: StreamSource, paths: ProviderPaths, timeoutSec: Int = 6): Double? = withContext(Dispatchers.IO) {
+        try {
+            val runner = PythonRuntime.get().getModule("runner")
+            TorBox.pushToPlugin(runner)
+            Tb7.pushToPlugin(runner)
+            parseTransferInfo(runner.callAttr("transfer_info", src.providerId.ifBlank { src.provider }, paths.externalDir.absolutePath, timeoutSec).toString())
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (t: Throwable) {
+            Log.d(TAG, "transferInfo: brak danych (${t.javaClass.simpleName})")
+            null
+        }
+    }
+
     /** runner.resolve_stream on Dispatchers.IO. Throws with a readable message on error/timeout. */
     suspend fun resolve(src: StreamSource, paths: ProviderPaths, timeoutSec: Int = 10): StreamSource =
         withContext(Dispatchers.IO) {

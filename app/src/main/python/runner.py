@@ -580,7 +580,7 @@ def _normalize(item, provider_name, provider_id=None):
     if not url:
         raise ValueError("source without url: %r" % (item,))
     h = item.get("headers") or {}
-    return {
+    out = {
         "title": str(item.get("title", "")),
         "url": str(url),
         "quality": str(item.get("quality", "")),
@@ -591,9 +591,51 @@ def _normalize(item, provider_name, provider_id=None):
         "needs_resolve": bool(item.get("needs_resolve", False)),
         "resolve_data": dict(item.get("resolve_data") or {}),
         "subtitles": _normalize_subtitles(item.get("subtitles")),
+        # optional, from the provider: size text ("9,74 GB") shown on the row; owned=False = pressing it buys / downloads the file (the app asks first)
+        "size": str(item.get("size") or "").strip(),
         # added by the runner (not part of the provider contract): module id used by resolve_stream()
         "provider_id": provider_id or provider_name,
     }
+    if isinstance(item.get("owned"), bool):
+        out["owned"] = item["owned"]
+    return out
+
+
+def transfer_info(provider_id, external_providers_dir, timeout=6):
+    """Optional plugin function transfer_info() -> remaining transfer in GB (number, "12,5" or {"remaining_gb": ..}).
+    Called with a time limit; no function, an error, a timeout or an unreadable answer = no data (remaining_gb null). Always JSON."""
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
+
+    def _num(v):
+        if isinstance(v, dict):
+            v = v.get("remaining_gb", v.get("remaining"))
+        if isinstance(v, bool) or v is None:
+            return None
+        try:
+            x = float(str(v).strip().replace(",", ".")) if not isinstance(v, (int, float)) else float(v)
+        except Exception:
+            return None
+        return x if x >= 0 else None
+
+    try:
+        mod = _load_provider_module(provider_id, external_providers_dir)
+        _expose_credentials(mod, None, provider_id)
+        fn = getattr(mod, "transfer_info", None)
+        if not callable(fn):
+            return json.dumps({"ok": True, "remaining_gb": None})
+        executor = ThreadPoolExecutor(max_workers=1)
+        fut = executor.submit(fn)
+        try:
+            val = fut.result(timeout=timeout)
+        except FutTimeout:
+            fut.cancel()
+            return json.dumps({"ok": True, "remaining_gb": None})
+        finally:
+            executor.shutdown(wait=False)
+        return json.dumps({"ok": True, "remaining_gb": _num(val)})
+    except Exception as e:
+        _log("transfer_info %s: %s" % (provider_id, type(e).__name__))
+        return json.dumps({"ok": True, "remaining_gb": None})
 
 
 def _episode_kwargs(search, season, episode):

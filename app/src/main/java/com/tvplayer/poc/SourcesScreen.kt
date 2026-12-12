@@ -65,6 +65,7 @@ import com.tvplayer.poc.ui.PulseText
 import com.tvplayer.poc.ui.Spinner
 import com.tvplayer.poc.ui.TvButton
 import com.tvplayer.poc.ui.TvCard
+import com.tvplayer.poc.ui.TvDialog
 import com.tvplayer.poc.ui.Typo
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -111,6 +112,9 @@ fun SourcesScreen(
     val paths = remember { ProviderPaths(ctx.filesDir) }
     var resolving by remember { mutableStateOf<StreamSource?>(null) }
     var resolveError by remember { mutableStateOf<String?>(null) }
+    /** A source that is bought / downloaded on pressing it waits here for Tak / Anuluj (30 s without an answer = Anuluj). */
+    var asking by remember { mutableStateOf<PurchaseAsk?>(null) }
+    var checkingTransfer by remember { mutableStateOf(false) }
 
     LaunchedEffect(holder.searchToken) {
         if (holder.loadedToken == holder.searchToken) return@LaunchedEffect // already searched (returned from player)
@@ -150,7 +154,7 @@ fun SourcesScreen(
     }
 
     /** Plays a source: directly, or after the provider's resolve step (one at a time). */
-    fun play(src: StreamSource) {
+    fun startPlay(src: StreamSource) {
         if (resolving != null) return // block repeated clicks while resolving
         resolveError = null
         if (!src.needsResolve) {
@@ -170,15 +174,39 @@ fun SourcesScreen(
         }
     }
 
+    /** The entry point for a click AND for the next-episode autoplay: asks first when the file is not on the account yet; Anuluj = no resolve at all. */
+    fun play(src: StreamSource) {
+        if (resolving != null || asking != null || checkingTransfer) return
+        if (!needsPurchaseConfirm(src)) { startPlay(src); return }
+        scope.launch {
+            checkingTransfer = true
+            val left = try { PythonBridge.transferInfo(src, paths) } finally { checkingTransfer = false }
+            val ask = PurchaseAsk(src, purchaseQuestion(src, left), kotlinx.coroutines.CompletableDeferred())
+            asking = ask
+            val yes = awaitDecision(ask.decision)
+            asking = null
+            if (yes) startPlay(src) else Log.d(PythonBridge.TAG, "SourcesScreen: zakup anulowany (${src.provider})")
+        }
+    }
+
     val r = holder.result
     val searching = r == null && holder.failure == null
     val mobile = LocalMobile.current // phone / tablet: upright layout, back arrow, provider errors under the list
 
     // the tab the previous episode was watched from (this session), or - when continuing - the remembered source's category
     fun preferredTab(): SourceTab? = SourceTabSession.last(movie)
-        ?: if (autoPick) SourceMemory.last(movie)?.let { if (isTorBoxSource(it.providerId)) SourceTab.TORBOX else SourceTab.CINEO } else null
-    val tab = holder.tab ?: r?.let { defaultSourceTab(it.streams, preferredTab()) } ?: SourceTab.CINEO
-    LaunchedEffect(r) { if (r != null && holder.tab == null) holder.tab = tab }
+        ?: if (autoPick) SourceMemory.last(movie)?.let { tabOfProvider(it.providerId) } else null
+    // the pills on offer: Cineo always, TorBox with a key, TB7 with a login and the plugin on (read again with every new result)
+    val available = remember(r) {
+        availableTabs(
+            hasTorBoxKey = TorBox.apiKey.isNotBlank(),
+            hasTb7Login = Tb7.store.load() != null,
+            tb7Enabled = isProviderEnabledInConfig(paths.configFile.takeIf { it.isFile }?.readText(), "ext:$TB7_PLUGIN_ID"),
+            streams = r?.streams.orEmpty(),
+        )
+    }
+    val tab = validTab(holder.tab, available) ?: r?.let { defaultSourceTab(it.streams, preferredTab(), available) } ?: SourceTab.CINEO
+    LaunchedEffect(r) { if (r != null && validTab(holder.tab, available) == null) holder.tab = tab }
     val pillRequesters = remember { SourceTab.entries.associateWith { FocusRequester() } }
     fun selectTab(t: SourceTab) {
         if (holder.tab == t) return
@@ -241,6 +269,17 @@ fun SourcesScreen(
             }
             Spacer(Modifier.height(12.dp))
         }
+        if (checkingTransfer) {
+            Row(
+                Modifier.fillMaxWidth().liquidGlass(androidx.compose.foundation.shape.RoundedCornerShape(16.dp), baseAlpha = 0.9f).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spinner(size = 22.dp)
+                Spacer(Modifier.width(12.dp))
+                Text("Sprawdzam transfer…", style = Typo.Label)
+            }
+            Spacer(Modifier.height(12.dp))
+        }
         resolveError?.let {
             ErrorBanner(it)
             Spacer(Modifier.height(12.dp))
@@ -270,7 +309,7 @@ fun SourcesScreen(
                 val shown = streamsFor(tab, res.streams)
                 Text("DOSTĘPNE ŹRÓDŁA", style = Typo.Overline)
                 Spacer(Modifier.height(8.dp))
-                SourceTabPills(res.streams, tab, ::selectTab, pillRequesters)
+                SourceTabPills(res.streams, available, tab, ::selectTab, pillRequesters)
                 Spacer(Modifier.height(10.dp))
                 if (shown.isEmpty()) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -282,7 +321,7 @@ fun SourcesScreen(
                     }
                 } else {
                     SourceList(
-                        shown, holder, seriesNote = movie.isTv, headline = headline, enabled = resolving == null, upTo = pillRequesters.getValue(tab),
+                        shown, holder, seriesNote = movie.isTv, headline = headline, enabled = resolving == null, upTo = if (showTabRow(available)) pillRequesters.getValue(tab) else null,
                         footer = {
                             if (res.errors.isNotEmpty()) ProviderErrorsCard(res.errors, onOpenProviders, Modifier.fillMaxWidth().padding(top = 8.dp))
                         },
@@ -296,12 +335,12 @@ fun SourcesScreen(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("DOSTĘPNE ŹRÓDŁA", style = Typo.Overline)
-                        Spacer(Modifier.width(18.dp))
-                        SourceTabPills(res.streams, tab, ::selectTab, pillRequesters)
+                        if (showTabRow(available)) Spacer(Modifier.width(18.dp))
+                        SourceTabPills(res.streams, available, tab, ::selectTab, pillRequesters)
                     }
                     Spacer(Modifier.height(10.dp))
                     if (shown.isEmpty()) EmptyTabPanel(tab, onOpenProviders)
-                    else SourceList(shown, holder, seriesNote = movie.isTv, headline = headline, enabled = resolving == null, upTo = pillRequesters.getValue(tab)) { src -> play(src) }
+                    else SourceList(shown, holder, seriesNote = movie.isTv, headline = headline, enabled = resolving == null, upTo = if (showTabRow(available)) pillRequesters.getValue(tab) else null) { src -> play(src) }
                 }
                 // ---- right: provider errors, kept apart from playable sources ----
                 if (res.errors.isNotEmpty()) {
@@ -311,6 +350,31 @@ fun SourcesScreen(
             }
         }
     }
+    }
+    asking?.let { PurchaseDialog(it) }
+}
+
+/** The pending question: the source, the text, and the answer (completed by the dialog; Back = Anuluj). */
+private class PurchaseAsk(val src: StreamSource, val question: String, val decision: kotlinx.coroutines.CompletableDeferred<Boolean>)
+
+@Composable
+private fun PurchaseDialog(ask: PurchaseAsk) {
+    val cancelFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { cancelFocus.requestFocus() } } // the safe answer has the focus
+    TvDialog(onDismiss = { ask.decision.complete(false) }, width = 760.dp) {
+        Text("POTWIERDŹ POBRANIE", style = Typo.Overline.copy(color = Ink.Accent))
+        Spacer(Modifier.height(8.dp))
+        Text(ask.src.title, style = Typo.Headline, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(14.dp))
+        Text(ask.question, style = Typo.BodySecondary)
+        Spacer(Modifier.height(6.dp))
+        Text("Bez odpowiedzi przez 30 s pobieranie zostanie anulowane.", style = Typo.Caption, color = Ink.TextTertiary)
+        Spacer(Modifier.height(20.dp))
+        Row {
+            TvButton("Tak", { ask.decision.complete(true) })
+            Spacer(Modifier.width(12.dp))
+            TvButton("Anuluj", { ask.decision.complete(false) }, Modifier.focusRequester(cancelFocus), kind = ButtonKind.Primary)
+        }
     }
 }
 
@@ -414,7 +478,7 @@ private fun SourceRow(
             // phone: the title over the full width, the tags in a line below it
             Column(Modifier.weight(1f)) {
                 Text(headline, style = Typo.Label.copy(fontWeight = FontWeight.Bold, color = Ink.TextPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitleOverride, style = Typo.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                SubtitleWithSize(subtitleOverride, src.size)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (quality.isNotBlank()) GlassTag(quality, accent = if (qualityRank(quality) <= 1) Ink.AccentSoft else null)
@@ -437,7 +501,7 @@ private fun SourceRow(
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(headline, style = Typo.Label.copy(fontWeight = FontWeight.Bold, color = Ink.TextPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitleOverride, style = Typo.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            SubtitleWithSize(subtitleOverride, src.size)
         }
         Spacer(Modifier.width(12.dp))
         if (seriesNote && !src.episodeAware) {
@@ -452,6 +516,20 @@ private fun SourceRow(
         streamType(src)?.let { GlassTag(it) }
         }
     }
+}
+
+/** "tb7 · POBIERAJ" and, after it, " · 9,74 GB" in grey. */
+@Composable
+private fun SubtitleWithSize(subtitle: String, size: String) {
+    val (main, extra) = rowSubtitleParts(subtitle, size)
+    if (extra == null) { Text(main, style = Typo.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis); return }
+    Text(
+        androidx.compose.ui.text.buildAnnotatedString {
+            append(main)
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = Ink.TextTertiary)); append(extra); pop()
+        },
+        style = Typo.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -486,12 +564,13 @@ private fun ProviderErrorsCard(errors: List<ProviderError>, onOpenProviders: () 
     }
 }
 
-/** "Cineo · 12" / "TorBox · 58": always both pills, even when a category is empty. */
+/** "Cineo · 12" / "TorBox · 58" / "TB7 · 0": the pills on offer, also with a count of 0 (the list then says why). */
 @Composable
-private fun SourceTabPills(streams: List<StreamSource>, selected: SourceTab, onSelect: (SourceTab) -> Unit, requesters: Map<SourceTab, FocusRequester>) {
+private fun SourceTabPills(streams: List<StreamSource>, available: List<SourceTab>, selected: SourceTab, onSelect: (SourceTab) -> Unit, requesters: Map<SourceTab, FocusRequester>) {
+    if (!showTabRow(available)) return // a single category: no pills
     val counts = tabCounts(streams)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (t in SourceTab.entries) {
+        for (t in available) {
             CategoryChip(tabLabel(t, counts[t] ?: 0), selected = t == selected, onClick = { onSelect(t) }, modifier = Modifier.focusRequester(requesters.getValue(t)),
                 // focus alone switches the category (no OK needed); the same pill keeps focus, only the list below changes
                 onFocusChange = { if (it && shouldSwitchTab(selected, t)) onSelect(t) })
