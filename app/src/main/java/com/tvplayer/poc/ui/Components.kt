@@ -163,7 +163,7 @@ fun TvCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     radius: Dp = 14.dp,
-    focusedScale: Float = 1.06f, // focus = slight zoom + thin light rim + soft shadow
+    focusedScale: Float = 1f, // no zoom on focus (it bounced): thin light rim + soft shadow only
     enabled: Boolean = true,
     /** Long press of OK (or the remote's Menu key): context actions. */
     onLongClick: (() -> Unit)? = null,
@@ -171,7 +171,6 @@ fun TvCard(
 ) {
     val shape = RoundedCornerShape(radius)
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) focusedScale else 1f, FocusTween, label = "cardScale")
     val rim by animateFloatAsState(if (focused) 1f else 0f, FocusTween, label = "cardRim")
     val edgeBrush = remember { glassEdgeBrush(0.7f) }
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -180,7 +179,6 @@ fun TvCard(
     Box(
         modifier
             .onFocusChanged { focused = it.hasFocus || it.isFocused }
-            .graphicsLayer { scaleX = scale; scaleY = scale }
             .shadow((14 * rim).dp, shape, clip = false)
             .clip(shape)
             .background(if (focused) Ink.SurfaceHigh else Ink.Surface)
