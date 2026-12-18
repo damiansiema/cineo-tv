@@ -87,7 +87,7 @@ private val CardShape = RoundedCornerShape(16.dp)
 private val BtnShape = RoundedCornerShape(10.5.dp)
 private val SmallBtnShape = RoundedCornerShape(9.dp)
 private val RowShape = RoundedCornerShape(10.5.dp)
-private val Overline = Color(0xFF8E93A1)
+private val Overline = Ink.TextTertiary
 
 /**
  * The "Ustawienia" tab (and the full-screen version opened from the sources screen when [onBack] is set): Cineo account,
@@ -425,7 +425,7 @@ private fun Modifier.scrollbar(state: LazyListState): Modifier = drawWithContent
     val maxScroll = (total - visible.size).coerceAtLeast(1).toFloat()
     val thumbH = (size.height * visible.size / total).coerceIn(24.dp.toPx(), size.height)
     val top = ((size.height - thumbH) * (scrolled / maxScroll).coerceIn(0f, 1f))
-    drawRoundRect(Color(0xFFFF9500), Offset(x, top), Size(w, thumbH), CornerRadius(w / 2))
+    drawRoundRect(Ink.Accent, Offset(x, top), Size(w, thumbH), CornerRadius(w / 2))
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -539,8 +539,8 @@ private fun AppCard(a: SettingsActions, modifier: Modifier = Modifier) {
 // ---------------------------------------------------------------------------------------------------------------
 
 private val BannerShape = RoundedCornerShape(10.5.dp)
-private val BannerBg = Color(0x14FF9500)      // orange 8 %
-private val BannerBorder = Color(0x47FF9500)  // orange 28 %
+private val BannerBg = Color(0x14F2762E)      // orange 8 %
+private val BannerBorder = Color(0x47F2762E)  // orange 28 %
 
 @Composable
 private fun InfoIcon(modifier: Modifier = Modifier) {

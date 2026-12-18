@@ -95,7 +95,7 @@ fun MobileShell(
 
 @Composable
 private fun MobileNavBar(current: Tab, onSelect: (Tab) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Color(0xFF14161D))) {
+    Column(Modifier.fillMaxWidth().background(Ink.Surface)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
         Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically) {
             for (t in Tab.entries) {

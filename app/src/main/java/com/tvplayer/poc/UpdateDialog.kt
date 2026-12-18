@@ -117,7 +117,7 @@ private fun ChangelogBox(markdown: String, focus: FocusRequester, below: FocusRe
         Modifier
             .fillMaxWidth()
             .heightIn(max = maxHeight)
-            .border(1.dp, if (focused) Color.White.copy(alpha = 0.28f) else Color.Transparent, shape)
+            .border(3.dp, if (focused) Ink.Accent else Color.Transparent, shape)
             .focusRequester(focus)
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { e ->

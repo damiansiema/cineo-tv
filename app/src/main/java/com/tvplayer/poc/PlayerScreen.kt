@@ -746,7 +746,7 @@ private fun TrackRow(label: String, selected: Boolean, touch: Boolean, modifier:
         Text(
             label,
             style = Typo.Label.copy(fontSize = if (touch) 14.sp else 16.sp),
-            color = if (focused) Color(0xFF0A0B0F) else if (selected) Color.White else Ink.TextSecondary,
+            color = if (focused) Ink.OnAccent else if (selected) Color.White else Ink.TextSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

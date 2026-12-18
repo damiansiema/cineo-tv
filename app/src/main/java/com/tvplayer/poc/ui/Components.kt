@@ -110,7 +110,7 @@ fun TvButton(
     }
     val fg = when (kind) {
         ButtonKind.Danger -> Ink.Danger
-        ButtonKind.Active -> Color(0xFF0A0B0F)
+        ButtonKind.Active -> Ink.OnAccent
         else -> Color.White
     }
     Surface(
@@ -122,16 +122,16 @@ fun TvButton(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = bg,
             contentColor = fg,
-            focusedContainerColor = when (kind) { ButtonKind.Danger -> Ink.Danger; ButtonKind.Active -> Ink.AccentSoft; else -> Color.White },
-            focusedContentColor = when (kind) { ButtonKind.Danger -> Color.White; else -> Color(0xFF0A0B0F) },
+            focusedContainerColor = when (kind) { ButtonKind.Danger -> Ink.Danger; ButtonKind.Active -> Ink.AccentSoft; else -> Ink.Accent },
+            focusedContentColor = when (kind) { ButtonKind.Danger -> Color.White; else -> Ink.OnAccent },
             pressedContainerColor = Ink.TextSecondary,
-            pressedContentColor = Color(0xFF0A0B0F),
+            pressedContentColor = Ink.OnAccent,
             disabledContainerColor = Color.White.copy(alpha = 0.04f),
             disabledContentColor = Ink.TextTertiary,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, Color.White.copy(alpha = if (kind == ButtonKind.Active) 0f else 0.08f)), shape = shape),
-            focusedBorder = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)), shape = shape),
+            focusedBorder = Border(BorderStroke(3.dp, Ink.Accent), shape = shape),
         ),
     ) {
         Row(
@@ -227,8 +227,8 @@ fun TvCard(
                 val q = 0.75.dp.toPx()
                 drawRoundRect(edgeBrush, Offset(q / 2, q / 2), Size(size.width - q, size.height - q), CornerRadius(corner - q / 2), style = Stroke(q), alpha = 1f - r)
                 if (r > 0.01f) {
-                    val w = 2.dp.toPx()
-                    drawRoundRect(Color.White, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(corner - w / 2), style = Stroke(w), alpha = 0.95f * r)
+                    val w = 4.dp.toPx()
+                    drawRoundRect(Ink.Accent, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(corner - w / 2), style = Stroke(w), alpha = r)
                 }
             },
         )
@@ -281,7 +281,7 @@ private fun Modifier.touchClick(enabled: Boolean, onClick: () -> Unit): Modifier
 fun TvToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(50)
     var focused by remember { mutableStateOf(false) }
-    val track by animateColorAsState(if (checked) Ink.Success else Color(0xFF3A3D48), tween(180), label = "track")
+    val track by animateColorAsState(if (checked) Ink.Success else Ink.BorderStrong, tween(180), label = "track")
     val thumbX by animateDpAsState(if (checked) 24.dp else 0.dp, tween(180), label = "thumb")
     Surface(
         onClick = { onCheckedChange(!checked) },
@@ -294,7 +294,7 @@ fun TvToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
         Box(
             Modifier
                 .padding(2.dp)
-                .border(BorderStroke(3.dp, if (focused) Color.White else Color.Transparent), shape)
+                .border(BorderStroke(3.dp, if (focused) Ink.Accent else Color.Transparent), shape)
                 .padding(5.dp),
         ) {
             Box(Modifier.size(width = 56.dp, height = 32.dp).background(track, shape).padding(3.dp)) {
@@ -355,7 +355,7 @@ fun AppTextField(
             .onFocusChanged { focused = it.isFocused }
             .background(Ink.Surface, shape)
             .border(
-                BorderStroke(if (focused) 2.5.dp else 1.dp, if (focused) Color.White else Ink.BorderStrong),
+                BorderStroke(if (focused) 3.dp else 1.dp, if (focused) Ink.Accent else Ink.BorderStrong),
                 shape,
             )
             .padding(horizontal = 18.dp, vertical = 14.dp),
@@ -468,13 +468,13 @@ fun CategoryChip(
         modifier = modifier,
         selected = selected,
         restFill = GlassBase.copy(alpha = 0.88f),
-        selectedFill = Color.White.copy(alpha = 0.92f),
-        selectedContent = Color(0xFF0A0B0F),
+        selectedFill = Ink.Accent,
+        selectedContent = Ink.OnAccent,
         selectedRim = 0f,
         // focused: the active chip is pure white; an inactive one a lighter matte grey with a clear rim
-        focusedFill = if (selected) Color.White else Color(0xFF2A2E3A),
-        focusedContent = if (selected) Color(0xFF0A0B0F) else Color.White,
-        focusedRim = if (selected) 0f else 0.28f,
+        focusedFill = if (selected) Ink.Accent else Ink.SurfaceHigh,
+        focusedContent = if (selected) Ink.OnAccent else Ink.TextPrimary,
+        focusedRim = if (selected) 0f else 1f,
         focusedScale = 1.02f,
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
         onFocusChange = onFocusChange,
@@ -496,7 +496,7 @@ fun SkeletonBox(modifier: Modifier = Modifier, radius: Dp = 14.dp) {
 /** Apple-style metadata line: `2026  ·  ★ 6.4  ·  Film` - calm light-grey text, only the star is warm gold (no boxed badge). */
 @Composable
 fun MetaLine(year: String, rating: Double, kind: String, modifier: Modifier = Modifier, extra: String? = null) {
-    val grey = Color(0xFFB4B7C2)
+    val grey = Ink.TextSecondary
     val gold = Color(0xFFFFC857)
     val sep = "  ·  "
     val text = androidx.compose.ui.text.buildAnnotatedString {

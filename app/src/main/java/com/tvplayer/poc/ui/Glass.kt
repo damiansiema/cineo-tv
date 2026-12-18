@@ -44,7 +44,7 @@ import androidx.tv.material3.Text
  * no white glow - on a dark background those read as cheap plastic. Elevation is expressed by contrast (fill + rim), not light.
  */
 
-val GlassBase = Color(0xFF15171E)
+val GlassBase = Ink.Surface
 
 /** Short, stiff focus animation: no overshoot, so nothing "bounces" when focus moves. */
 val FocusTween = tween<Float>(durationMillis = 100)
@@ -65,10 +65,11 @@ fun Modifier.glassSurface(
     fill: Color,
     rimAlpha: Float = 0.08f,
     rimWidth: Dp = 1.dp,
+    rimColor: Color = Color.White,
 ): Modifier = this
     .clip(shape)
     .background(fill)
-    .then(if (rimAlpha > 0.005f) Modifier.border(BorderStroke(rimWidth, Color.White.copy(alpha = rimAlpha)), shape) else Modifier)
+    .then(if (rimAlpha > 0.005f) Modifier.border(BorderStroke(rimWidth, rimColor.copy(alpha = rimAlpha)), shape) else Modifier)
 
 /** The reusable matte surface: #15171E at [baseAlpha] (0.85-0.92) with a calm hairline. */
 fun Modifier.liquidGlass(shape: Shape, baseAlpha: Float = 0.88f, rimAlpha: Float = 0.08f): Modifier =
@@ -89,14 +90,14 @@ fun LiquidPill(
     selected: Boolean = false,
     restFill: Color = GlassBase.copy(alpha = 0.88f),
     selectedFill: Color = Color.White.copy(alpha = 0.08f),
-    focusedFill: Color = Color.White,
+    focusedFill: Color = Ink.Accent,
     restContent: Color = Ink.TextSecondary,
     selectedContent: Color = Color.White,
-    focusedContent: Color = Color(0xFF0A0B0F),
+    focusedContent: Color = Ink.OnAccent,
     restRim: Float = 0.08f,
     selectedRim: Float = 0f,
-    focusedRim: Float = 0.28f,
-    focusedRimWidth: Dp = 1.dp,
+    focusedRim: Float = 1f,
+    focusedRimWidth: Dp = 3.dp,
     focusedScale: Float = 1.03f,
     enabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
@@ -126,7 +127,7 @@ fun LiquidPill(
                 if (f != focused) { focused = f; onFocusChange(f) }
             }
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .glassSurface(shape, fill, rimAlpha = rim, rimWidth = focusedRimWidth) // constant width: focus never changes geometry
+            .glassSurface(shape, fill, rimAlpha = rim, rimWidth = if (focused) focusedRimWidth else 1.dp, rimColor = if (focused) Ink.Accent else Color.White) // constant width: focus never changes geometry
             .clickable(interactionSource = interaction, indication = null) { if (enabled) onClick() },
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
@@ -175,8 +176,8 @@ fun GlassButton(
         onClick = onClick,
         modifier = modifier,
         restFill = if (active) Ink.Accent else Color.White.copy(alpha = 0.07f),
-        restContent = if (active) Color(0xFF0A0B0F) else Color.White,
-        focusedFill = if (active) Ink.AccentSoft else Color.White,
+        restContent = if (active) Ink.OnAccent else Color.White,
+        focusedFill = if (active) Ink.TextPrimary else Ink.Accent,
         focusedScale = 1.04f,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
     ) { c ->
@@ -210,7 +211,7 @@ fun GlassTag(text: String, modifier: Modifier = Modifier, accent: Color? = null,
     ) {
         Text(
             text,
-            color = accent ?: Color(0xFFD3D6DF),
+            color = accent ?: Ink.TextSecondary,
             style = Typo.Caption.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
             maxLines = 1,
         )

@@ -271,7 +271,7 @@ fun MainShell(
             enter = androidx.compose.animation.EnterTransition.None,
             exit = fadeOut(tween(SPLASH_FADE_MS)) + androidx.compose.animation.scaleOut(tween(SPLASH_FADE_MS), targetScale = 1.08f),
         ) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF0A0B0F)), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().background(Ink.Base), contentAlignment = Alignment.Center) {
                 // two thin orange rings ripple out from behind the mark and fade (the mark itself is never altered)
                 val ringColor = com.tvplayer.poc.ui.Ink.Accent
                 androidx.compose.foundation.Canvas(Modifier.size(420.dp)) {
@@ -343,7 +343,7 @@ class SplashAnim(played: Boolean) {
 }
 
 private val IslandShape = RoundedCornerShape(26.dp)
-private val IslandFill = Color(0xFF14161D)
+private val IslandFill = Ink.Surface
 private val ItemHeight = 42.dp
 private val IconSize = 22.dp
 
@@ -430,7 +430,7 @@ private fun RailItem(
         selected = active,
         restFill = Color.Transparent,
         selectedFill = Color.White.copy(alpha = 0.08f),
-        focusedFill = Color.White,
+        focusedFill = Ink.Accent,
         restContent = Ink.TextSecondary,
         selectedContent = Color.White,
         restRim = 0f,
