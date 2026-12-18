@@ -44,7 +44,7 @@ fun PosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp? = 150.dp,
-    typeBadge: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") typeBadge: Boolean = false, // no longer drawn: the caption below already shows the type
     /** Long OK / Menu: [PosterMenu] (rate, "Moja lista"). */
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -62,13 +62,6 @@ fun PosterCard(
                     TileImage(item.posterUrl, item.title, w, w * 1.5f, Modifier.fillMaxSize().clip(posterShape))
                 } else {
                     Text(item.title, style = Typo.Caption, modifier = Modifier.align(Alignment.Center).padding(12.dp))
-                }
-                if (typeBadge) {
-                    Pill(
-                        if (item.isTv) "Serial" else "Film",
-                        if (item.isTv) Ink.Accent else Ink.TextPrimary,
-                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
-                    )
                 }
             }
         }

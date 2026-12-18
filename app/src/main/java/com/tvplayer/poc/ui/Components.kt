@@ -24,6 +24,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -162,7 +163,7 @@ fun TvCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     radius: Dp = 14.dp,
-    focusedScale: Float = 1f, // focus = white rim only, no scaling (no bounce)
+    focusedScale: Float = 1.06f, // focus = slight zoom + thin light rim + soft shadow
     enabled: Boolean = true,
     /** Long press of OK (or the remote's Menu key): context actions. */
     onLongClick: (() -> Unit)? = null,
@@ -180,6 +181,7 @@ fun TvCard(
         modifier
             .onFocusChanged { focused = it.hasFocus || it.isFocused }
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow((14 * rim).dp, shape, clip = false)
             .clip(shape)
             .background(if (focused) Ink.SurfaceHigh else Ink.Surface)
             .let { m ->
@@ -219,7 +221,7 @@ fun TvCard(
         androidx.compose.runtime.CompositionLocalProvider(androidx.tv.material3.LocalContentColor provides Ink.TextPrimary) {
             content()
         }
-        // quiet edge (fades out) + white focus rim (fades in): drawn only, constant geometry, no extra layout nodes
+        // quiet edge (fades out) + thin light focus rim (fades in): drawn only, constant geometry, no extra layout nodes
         Box(
             Modifier.matchParentSize().drawBehind {
                 val r = rim
@@ -227,8 +229,8 @@ fun TvCard(
                 val q = 0.75.dp.toPx()
                 drawRoundRect(edgeBrush, Offset(q / 2, q / 2), Size(size.width - q, size.height - q), CornerRadius(corner - q / 2), style = Stroke(q), alpha = 1f - r)
                 if (r > 0.01f) {
-                    val w = 4.dp.toPx()
-                    drawRoundRect(Ink.Accent, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(corner - w / 2), style = Stroke(w), alpha = r)
+                    val w = 2.dp.toPx()
+                    drawRoundRect(Ink.TextPrimary, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(corner - w / 2), style = Stroke(w), alpha = r)
                 }
             },
         )
