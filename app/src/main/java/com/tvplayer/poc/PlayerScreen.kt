@@ -187,7 +187,7 @@ private fun PlayerContent(
         }
         // Polish subtitles (external .vtt or from the HLS manifest) are switched on automatically when present
         val trackSelector = DefaultTrackSelector(context).apply {
-            setParameters(buildUponParameters().setPreferredTextLanguages("pl", "pol", "polish"))
+            setParameters(buildUponParameters().preferPolish())
         }
         ExoPlayer.Builder(context)
             .setTrackSelector(trackSelector)

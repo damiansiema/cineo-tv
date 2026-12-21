@@ -95,3 +95,11 @@ enum class AspectMode(val label: String) {
         fun parse(name: String?): AspectMode = entries.firstOrNull { it.name == name } ?: DEFAULT
     }
 }
+
+/** Polish is preferred for both subtitles and audio. A manual pick in the audio panel is an override and still wins; a file without Polish audio plays as before. */
+internal val POLISH_LANGUAGES = arrayOf("pl", "pol", "polish")
+internal fun <B : androidx.media3.common.TrackSelectionParameters.Builder> B.preferPolish(): B {
+    setPreferredTextLanguages(*POLISH_LANGUAGES)
+    setPreferredAudioLanguages(*POLISH_LANGUAGES)
+    return this
+}
