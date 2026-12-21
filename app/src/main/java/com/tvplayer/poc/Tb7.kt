@@ -16,6 +16,9 @@ const val TB7_DEFAULT_DOMAIN = "tb7.pl"
 internal val TB7_DOMAINS = setOf("tb7.pl", "xt7.pl")
 internal fun sanitizeTb7Domain(raw: String?): String = raw?.trim()?.lowercase()?.takeIf { it in TB7_DOMAINS } ?: TB7_DEFAULT_DOMAIN
 
+/** Name of the service for the screen: "XT7" for xt7.pl, "TB7" for tb7.pl, no domain or an unknown one. Display only. */
+fun tb7ServiceName(domain: String?): String = if (sanitizeTb7Domain(domain) == "xt7.pl") "XT7" else "TB7"
+
 data class Tb7Credentials(val login: String, val password: String, val domain: String = TB7_DEFAULT_DOMAIN) {
     /** Never prints the login or the password (a stray log line or string template must not leak them). */
     override fun toString() = "Tb7Credentials(***)"
@@ -36,6 +39,8 @@ class Tb7Store(private val vault: SecretVault) {
     }
     fun hasPassword() = !vault.get(PASSWORD).isNullOrEmpty()
     fun login(): String = vault.get(LOGIN).orEmpty()
+    /** Service name for texts on screen ("TB7" / "XT7"). */
+    fun serviceName(): String = tb7ServiceName(vault.get(DOMAIN))
     val rejected: Boolean get() = vault.get(REJECTED) == "1"
     val fromAccount: Boolean get() = vault.get(SOURCE) == HANDOFF
 
@@ -128,6 +133,7 @@ internal fun parseLoginCheck(json: String): Tb7LoginCheck = try {
 
 /** Text for Settings after tb7 refused the login. */
 const val TB7_REJECTED_MESSAGE = "tb7: logowanie nieudane, sprawdź login i hasło"
+fun tb7RejectedMessage(name: String) = "${name.lowercase()}: logowanie nieudane, sprawdź login i hasło"
 
 /** Pure part of "which credentials does the plugin get": none when tb7 already refused them. */
 internal fun tb7RuntimeCredentials(store: Tb7Store, tmdbKey: String): Pair<Tb7Credentials, String>? {

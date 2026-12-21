@@ -28,6 +28,26 @@ class Tb7Test {
     private fun receive(vault: FakeVault, call: (Request) -> Pair<Int, String>) = Tb7Handoff.receive(server, device, Tb7Store(vault), call)
     private val okBody = JSONObject().put("ok", true).put("login", login).put("password", pass).toString()
 
+    @Test fun serviceNameFollowsDomain() {
+        assertEquals("TB7", tb7ServiceName("tb7.pl"))
+        assertEquals("XT7", tb7ServiceName("xt7.pl"))
+        for (d in listOf(null, "", "evil.example")) assertEquals("TB7", tb7ServiceName(d))
+        val v = FakeVault(); receive(v) { 200 to bodyWith("xt7.pl") }
+        assertEquals("XT7", Tb7Store(v).serviceName())
+        assertEquals("TB7", Tb7Store(FakeVault()).serviceName())
+    }
+
+    @Test fun xt7LabelsInPillEmptyMessageAndRow() {
+        assertEquals("XT7 · 9", tabLabel(SourceTab.TB7, 9, "XT7"))
+        assertEquals("TB7 · 9", tabLabel(SourceTab.TB7, 9))
+        assertEquals("Cineo · 2", tabLabel(SourceTab.CINEO, 2, "XT7"))
+        assertEquals("Brak źródeł XT7", emptyTabMessage(SourceTab.TB7, false, "XT7").first)
+        val src = StreamSource(title = "t", url = "u", quality = "", headers = emptyMap(), providerId = "ext:$TB7_PLUGIN_ID", provider = "tb7")
+        assertEquals("xt7 · POBIERAJ", tb7RowSubtitle("tb7 · POBIERAJ", src, "XT7"))
+        assertEquals("tb7 · POBIERAJ", tb7RowSubtitle("tb7 · POBIERAJ", src, "TB7"))
+        assertEquals("tb7 · x", tb7RowSubtitle("tb7 · x", StreamSource(title = "t", url = "u", quality = "", headers = emptyMap(), providerId = "ext:other", provider = "other"), "XT7"))
+    }
+
     // ---------- xt7.pl domain ----------
 
     private fun bodyWith(domain: String?) = JSONObject().put("ok", true).put("login", login).put("password", pass).apply { if (domain != null) put("domain", domain) }.toString()

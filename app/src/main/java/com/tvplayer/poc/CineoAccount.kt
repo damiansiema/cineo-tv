@@ -223,10 +223,10 @@ object CineoAccount {
             if (errors.isNotEmpty()) append("\nBłędy: ").append(errors.joinToString("; "))
             if (torboxReceived) append("\nKlucz TorBox odebrany")
             if (torboxFailed) append("\nNie udało się zapisać klucza, wyślij go ponownie ze strony")
-            if (tb7Received && !tb7Rejected) append("\nDane tb7 odebrane")
-            if (tb7Rejected) append("\n").append(TB7_REJECTED_MESSAGE).append(", wyślij je ponownie ze strony")
+            if (tb7Received && !tb7Rejected) append("\nDane ${Tb7.store.serviceName().lowercase()} odebrane")
+            if (tb7Rejected) append("\n").append(tb7RejectedMessage(Tb7.store.serviceName())).append(", wyślij je ponownie ze strony")
             if (tb7TooOld) append("\nZaktualizuj aplikację")
-            if (tb7Failed) append("\nNie udało się zapisać danych tb7, wyślij je ponownie ze strony")
+            if (tb7Failed) append("\nNie udało się zapisać danych ${Tb7.store.serviceName().lowercase()}, wyślij je ponownie ze strony")
         }
     }
 

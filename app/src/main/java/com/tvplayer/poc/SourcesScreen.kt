@@ -397,7 +397,8 @@ private fun SourceList(
     onClick: (StreamSource) -> Unit,
 ) {
     // subtitles computed once for the whole list (duplicate / sequential numbers depend on the other rows)
-    val subtitles = remember(streams) { sourceSubtitles(streams) }
+    val tb7Name = remember { Tb7.store.serviceName() }
+    val subtitles = remember(streams) { sourceSubtitles(streams).mapIndexed { i, t -> tb7RowSubtitle(t, streams[i], tb7Name) } }
     LaunchedEffect(streams) { delay(1_500); holder.revealedToken = holder.searchToken }
     LazyColumn(
         state = holder.listState,
@@ -574,7 +575,7 @@ private fun SourceTabPills(streams: List<StreamSource>, available: List<SourceTa
     val counts = tabCounts(streams)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         for (t in available) {
-            CategoryChip(tabLabel(t, counts[t] ?: 0), selected = t == selected, onClick = { onSelect(t) }, modifier = Modifier.focusRequester(requesters.getValue(t)),
+            CategoryChip(tabLabel(t, counts[t] ?: 0, Tb7.store.serviceName()), selected = t == selected, onClick = { onSelect(t) }, modifier = Modifier.focusRequester(requesters.getValue(t)),
                 // focus alone switches the category (no OK needed); the same pill keeps focus, only the list below changes
                 onFocusChange = { if (it && shouldSwitchTab(selected, t)) onSelect(t) })
         }
@@ -584,7 +585,7 @@ private fun SourceTabPills(streams: List<StreamSource>, available: List<SourceTa
 /** A short message instead of an empty list. */
 @Composable
 private fun EmptyTabPanel(tab: SourceTab, onOpenProviders: () -> Unit) {
-    val (title, text) = emptyTabMessage(tab, TorBox.apiKey.isNotBlank())
+    val (title, text) = emptyTabMessage(tab, TorBox.apiKey.isNotBlank(), Tb7.store.serviceName())
     Panel(Modifier.fillMaxWidth()) {
         Text(title, style = Typo.Headline)
         Spacer(Modifier.height(6.dp))

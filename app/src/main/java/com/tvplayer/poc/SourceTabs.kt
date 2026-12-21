@@ -77,15 +77,15 @@ fun validTab(tab: SourceTab?, available: List<SourceTab>): SourceTab? = tab?.tak
 fun shouldSwitchTab(current: SourceTab, focused: SourceTab) = current != focused
 
 /** Pill text, e.g. "Cineo · 12". */
-fun tabLabel(tab: SourceTab, count: Int) = "${tab.label} · $count"
+fun tabLabel(tab: SourceTab, count: Int, tb7Name: String = "TB7") = "${if (tab == SourceTab.TB7) tb7Name else tab.label} · $count"
 
 /** What an empty tab says instead of an empty list. */
-fun emptyTabMessage(tab: SourceTab, hasTorBoxKey: Boolean): Pair<String, String> = when (tab) {
+fun emptyTabMessage(tab: SourceTab, hasTorBoxKey: Boolean, tb7Name: String = "TB7"): Pair<String, String> = when (tab) {
     SourceTab.CINEO -> "Brak źródeł Cineo" to "Żaden dostawca nie znalazł tego tytułu. Sprawdź zakładkę TorBox albo włącz więcej dostawców."
     SourceTab.TORBOX ->
         if (hasTorBoxKey) "Brak źródeł TorBox" to "Nie ma w Twoim TorBoxie plików pasujących do tego tytułu."
         else "TorBox nie jest połączony" to "Zaloguj się do TorBoxa w Ustawieniach, aby zobaczyć swoje pliki."
-    SourceTab.TB7 -> "Brak źródeł TB7" to "tb7 nie znalazło tego tytułu."
+    SourceTab.TB7 -> "Brak źródeł $tb7Name" to "${tb7Name.lowercase()} nie znalazło tego tytułu."
 }
 
 /**
@@ -108,3 +108,7 @@ object SourceTabSession {
     @Synchronized fun last(movie: Movie): SourceTab? = if (movie.isTv) tabs[key(movie)] else null
     @Synchronized fun clear() = tabs.clear()
 }
+
+/** Row caption of a tb7 source ("tb7 · POBIERAJ") with the service name of the chosen domain; other rows stay as they are. */
+fun tb7RowSubtitle(subtitle: String, src: StreamSource, tb7Name: String): String =
+    if (isTb7Source(src) && subtitle.startsWith("tb7", ignoreCase = true)) tb7Name.lowercase() + subtitle.substring(3) else subtitle
