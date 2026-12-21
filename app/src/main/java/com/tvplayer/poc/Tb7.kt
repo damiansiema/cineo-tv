@@ -11,7 +11,12 @@ import org.json.JSONObject
 /** Id (module name) of the tb7 plugin; its credentials are looked up under this name. */
 const val TB7_PLUGIN_ID = "tb7_provider"
 
-data class Tb7Credentials(val login: String, val password: String) {
+/** Only these two domains are accepted from the server; anything else (or nothing) means tb7.pl. */
+const val TB7_DEFAULT_DOMAIN = "tb7.pl"
+internal val TB7_DOMAINS = setOf("tb7.pl", "xt7.pl")
+internal fun sanitizeTb7Domain(raw: String?): String = raw?.trim()?.lowercase()?.takeIf { it in TB7_DOMAINS } ?: TB7_DEFAULT_DOMAIN
+
+data class Tb7Credentials(val login: String, val password: String, val domain: String = TB7_DEFAULT_DOMAIN) {
     /** Never prints the login or the password (a stray log line or string template must not leak them). */
     override fun toString() = "Tb7Credentials(***)"
 }
@@ -27,7 +32,7 @@ class Tb7Store(private val vault: SecretVault) {
     fun load(): Tb7Credentials? {
         val l = vault.get(LOGIN)?.takeIf { it.isNotBlank() } ?: return null
         val p = vault.get(PASSWORD)?.takeIf { it.isNotEmpty() } ?: return null
-        return Tb7Credentials(l, p)
+        return Tb7Credentials(l, p, sanitizeTb7Domain(vault.get(DOMAIN)))
     }
     fun hasPassword() = !vault.get(PASSWORD).isNullOrEmpty()
     fun login(): String = vault.get(LOGIN).orEmpty()
@@ -40,14 +45,15 @@ class Tb7Store(private val vault: SecretVault) {
         val pass = password.ifEmpty { vault.get(PASSWORD).orEmpty() }
         vault.put(LOGIN, login)
         vault.put(PASSWORD, pass)
+        vault.remove(DOMAIN)
         vault.remove(SOURCE)
         vault.remove(REJECTED)
         return load() == Tb7Credentials(login, pass)
     }
 
     /** From the website. Strict: false (and nothing kept) when it cannot be stored encrypted. */
-    fun saveHandoff(login: String, password: String): Boolean {
-        val ok = vault.putStrict(LOGIN, login) && vault.putStrict(PASSWORD, password) && vault.putStrict(SOURCE, HANDOFF)
+    fun saveHandoff(login: String, password: String, domain: String = TB7_DEFAULT_DOMAIN): Boolean {
+        val ok = vault.putStrict(LOGIN, login) && vault.putStrict(PASSWORD, password) && vault.putStrict(DOMAIN, sanitizeTb7Domain(domain)) && vault.putStrict(SOURCE, HANDOFF)
         if (!ok) { clear(); return false }
         vault.remove(REJECTED)
         return true
@@ -55,7 +61,7 @@ class Tb7Store(private val vault: SecretVault) {
 
     fun markRejected(v: Boolean) { if (v) vault.put(REJECTED, "1") else vault.remove(REJECTED) }
 
-    fun clear() { vault.remove(LOGIN); vault.remove(PASSWORD); vault.remove(SOURCE); vault.remove(REJECTED) }
+    fun clear() { vault.remove(LOGIN); vault.remove(PASSWORD); vault.remove(DOMAIN); vault.remove(SOURCE); vault.remove(REJECTED) }
 
     /** Account logout / unlink: drops only what came from the website. True when something was removed. */
     fun clearHandoff(): Boolean {
@@ -68,6 +74,7 @@ class Tb7Store(private val vault: SecretVault) {
     companion object {
         const val LOGIN = "tb7_login"
         const val PASSWORD = "tb7_password"
+        const val DOMAIN = "tb7_domain"
         const val SOURCE = "tb7_source"
         const val REJECTED = "tb7_rejected"
         const val HANDOFF = "handoff"
@@ -76,16 +83,20 @@ class Tb7Store(private val vault: SecretVault) {
 
 /** Receiving the login the user sent from the website (`GET /api/app/tb7/handoff`, deleted by the server on delivery). */
 object Tb7Handoff {
+    /** Tells the server this app understands xt7.pl; without it the server answers 426 for xt7 data and keeps it. */
+    const val DOMAINS_HEADER = "X-Cineo-Tb7-Domains"
+
     /** [call] returns (HTTP code, body); it may throw on network errors. The body is never logged. */
     fun receive(serverUrl: String, deviceToken: String, store: Tb7Store, call: (Request) -> Pair<Int, String>): HandoffOutcome {
-        val req = Request.Builder().url("${serverUrl.trimEnd('/')}/api/app/tb7/handoff").header("Authorization", "Bearer $deviceToken").get().build()
+        val req = Request.Builder().url("${serverUrl.trimEnd('/')}/api/app/tb7/handoff").header("Authorization", "Bearer $deviceToken").header(DOMAINS_HEADER, "1").get().build()
         val (code, body) = try { call(req) } catch (e: CancellationException) { throw e } catch (_: Throwable) { return HandoffOutcome.Retry }
         return when (code) {
             204 -> HandoffOutcome.Empty
             200 -> {
                 val c = parse(body) ?: return HandoffOutcome.SaveFailed
-                if (store.saveHandoff(c.login, c.password)) HandoffOutcome.Saved else HandoffOutcome.SaveFailed
+                if (store.saveHandoff(c.login, c.password, c.domain)) HandoffOutcome.Saved else HandoffOutcome.SaveFailed
             }
+            426 -> HandoffOutcome.AppTooOld
             else -> HandoffOutcome.Retry
         }
     }
@@ -95,7 +106,7 @@ object Tb7Handoff {
         val o = JSONObject(body)
         val l = o.optString("login").trim()
         val p = o.optString("password")
-        if (l.isEmpty() || p.isEmpty()) null else Tb7Credentials(l, p)
+        if (l.isEmpty() || p.isEmpty()) null else Tb7Credentials(l, p, sanitizeTb7Domain(o.optString("domain")))
     } catch (_: Exception) { null }
 }
 
@@ -158,7 +169,7 @@ object Tb7 {
     internal fun pushToPlugin(runner: com.chaquo.python.PyObject) {
         val r = tb7RuntimeCredentials(store, tmdbKey())
         if (r == null) runner.callAttr("set_runtime_credentials", TB7_PLUGIN_ID, "", "")
-        else runner.callAttr("set_runtime_credentials", TB7_PLUGIN_ID, r.first.login, r.first.password, r.second)
+        else runner.callAttr("set_runtime_credentials", TB7_PLUGIN_ID, r.first.login, r.first.password, r.second, r.first.domain)
     }
 
     /** Account logout / device unlinked: forgets a login that came from the website. */

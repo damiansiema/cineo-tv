@@ -91,6 +91,12 @@ class LogMaskTest {
         assertEquals("resolve -> https://tb7.pl/mojekonto/sciagaj/*** failed", out)
     }
 
+    @Test fun masksXt7DownloadPath() {
+        val out = LogMask.mask("resolve -> https://xt7.pl/mojekonto/sciagaj/$tb7Id/film.mkv failed")
+        assertFalse(out.contains(tb7Id)); assertFalse(out.contains("film.mkv"))
+        assertEquals("resolve -> https://xt7.pl/mojekonto/sciagaj/*** failed", out)
+    }
+
     @Test fun masksTb7DownloadPathWithQueryAndInQuotes() {
         val out = LogMask.mask("""url="https://tb7.pl/mojekonto/sciagaj/$tb7Id?x=1&y=2" next""")
         assertFalse(out.contains(tb7Id)); assertFalse(out.contains("x=1"))

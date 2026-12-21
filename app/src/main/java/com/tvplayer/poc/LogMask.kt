@@ -20,7 +20,7 @@ object LogMask {
     )
 
     /** tb7 download links: everything after `tb7.pl/mojekonto/sciagaj` is a one-off id of the user's file. */
-    private val TB7_PATH = Regex("""(?i)(tb7\.pl/mojekonto/sciagaj)(/[^\s"')\],;]*)?""")
+    private val TB7_PATH = Regex("""(?i)((?:tb7|xt7)\.pl/mojekonto/sciagaj)(/[^\s"')\],;]*)?""")
 
     /** `download_token=<value>` (tb7 hosters); the general PARAM rule needs a known prefix and misses it. */
     private val DOWNLOAD_TOKEN = Regex("""(?i)(download_token"?\s*[=:]\s*"?)[^&\s"'),;\]}]+""")

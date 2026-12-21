@@ -28,6 +28,53 @@ class Tb7Test {
     private fun receive(vault: FakeVault, call: (Request) -> Pair<Int, String>) = Tb7Handoff.receive(server, device, Tb7Store(vault), call)
     private val okBody = JSONObject().put("ok", true).put("login", login).put("password", pass).toString()
 
+    // ---------- xt7.pl domain ----------
+
+    private fun bodyWith(domain: String?) = JSONObject().put("ok", true).put("login", login).put("password", pass).apply { if (domain != null) put("domain", domain) }.toString()
+
+    @Test fun requestCarriesDomainsHeader() {
+        var seen: Request? = null
+        receive(FakeVault()) { req -> seen = req; 204 to "" }
+        assertEquals("1", seen!!.header("X-Cineo-Tb7-Domains"))
+    }
+
+    @Test fun xt7DomainIsStoredAndLoaded() {
+        val v = FakeVault()
+        assertEquals(HandoffOutcome.Saved, receive(v) { 200 to bodyWith("xt7.pl") })
+        assertEquals("xt7.pl", Tb7Store(v).load()!!.domain)
+    }
+
+    @Test fun missingOrUnknownDomainMeansTb7() {
+        for (d in listOf(null, "", "evil.example", "tb7.pl.evil.com", "xt7.pl.x")) {
+            val v = FakeVault()
+            receive(v) { 200 to bodyWith(d) }
+            assertEquals("tb7.pl", Tb7Store(v).load()!!.domain)
+        }
+        assertEquals("tb7.pl", sanitizeTb7Domain(null))
+        assertEquals("xt7.pl", sanitizeTb7Domain(" XT7.pl "))
+    }
+
+    @Test fun oldStoredDataWithoutDomainWorksAsTb7() {
+        val v = FakeVault().apply { map[Tb7Store.LOGIN] = login; map[Tb7Store.PASSWORD] = pass }
+        assertEquals("tb7.pl", Tb7Store(v).load()!!.domain)
+    }
+
+    @Test fun clearAndManualSaveDropDomain() {
+        val v = FakeVault()
+        receive(v) { 200 to bodyWith("xt7.pl") }
+        Tb7Store(v).saveManual(login, pass)
+        assertEquals("tb7.pl", Tb7Store(v).load()!!.domain)
+        receive(v) { 200 to bodyWith("xt7.pl") }
+        Tb7Store(v).clear()
+        assertFalse(v.map.containsKey(Tb7Store.DOMAIN))
+    }
+
+    @Test fun http426IsAppTooOldAndStoresNothing() {
+        val v = FakeVault()
+        assertEquals(HandoffOutcome.AppTooOld, receive(v) { 426 to """{"ok":false,"code":"app_too_old"}""" })
+        assertNull(Tb7Store(v).load())
+    }
+
     // ---------- receiving ----------
 
     @Test fun http200StoresLoginAndPasswordAndReportsSaved() {
@@ -82,7 +129,7 @@ class Tb7Test {
     @Test fun handoffUsesOnlyStrictEncryptedWrites() {
         val v = FakeVault()
         receive(v) { 200 to okBody }
-        assertEquals(setOf(Tb7Store.LOGIN, Tb7Store.PASSWORD, Tb7Store.SOURCE), v.strictWrites.toSet())
+        assertEquals(setOf(Tb7Store.LOGIN, Tb7Store.PASSWORD, Tb7Store.DOMAIN, Tb7Store.SOURCE), v.strictWrites.toSet())
     }
 
     @Test fun outcomeAndStoreTextNeverContainThePassword() {

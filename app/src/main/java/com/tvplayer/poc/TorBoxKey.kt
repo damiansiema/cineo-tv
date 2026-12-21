@@ -63,6 +63,8 @@ enum class HandoffOutcome {
     Saved,
     /** 200 but not stored: the server already deleted it, so the user must send it again. */
     SaveFailed,
+    /** 426 app_too_old (tb7 handoff only): the server kept the data, this app is too old for it. */
+    AppTooOld,
 }
 
 /** Receiving the key the user sent from the website (`GET /api/app/torbox/handoff`, deleted by the server on delivery). */

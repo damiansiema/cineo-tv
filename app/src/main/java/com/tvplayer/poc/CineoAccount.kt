@@ -167,7 +167,7 @@ object CineoAccount {
         try {
             val r = withTimeout(if (manual) 120_000 else 90_000) { doSync(context) }
             lastSyncMs = System.currentTimeMillis()
-            status = (r.errors.isNotEmpty() || r.torboxFailed || r.tb7Failed || r.tb7Rejected) to r.message()
+            status = (r.errors.isNotEmpty() || r.torboxFailed || r.tb7Failed || r.tb7TooOld || r.tb7Rejected) to r.message()
             if (r.changed) syncTick++
         } catch (e: SessionLost) {
             sessionLost()
@@ -206,6 +206,7 @@ object CineoAccount {
         var torboxFailed = false
         var tb7Received = false
         var tb7Failed = false
+        var tb7TooOld = false
         var tb7Rejected = false
         val changed get() = added.isNotEmpty() || updated.isNotEmpty() || disabled.isNotEmpty() || enabled.isNotEmpty()
 
@@ -224,6 +225,7 @@ object CineoAccount {
             if (torboxFailed) append("\nNie udało się zapisać klucza, wyślij go ponownie ze strony")
             if (tb7Received && !tb7Rejected) append("\nDane tb7 odebrane")
             if (tb7Rejected) append("\n").append(TB7_REJECTED_MESSAGE).append(", wyślij je ponownie ze strony")
+            if (tb7TooOld) append("\nZaktualizuj aplikację")
             if (tb7Failed) append("\nNie udało się zapisać danych tb7, wyślij je ponownie ze strony")
         }
     }
@@ -245,7 +247,7 @@ object CineoAccount {
             when (withContext(Dispatchers.IO) { TorBoxHandoff.receive(serverUrl, token, TorBox.keys) { call(it) } }) {
                 HandoffOutcome.Saved -> { TorBox.reloadFromStore(); report.torboxReceived = true }
                 HandoffOutcome.SaveFailed -> report.torboxFailed = true
-                HandoffOutcome.Empty, HandoffOutcome.Retry -> Unit // nothing lost: asked again at the next sync
+                HandoffOutcome.Empty, HandoffOutcome.Retry, HandoffOutcome.AppTooOld -> Unit // nothing lost: asked again at the next sync
             }
         }
         if (list.tb7Pending) {
@@ -264,6 +266,7 @@ object CineoAccount {
                     }.onFailure { if (it is CancellationException) throw it }
                 }
                 HandoffOutcome.SaveFailed -> report.tb7Failed = true
+                HandoffOutcome.AppTooOld -> report.tb7TooOld = true
                 HandoffOutcome.Empty, HandoffOutcome.Retry -> Unit
             }
         }
