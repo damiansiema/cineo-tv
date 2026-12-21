@@ -10,7 +10,7 @@ object PythonBridge {
     const val TAG = "TVPlayer"
 
     /** runner.find_streams on Dispatchers.IO. */
-    suspend fun findStreams(movie: Movie, paths: ProviderPaths, season: Int? = null, episode: Int? = null): StreamsResult = withContext(Dispatchers.IO) {
+    suspend fun findStreams(movie: Movie, paths: ProviderPaths, season: Int? = null, episode: Int? = null, only: Set<String>? = null): StreamsResult = withContext(Dispatchers.IO) {
         val imdb = movie.imdbId.ifBlank { null }
         val original = movie.originalTitle.ifBlank { movie.title }
         val year = movie.year.toIntOrNull()
@@ -29,7 +29,7 @@ object PythonBridge {
         val json = runner.callAttr(
             "find_streams",
             movie.id, imdb, movie.title, original, year, movie.mediaType,
-            paths.externalDir.absolutePath, paths.configFile.absolutePath, season, episode,
+            paths.externalDir.absolutePath, paths.configFile.absolutePath, season, episode, only?.joinToString(","),
         ).toString()
         val raw = JSONObject(json)
         val result = parseStreamsResult(json)

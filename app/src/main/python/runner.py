@@ -668,7 +668,7 @@ def _timed_search(search, args, kwargs=None):
 
 
 def find_streams(tmdb_id, imdb_id, title, original_title, year, media_type, external_providers_dir,
-                 config_path=None, season=None, episode=None):
+                 config_path=None, season=None, episode=None, only=None):
     """Run all providers (built-in + external dir) in parallel; always returns JSON.
 
     media_type: "movie" or "tv". For "tv", optional season/episode (ints) are passed to providers whose
@@ -693,6 +693,9 @@ def find_streams(tmdb_id, imdb_id, title, original_title, year, media_type, exte
              % (credentials_path, os.path.isfile(credentials_path or "")))
         mods = (_load_builtin_providers(errors, disabled, skipped, credentials_path)
                 + _load_external_providers(external_providers_dir, errors, disabled, skipped, credentials_path))
+        if only:  # optional: comma-separated provider ids, used to search again just for those
+            wanted = set(x for x in str(only).split(",") if x)
+            mods = [(n, m) for n, m in mods if n in wanted]
         result["providers"] = [n for n, _ in mods]
         _log("find_streams: running providers = %s" % result["providers"])
         _log("find_streams: SKIPPED (disabled) = %s" % skipped)

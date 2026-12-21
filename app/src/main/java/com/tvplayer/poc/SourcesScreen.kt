@@ -78,6 +78,9 @@ class SourcesHolder {
     var focusIndex by mutableIntStateOf(0)
     var searchToken by mutableIntStateOf(0)   // bump to search again
     var loadedToken: Int = -1
+    /** The movie as searched (with imdb id) and how many automatic repeats for partial results were made since the last search. */
+    var searched: Movie? = null
+    var partialRetries = 0
     /** The remembered source was tried once already (going back from the player shows the list, no second try). */
     var autoTried = false
     /** The list already slid in once (coming back from the player it is simply there). */
@@ -122,6 +125,7 @@ fun SourcesScreen(
         holder.result = null
         holder.failure = null
         holder.focusIndex = 0
+        holder.partialRetries = 0
         holder.listMayTakeFocus = true
         try {
             // Make sure we have imdb_id/original_title even if the user clicked "Odtwórz" before DetailsScreen finished.
@@ -137,6 +141,7 @@ fun SourcesScreen(
             }
             // the user's own TorBox files (when a key is set) next to the providers' sources, at the top
             val found = m
+            holder.searched = m
             val (res, own) = kotlinx.coroutines.coroutineScope {
                 val tb = async { runCatching { TorBox.sourcesFor(found, season, episode) } }
                 PythonBridge.findStreams(found, paths, season, episode) to tb.await()
@@ -150,6 +155,26 @@ fun SourcesScreen(
             throw e
         } catch (t: Throwable) {
             holder.failure = t.stackTraceToString()
+        }
+    }
+
+    // a provider that answered partially (resolve_data.partial) is asked again after ~4 s, at most twice; only its own results are replaced.
+    // The key changes with a new search (result becomes null) and the effect ends with the screen, so both cancel pending repeats.
+    LaunchedEffect(holder.searchToken, holder.result != null) {
+        val m = holder.searched ?: return@LaunchedEffect
+        val token = holder.searchToken
+        while (true) {
+            val before = holder.result ?: return@LaunchedEffect
+            val ids = nextRetry(before.streams, holder.partialRetries) ?: return@LaunchedEffect
+            delay(PARTIAL_RETRY_DELAY_MS)
+            holder.partialRetries++
+            val fresh = try { PythonBridge.findStreams(m, paths, season, episode, only = ids) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { continue }
+            val cur = holder.result
+            if (cur == null || holder.searchToken != token) return@LaunchedEffect
+            val merged = mergeProviderResults(cur.streams, fresh.streams, ids)
+            val t = holder.tab
+            if (t != null) holder.focusIndex = remapFocus(streamsFor(t, cur.streams), streamsFor(t, merged), holder.focusIndex)
+            holder.result = StreamsResult(merged, cur.errors.filter { e -> e.provider !in ids } + fresh.errors)
         }
     }
 
