@@ -16,7 +16,12 @@ data class SyncDisabled(val id: String, val name: String, val filename: String, 
  * `PUT /api/app/providers/<id>`; `own-<n>` for files uploaded on the website) and the switched-off ones.
  * Kept on disk so the list is right after a restart, before the first sync.
  */
-data class AccountView(val ids: Map<String, String> = emptyMap(), val disabled: List<SyncDisabled> = emptyList()) {
+data class AccountView(
+    val ids: Map<String, String> = emptyMap(),
+    val disabled: List<SyncDisabled> = emptyList(),
+    /** Masked e-mail from the last sync (null: not sent by the server yet). */
+    val email: String? = null,
+) {
     /** The view after the account accepted a switch: the provider joins or leaves the switched-off list. */
     fun withToggled(accountId: String, filename: String, name: String, enabled: Boolean): AccountView {
         val rest = disabled.filter { it.filename != filename }
@@ -28,6 +33,7 @@ data class AccountView(val ids: Map<String, String> = emptyMap(), val disabled: 
         .put("disabled", JSONArray().also { a ->
             disabled.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("filename", it.filename).put("section", it.section)) }
         })
+        .also { o -> if (email != null) o.put("email", email) }
         .toString()
 
     companion object {
@@ -39,7 +45,7 @@ data class AccountView(val ids: Map<String, String> = emptyMap(), val disabled: 
                 val id = e.optString("id"); val file = e.optString("filename")
                 if (id.isBlank() || file.isBlank()) null else SyncDisabled(id, e.optString("name", id), file, e.optString("section"))
             }
-            AccountView(ids, disabled)
+            AccountView(ids, disabled, o.optString("email").takeIf { !o.isNull("email") && it.isNotBlank() })
         }.getOrDefault(EMPTY)
 
         val EMPTY = AccountView()

@@ -235,7 +235,7 @@ fun SettingsScreen(
 /** The tile's second line. */
 @Composable
 private fun categorySubtitle(cat: SettingsCategory, s: SettingsState): String = when (cat) {
-    SettingsCategory.ACCOUNT -> if (s.signedIn) "Zalogowano" else "Nie zalogowano"
+    SettingsCategory.ACCOUNT -> if (!s.signedIn) "Nie zalogowano" else CineoAccount.view.email?.takeIf { it.length <= 26 } ?: "Zalogowano" // longer: would not fit the tile's one line
     SettingsCategory.PROVIDERS -> s.rows?.let { enabledOfTotal(it) } ?: "Ładowanie…"
     SettingsCategory.TORBOX -> if (TorBox.apiKey.isNotBlank()) "Połączony" else "Niepołączony"
     SettingsCategory.THEMES -> com.tvplayer.poc.ui.ThemeState.theme.label

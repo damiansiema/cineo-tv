@@ -26,6 +26,8 @@ data class SyncList(
     val tb7Pending: Boolean = false,
     /** Providers the account switched off (may never have been downloaded here). Older servers send none. */
     val disabled: List<SyncDisabled> = emptyList(),
+    /** The account's e-mail, masked by the server ("j***i@example.com"); null from older servers. */
+    val email: String? = null,
 )
 
 private val SHA256_RE = Regex("^[0-9a-f]{64}$")
@@ -82,7 +84,7 @@ fun parseSync(body: String): SyncList {
             if (id.isBlank() || !PLUGIN_FILE_RE.matches(file)) null else SyncDisabled(id, e.optString("name", id), file, e.optString("section"))
         }
     } ?: emptyList()
-    return SyncList(providers, own, skipped, root.optBoolean("torboxPending", false), root.optBoolean("tb7Pending", false), disabled)
+    return SyncList(providers, own, skipped, root.optBoolean("torboxPending", false), root.optBoolean("tb7Pending", false), disabled, maskedEmail(root))
 }
 
 /**
@@ -203,4 +205,11 @@ internal suspend fun placePlugin(
     install(bytes)
     remark(actual)
     return if (existed) PlaceOutcome.Updated else PlaceOutcome.Added
+}
+
+/** The masked e-mail of the sync answer, for display only: a short text with an "@", else null (missing / older server). */
+internal fun maskedEmail(root: JSONObject): String? {
+    if (!root.has("email") || root.isNull("email")) return null
+    val e = root.optString("email").trim()
+    return e.takeIf { it.length in 3..120 && '@' in it && it.none { c -> c.isISOControl() } }
 }

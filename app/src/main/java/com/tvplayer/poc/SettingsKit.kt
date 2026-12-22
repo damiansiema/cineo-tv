@@ -169,11 +169,15 @@ internal fun ToggleRow(title: String, caption: String?, on: Boolean, onChange: (
     SettingRow(title, caption, modifier, enabled, onClick = { onChange(!on) }) { SwitchVisual(on, enabled) }
 }
 
-/** Plain value on the right ("8 włączonych", "3"). */
+/** Plain value on the right ("8 włączonych", "3"): normal weight, the same look as [StatusValue]'s text. */
 @Composable
 internal fun ValueText(text: String) {
-    Text(text, style = Typo.Label.copy(fontSize = D.rowText, fontWeight = FontWeight.SemiBold), maxLines = 1)
+    Text(text, style = valueStyle(), maxLines = 1)
 }
+
+/** The one style of every value / status on the right of a [SettingRow]: never bold. */
+@Composable
+private fun valueStyle() = Typo.Caption.copy(fontSize = D.rowCaption * 1.05f, color = Ink.TextPrimary, fontWeight = FontWeight.Normal)
 
 /** Dot + text on the right ("● Połączony", "● Synchronizacja: 2 min temu"). */
 @Composable
@@ -181,7 +185,7 @@ internal fun StatusValue(text: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         StatusDot(color)
         Spacer(Modifier.width(D.gap * 0.7f))
-        Text(text, style = Typo.Caption.copy(fontSize = D.rowCaption * 1.05f, color = Ink.TextPrimary), maxLines = 1)
+        Text(text, style = valueStyle(), maxLines = 1)
     }
 }
 

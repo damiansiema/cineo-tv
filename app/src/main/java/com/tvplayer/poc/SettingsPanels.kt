@@ -121,8 +121,8 @@ private fun AccountPanel(s: SettingsState) {
         },
     ) {
         val ago = syncAgo(now, CineoAccount.lastSyncMs)
-        // the app knows neither the e-mail nor the number of devices (the sync does not send them): no "Urządzenia" row
-        SettingRow("Zalogowano jako", "Zalogowano") {
+        // the masked e-mail comes with the sync (older servers: none, then just "Zalogowano"); the number of devices is not sent: no "Urządzenia" row
+        SettingRow("Zalogowano jako", CineoAccount.view.email ?: "Zalogowano") {
             StatusValue(
                 when { syncing -> "Synchronizuję…"; ago != null -> "Synchronizacja: $ago"; else -> "Jeszcze nie zsynchronizowano" },
                 if (syncing) Ink.Accent else StatusOk,
