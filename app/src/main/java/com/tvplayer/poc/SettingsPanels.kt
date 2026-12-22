@@ -223,7 +223,7 @@ private fun TorBoxPanel(s: SettingsState) {
         bottom = {
             ParagraphText(
                 if (s.signedIn) "Klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Aplikacja odbierze go przy synchronizacji. Nie wpisujesz go pilotem."
-                else "TorBoxa dodajesz przez konto Cineo. Zaloguj się kontem, a klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Nie wpisujesz go pilotem.",
+                else "TorBoxa dodajesz przez konto Cineo. Zaloguj się kontem, a klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Po dodaniu synchronizacja w aplikacji następuje w zakładce Konto Cineo.",
             )
             // signed in to Cineo but no key yet: fetch it; otherwise sign in first (shows the account)
             if (s.signedIn) ActionBar(s, Action(if (syncing) "Synchronizuję…" else "Synchronizuj teraz", { CineoAccount.syncNow(context) }, enabled = !syncing, entry = true))
