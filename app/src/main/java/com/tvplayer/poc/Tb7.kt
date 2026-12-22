@@ -189,6 +189,21 @@ object Tb7 {
         }
     }
 
+    /** A tb7 / xt7 login is on this device (only its presence is checked; the login itself is never read here). */
+    fun configured(): Boolean = store.hasPassword()
+
+    /**
+     * No login here: delete the plugin file (and its switch state) so it is not listed or run. The encrypted login store
+     * is not touched; delete_provider only cleans the plaintext credentials file, where tb7 logins no longer live.
+     */
+    suspend fun removeIfUnconfigured(paths: ProviderPaths): Boolean {
+        val installed = File(paths.externalDir, "$TB7_PLUGIN_ID.py").isFile
+        if (!tb7ShouldRemove(installed, configured())) return false
+        ProviderManager.delete(paths, "$TB7_PLUGIN_ID.py")
+        Log.d(PythonBridge.TAG, "Tb7: wtyczka bez konfiguracji usunięta z listy")
+        return true
+    }
+
     /** Installs the plugin file from the public repository only when it is missing (this plugin only). Silent on network trouble. */
     fun ensurePluginFile(paths: ProviderPaths) {
         val file = File(paths.externalDir, "$TB7_PLUGIN_ID.py")
@@ -197,3 +212,16 @@ object Tb7 {
             .onFailure { if (it is CancellationException) throw it; Log.d(PythonBridge.TAG, "Tb7: instalacja wtyczki nieudana (${it.javaClass.simpleName}), zrobi to synchronizacja") }
     }
 }
+
+/**
+ * tb7 / xt7 rule: the plugin is installed, listed and run ONLY when a login is on this device (sent from the website, or
+ * typed in the plugin's settings). The server keeps a "received" mark for the account, but the login on the device is
+ * dropped on logout, so the server's word alone is not enough.
+ */
+internal fun tb7Allowed(configured: Boolean) = configured
+
+/** A bulk install / update takes an account-only plugin (tb7) only to UPDATE it: already installed and configured. */
+internal fun bulkTakes(id: String, installed: Boolean, configured: Boolean) = id !in ACCOUNT_ONLY_PLUGINS || (installed && configured)
+
+/** The plugin file is here but there is no login: remove it from the list (the saved login, if any, is not touched). */
+internal fun tb7ShouldRemove(installed: Boolean, configured: Boolean) = installed && !tb7Allowed(configured)

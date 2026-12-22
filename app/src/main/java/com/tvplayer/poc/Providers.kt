@@ -170,6 +170,9 @@ object ProviderManager {
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: Throwable) { errors += "${LogMask.mask(r)}: ${e.safeMessage()}" }
         }
+        // tb7 without a login (e.g. left from the account): off the list
+        try { if (Tb7.removeIfUnconfigured(p)) removed += shortProviderName("$TB7_PLUGIN_ID.py") }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (t: Throwable) { errors += "tb7: " + t.safeMessage() }
         return updateSummary(added, updated, removed, errors) to errors.isEmpty()
     }
 
@@ -223,7 +226,9 @@ object ProviderManager {
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             if (only != null && o.optString("id") != only) continue // single-plugin install (TorBox, tb7)
-            if (only == null && o.optString("id") in ACCOUNT_ONLY_PLUGINS) continue // needs the user's own login: arrives through the account, never from a bulk install
+            // needs the user's own login: arrives through the account, never from a bulk install; a bulk update only
+            // updates it when it is already installed AND configured (see bulkTakes)
+            if (only == null && !bulkTakes(o.optString("id"), File(p.externalDir, "${o.optString("id")}.py").isFile, Tb7.configured())) continue
             val label = o.optString("name", o.optString("id", "#$i"))
             try {
                 val file = java.net.URI(repoUrl).resolve(o.getString("url")) // absolute or relative to repo.json

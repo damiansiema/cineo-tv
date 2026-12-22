@@ -85,12 +85,12 @@ fun installedFrom(state: JSONObject, repo: String, exists: (String) -> Boolean):
  * this repository that the manifest no longer lists. Entries without a version cannot be compared without downloading
  * them, so they count as unchanged.
  */
-fun repoHasChanges(manifest: JSONObject, repoUrl: String, state: JSONObject, exists: (String) -> Boolean): Boolean {
+fun repoHasChanges(manifest: JSONObject, repoUrl: String, state: JSONObject, tb7Configured: Boolean = false, exists: (String) -> Boolean): Boolean {
     val arr = manifest.optJSONArray("providers") ?: return false
     for (i in 0 until arr.length()) {
         val o = arr.optJSONObject(i) ?: continue
-        if (o.optString("id") in ACCOUNT_ONLY_PLUGINS) continue
         val fname = runCatching { java.net.URI(repoUrl).resolve(o.getString("url")).path.substringAfterLast('/') }.getOrNull() ?: continue
+        if (!bulkTakes(o.optString("id"), exists(fname), tb7Configured)) continue // tb7: never "new"; an update only when configured
         val prev = state.optJSONObject(fname)
         if (prev == null || !exists(fname)) {
             if (exists(fname)) continue // a file added by hand under the same name: the update would not replace it either
@@ -161,7 +161,7 @@ object ProviderUpdates {
         for (r in repos) {
             try {
                 val manifest = JSONObject(fetch(r) ?: continue)
-                if (repoHasChanges(manifest, r, ProviderManager.installed(p)) { File(p.externalDir, it).isFile }) any = true
+                if (repoHasChanges(manifest, r, ProviderManager.installed(p), Tb7.configured()) { File(p.externalDir, it).isFile }) any = true
             } catch (e: CancellationException) { throw e
             } catch (t: Throwable) { ok = false; Log.d(PythonBridge.TAG, "ProviderUpdates: ${LogMask.mask(r)} ${t.safeMessage()}") }
         }

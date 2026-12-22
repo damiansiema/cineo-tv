@@ -57,6 +57,7 @@ object CineoAccount {
         private set
     private var lastAttemptMs = 0L
     private var viewFile: File? = null
+    private var filesDir: File? = null
 
     private val syncMutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -68,6 +69,7 @@ object CineoAccount {
         val paths = ProviderPaths(context.filesDir)
         lastSyncMs = AccountState.load(paths.accountFile).lastSync
         viewFile = paths.accountViewFile
+        filesDir = context.filesDir
         view = AccountView.fromJson(runCatching { paths.accountViewFile.takeIf { it.isFile }?.readText() }.getOrNull())
     }
 
@@ -103,6 +105,8 @@ object CineoAccount {
         signedIn = false
         clearView()
         status = false to "Wylogowano z konta Cineo. Zainstalowane wtyczki zostają."
+        // the login from the website is gone with the account: tb7 must not stay listed / active without one
+        filesDir?.let { dir -> scope.launch { runCatching { Tb7.removeIfUnconfigured(ProviderPaths(dir)) }.onSuccess { if (it) syncTick++ } } }
         TorBox.applyPluginRule() // signed out: the plugin follows the TorBox key again
     }
 
@@ -332,6 +336,8 @@ object CineoAccount {
         }
 
         for (p in list.providers) guarded(p.name) {
+            // tb7: the server sends it once the account has received a login, but it is placed only with a login HERE
+            if (p.id == TB7_PLUGIN_ID && !tb7Allowed(Tb7.configured())) return@guarded
             requireHttps(p.url)
             place(pluginFileName(p.url)!!, p.name, p.url, p.sha256, p.version, p.library, ACCOUNT_REPO)
         }
@@ -364,6 +370,9 @@ object CineoAccount {
             }
         }
 
+        // tb7 installed without a login (e.g. the login was dropped on logout): off the list, the saved login is untouched
+        try { if (Tb7.removeIfUnconfigured(paths)) report.removed += "tb7" }
+        catch (e: CancellationException) { throw e } catch (t: Throwable) { report.errors += "tb7: " + t.safeMessage() }
         // providers removed from the SERVER are deleted (file, switch state, saved login); see planAccountPrune for the safeguards
         val gone = pruneRemovedFromServer(paths, list, current, report)
         // what the account no longer provides but the server still has (the user switched it off, or removed its package)

@@ -119,7 +119,8 @@ fun SettingsScreen(
     val view = CineoAccount.view
 
     suspend fun refresh() {
-        try { providers = ProviderManager.list(paths) }
+        // tb7 without a login on this device is never listed (it is removed at the next sync / update)
+        try { providers = ProviderManager.list(paths).filter { it.filename != "$TB7_PLUGIN_ID.py" || tb7Allowed(Tb7.configured()) } }
         catch (t: Throwable) { listNote = true to ("Błąd listy dostawców: " + t.safeMessage()) }
     }
     LaunchedEffect(Unit) { refresh() }
