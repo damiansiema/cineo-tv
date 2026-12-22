@@ -84,6 +84,7 @@ private fun AccountPanel(s: SettingsState) {
                     "Dostawców włączasz raz na stronie, aplikacja pobiera je sama",
                     "Klucz TorBox przekazywany bez wpisywania pilotem",
                     "Te same ustawienia na każdym urządzeniu",
+                    "Dane do tb7.pl i xt7.pl wpisujesz na stronie, nie pilotem",
                 ).forEach { t ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SIconView(SIcon.Check, Ink.Accent, D.icon)

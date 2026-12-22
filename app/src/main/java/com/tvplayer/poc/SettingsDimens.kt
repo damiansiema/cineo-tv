@@ -41,7 +41,7 @@ class SettingsDimens(private val k: Float, val tv: Boolean) {
     /** The one vertical gap between rows / sections of a panel (the same in every category). */
     val gap = d(11f, 12f)
     /** Between the items of one list (the account's ticked points). */
-    val listGap = d(7f, 12f)
+    val listGap = d(9f, 12f)
     val headerIconBox = d(40f, 44f)
     val headerIcon = d(20f, 22f)
     val headerTitle = s(23f, 22f)
