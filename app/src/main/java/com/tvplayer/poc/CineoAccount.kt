@@ -240,7 +240,7 @@ object CineoAccount {
         var tb7Failed = false
         var tb7TooOld = false
         var tb7Rejected = false
-        val changed get() = added.isNotEmpty() || updated.isNotEmpty() || disabled.isNotEmpty() || enabled.isNotEmpty() || removed.isNotEmpty()
+        val changed get() = added.isNotEmpty() || updated.isNotEmpty() || disabled.isNotEmpty() || enabled.isNotEmpty() || removed.isNotEmpty() // removed: log only, not in message()
 
         fun message(): String = buildString {
             val parts = mutableListOf<String>()
@@ -248,7 +248,6 @@ object CineoAccount {
             if (updated.isNotEmpty()) parts += "zaktualizowane: " + updated.joinToString(", ")
             if (disabled.isNotEmpty()) parts += "wyłączone: " + disabled.joinToString(", ")
             if (enabled.isNotEmpty()) parts += "włączone: " + enabled.joinToString(", ")
-            if (removed.isNotEmpty()) parts += "usunięte z serwera: " + removed.joinToString(", ")
             if (unchanged > 0) parts += "bez zmian: $unchanged"
             append("Zsynchronizowano z kontem Cineo")
             if (parts.isNotEmpty()) append(": ").append(parts.joinToString("  ·  "))

@@ -107,6 +107,7 @@ private fun AccountPanel(s: SettingsState) {
         return
     }
     val syncing = CineoAccount.syncing
+    val focusScope = rememberCoroutineScope()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
     PanelBody(
@@ -116,7 +117,14 @@ private fun AccountPanel(s: SettingsState) {
             ActionBar(
                 s,
                 Action(if (syncing) "Synchronizuję…" else "Synchronizuj teraz", { CineoAccount.syncNow(context) }, enabled = !syncing, entry = true),
-                Action("Wyloguj", { CineoAccount.logout() }, primary = false),
+                Action("Wyloguj", {
+                    CineoAccount.logout()
+                    // the focused "Wyloguj" disappears: put the focus on "Zaloguj kontem Cineo" (or, failing that, the Konto tile)
+                    focusScope.launch {
+                        repeat(5) { delay(60); if (s.panelEntry.tryFocus()) return@launch }
+                        s.onSelect(SettingsCategory.ACCOUNT)
+                    }
+                }, primary = false),
             )
         },
     ) {
