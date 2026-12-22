@@ -15,20 +15,23 @@ class SettingsDimens(private val k: Float, val tv: Boolean) {
     private fun s(tvSp: Float, touchSp: Float): TextUnit = if (tv) (tvSp * k).sp else touchSp.sp
 
     // screen
-    val screenTop = d(18f, 8f)
-    val screenBottom = d(10f, 8f)
+    /** TV: the Android TV safe area top and bottom (about 27 dp; sides stay as they were). */
+    val screenTop = d(27f, 8f)
+    val screenBottom = d(27f, 8f)
     val screenEnd = d(28f, 16f)
-    val title = s(24f, 26f)
-    val subtitle = s(12f, 13f)
+    val title = s(21f, 26f)
+    val subtitle = s(11.5f, 13f)
+    /** Between the screen's header (title + subtitle) and the two columns. */
+    val headerGap = d(8f, 12f)
     val columnGap = d(14f, 16f)
 
     // category list
     val listWidth = d(252f, 320f)
     val tileHeight = d(48f, 56f)
     /** TV: the tiles share the list's height (= the panel's), within these limits. */
-    val tileMin = d(46f, 56f)
+    val tileMin = d(42f, 56f)
     val tileMax = d(54f, 56f)
-    val tileGap = d(5f, 8f)
+    val tileGap = d(4.5f, 8f)
     val tileIconBox = d(30f, 36f)
     val tileIcon = d(16f, 19f)
     val tileTitle = s(14f, 15.5f)
