@@ -347,12 +347,9 @@ private fun PlayerPanel(s: SettingsState) {
 private fun AppPanel(s: SettingsState) {
     val mode = rememberLinkMode()
     PanelBody(
-        SettingsCategory.APP, "Wersja ${BuildConfig.VERSION_NAME}",
+        SettingsCategory.APP, "Wersja ${BuildConfig.VERSION_NAME}" + if (BuildConfig.DEBUG) " - debug" else "",
         bottom = {
-            TileRow { m ->
-                LinkOrQr(Links.DISCORD, "Napisz na Discordzie", m, title = "Coś nie działa?", caption = if (mode == LinkMode.QR) "Napisz na Discordzie" else "Napisz do nas na Discordzie.", mode = mode)
-                LinkOrQr(Links.PRIVACY, "Polityka prywatności", m, title = "Polityka prywatności", caption = if (mode == LinkMode.QR) null else "Polityka prywatności jest na stronie $SITE.", mode = mode)
-            }
+            LinkOrQr(Links.DISCORD, "Napisz na Discordzie", Modifier.fillMaxWidth(), title = "Coś nie działa?", caption = if (mode == LinkMode.QR) "Napisz na Discordzie" else "Napisz do nas na Discordzie.", mode = mode)
             // the result of "Sprawdź aktualizacje" (or an update on offer), right above the button
             val status = if (Updater.ui != null) "Dostępna jest nowsza wersja" else s.appNote
             if (status != null) ParagraphText(status)
@@ -373,18 +370,23 @@ private fun AppPanel(s: SettingsState) {
 @Composable
 private fun SupportPanel() {
     val mode = rememberLinkMode()
-    PanelBody(
-        SettingsCategory.SUPPORT, "Cineo jest aplikacją open-source.",
-        bottom = { ParagraphText("Wsparcie jest w pełni dobrowolne. Aplikacja działa tak samo dla każdego.") },
-    ) {
-        ParagraphText("Wkładamy w Cineo dużo pracy i dokładamy do niej z własnego portfela. Jeśli chcesz pomóc w rozwoju, możesz nas wesprzeć. Osoby, które nas wspierają, dostają specjalną rangę na naszym Discordzie.", strong = true)
+    val text = "Wkładamy w Cineo dużo pracy i dokładamy do niej z własnego portfela. Jeśli chcesz pomóc w rozwoju, możesz nas wesprzeć. Osoby, które nas wspierają, dostają specjalną rangę na naszym Discordzie."
+    if (mode == LinkMode.QR && LocalPanelFixed.current) {
+        // TV: the two QR tiles fill the whole height under the text
+        PanelBody(SettingsCategory.SUPPORT, "Cineo jest aplikacją open-source.", scrollable = false) {
+            ParagraphText(text, strong = true)
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(D.gap)) {
+                QrTile(Links.SUPPORT, "Wesprzyj", Modifier.weight(1f).fillMaxHeight())
+                QrTile(Links.DISCORD, "Discord", Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+        return
+    }
+    PanelBody(SettingsCategory.SUPPORT, "Cineo jest aplikacją open-source.") {
+        ParagraphText(text, strong = true)
         TileRow { m ->
-            LinkOrQr(
-                Links.SUPPORT, "Wesprzyj", m, title = "Wesprzyj",
-                caption = if (mode == LinkMode.QR) "Zeskanuj kod telefonem i wybierz kwotę." else "Wybierz kwotę na stronie wsparcia.",
-                qrSize = D.qrSupport, mode = mode,
-            )
-            LinkOrQr(Links.DISCORD, "Dołącz na Discorda", m, title = "Dołącz na Discorda", qrSize = D.qrSupport, mode = mode)
+            LinkOrQr(Links.SUPPORT, "Wesprzyj", m, title = "Wesprzyj", caption = "Wybierz kwotę na stronie wsparcia.", mode = mode)
+            LinkOrQr(Links.DISCORD, "Dołącz na Discorda", m, title = "Discord", mode = mode)
         }
     }
 }

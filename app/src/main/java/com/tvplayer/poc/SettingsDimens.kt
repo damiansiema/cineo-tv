@@ -79,6 +79,9 @@ class SettingsDimens(private val k: Float, val tv: Boolean) {
     val qrApp = d(68f, 92f)
     val qrSmall = d(64f, 72f)
     val qrSupport = d(82f, 80f)
+    /** [QrTile] (Wesprzyj): the code grows with the free height, within these. */
+    val qrTileMin = d(110f, 80f)
+    val qrTileMax = d(140f, 140f)
     val linkTitle = s(15f, 17f)
     val themeTile = d(29f, 30f)
 

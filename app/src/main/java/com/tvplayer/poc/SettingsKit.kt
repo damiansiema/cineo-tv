@@ -86,6 +86,7 @@ internal fun PanelBody(
     cat: SettingsCategory,
     text: String,
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
+    scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val gap = D.gap
@@ -102,7 +103,9 @@ internal fun PanelBody(
     val focusManager = LocalFocusManager.current
     Column(Modifier.fillMaxSize()) {
         PanelHeader(cat, text)
-        Column(
+        // not scrollable: the content gets the panel's whole height (children may take a weight to fill it)
+        if (!scrollable) Column(Modifier.weight(1f).fillMaxWidth().padding(top = gap), verticalArrangement = Arrangement.spacedBy(gap), content = content)
+        else Column(
             Modifier.weight(1f).fillMaxWidth()
                 .onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -326,5 +329,22 @@ fun LinkOrQr(
                 }
             }
         }
+    }
+}
+
+/**
+ * A QR tile that fills the height it is given: title at the top, the code centred (as big as the space allows, within
+ * [SettingsDimens.qrTileMin]..[SettingsDimens.qrTileMax]) and the short address at the bottom.
+ */
+@Composable
+internal fun QrTile(url: String, title: String, modifier: Modifier = Modifier) {
+    val d = D
+    Column(modifier.kitTile().padding(d.rowPadH), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, style = Typo.Headline.copy(fontSize = d.linkTitle, lineHeight = d.linkTitle * 1.25f))
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = d.gap), contentAlignment = Alignment.Center) {
+            val qr = minOf(maxWidth, maxHeight).coerceIn(d.qrTileMin, d.qrTileMax)
+            QrImage(url, Modifier.size(qr).background(Color.White, RoundedCornerShape(8.dp)).padding(4.dp))
+        }
+        Text(shortUrl(url), style = Typo.Caption.copy(fontSize = d.rowCaption, lineHeight = d.rowCaption * 1.3f, color = Ink.TextSecondary), maxLines = 1)
     }
 }
