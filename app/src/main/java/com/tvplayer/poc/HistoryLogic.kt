@@ -167,3 +167,28 @@ internal object NextEpisodeRules {
     fun showCard(hasNext: Boolean, cancelled: Boolean, failed: Boolean, remainingMs: Long, ended: Boolean, beforeEndMs: Long) =
         hasNext && !cancelled && !failed && (ended || remainingMs <= beforeEndMs)
 }
+
+/** Kept in the Details screen entry while the user is in Sources / Player: what was started from it, and when. */
+class DetailsMemory {
+    var played: Pair<Int, Int>? = null
+    var playedAt = 0L
+}
+
+/**
+ * Where the series screen lands after coming back from the player: the episode that played last ([latest] when it was
+ * saved after [DetailsMemory.playedAt], e.g. the next episode started by itself, otherwise what was started here).
+ * Watched to the end ([HistoryLogic.FINISHED_FRACTION]) -> the next episode; the last one of a season -> the first of
+ * the next season; the last one of the series stays. An "up next" entry already is the next episode.
+ */
+internal fun returnTarget(memory: DetailsMemory, latest: WatchEntry?, progressOf: (Int, Int) -> Float?, seasons: List<SeasonInfo>): Pair<Int, Int>? {
+    val started = memory.played ?: return null
+    val fresh = latest?.takeIf { it.updatedAt >= memory.playedAt && it.season != null && it.episode != null }
+    if (fresh != null && fresh.upNext) return fresh.season!! to fresh.episode!!
+    val (s, e) = if (fresh != null) fresh.season!! to fresh.episode!! else started
+    val progress = if (fresh != null) fresh.progress else progressOf(s, e) ?: 0f
+    if (progress < HistoryLogic.FINISHED_FRACTION) return s to e
+    val count = seasons.firstOrNull { it.number == s }?.episodeCount ?: 0
+    if (e < count) return s to e + 1
+    val next = seasons.map { it.number }.filter { it > s }.minOrNull() ?: return s to e
+    return next to 1
+}
