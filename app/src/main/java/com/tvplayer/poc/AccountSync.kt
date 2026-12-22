@@ -26,6 +26,8 @@ data class SyncList(
     val tb7Pending: Boolean = false,
     /** Providers the account switched off (may never have been downloaded here). Older servers send none. */
     val disabled: List<SyncDisabled> = emptyList(),
+    /** The account's e-mail, masked by the server ("j***i@example.com"); null from older servers. */
+    val email: String? = null,
 )
 
 private val SHA256_RE = Regex("^[0-9a-f]{64}$")
@@ -82,14 +84,15 @@ fun parseSync(body: String): SyncList {
             if (id.isBlank() || !PLUGIN_FILE_RE.matches(file)) null else SyncDisabled(id, e.optString("name", id), file, e.optString("section"))
         }
     } ?: emptyList()
-    return SyncList(providers, own, skipped, root.optBoolean("torboxPending", false), root.optBoolean("tb7Pending", false), disabled)
+    return SyncList(providers, own, skipped, root.optBoolean("torboxPending", false), root.optBoolean("tb7Pending", false), disabled, maskedEmail(root))
 }
 
 /**
  * What to do locally after a sync. [managed] = file names the account provides now (helper libraries excluded).
- * Plugins that were provided before but are gone from the list (switched off on the site, section uninstalled, own repo
- * removed) are only SWITCHED OFF here, never deleted: their files and saved logins stay, so switching them back on in
- * the site just works. [toEnable] re-enables only what an earlier sync switched off, so a local manual toggle of a
+ * Plugins that were provided before but are gone from the list while the server still has them (switched off on the
+ * site, section uninstalled) are only SWITCHED OFF here: their files and saved logins stay, so switching them back on in
+ * the site just works. Only plugins removed from the server itself are deleted, separately and with safeguards
+ * (planAccountPrune in ProviderUpdates.kt). [toEnable] re-enables only what an earlier sync switched off, so a local manual toggle of a
  * plugin that is still on the list is left alone. Files installed by hand are never in [managed].
  */
 data class SyncPlan(val managed: Set<String>, val toDisable: Set<String>, val toEnable: Set<String>, val disabledBySync: Set<String>)
@@ -203,4 +206,11 @@ internal suspend fun placePlugin(
     install(bytes)
     remark(actual)
     return if (existed) PlaceOutcome.Updated else PlaceOutcome.Added
+}
+
+/** The masked e-mail of the sync answer, for display only: a short text with an "@", else null (missing / older server). */
+internal fun maskedEmail(root: JSONObject): String? {
+    if (!root.has("email") || root.isNull("email")) return null
+    val e = root.optString("email").trim()
+    return e.takeIf { it.length in 3..120 && '@' in it && it.none { c -> c.isISOControl() } }
 }

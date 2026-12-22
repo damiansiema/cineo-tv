@@ -74,10 +74,12 @@ fun NextEpisodeCard(
     onPlay: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Settings → "Następny odcinek automatycznie" off: no countdown ring, the card only offers the buttons. */
+    auto: Boolean = true,
 ) {
     // the ring runs smoothly from full to empty over the whole countdown (the number ticks every second)
     val ring = remember { Animatable(countdown.toFloat() / totalSeconds) }
-    LaunchedEffect(Unit) { ring.animateTo(0f, tween(countdown * 1000, easing = LinearEasing)) }
+    LaunchedEffect(Unit) { if (auto) ring.animateTo(0f, tween(countdown * 1000, easing = LinearEasing)) }
     Row(
         modifier.width(640.dp).liquidGlass(CardShape, baseAlpha = 0.94f).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -85,7 +87,7 @@ fun NextEpisodeCard(
         Box(Modifier.width(232.dp).height(130.dp).clip(StillShape).background(Ink.SurfaceHigh), Alignment.Center) {
             TileImage(details?.stillUrl ?: show.backdropUrl, details?.name, 232.dp, 130.dp, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))))
-            Box(Modifier.size(62.dp).background(Color.Black.copy(alpha = 0.45f), CircleShape), Alignment.Center) {
+            if (auto) Box(Modifier.size(62.dp).background(Color.Black.copy(alpha = 0.45f), CircleShape), Alignment.Center) {
                 Canvas(Modifier.size(62.dp)) {
                     val w = 3.5.dp.toPx()
                     val inset = w / 2 + 1.dp.toPx()

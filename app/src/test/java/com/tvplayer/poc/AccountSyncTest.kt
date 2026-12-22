@@ -14,6 +14,16 @@ class AccountSyncTest {
 
     // ---------- parseSync ----------
 
+    @Test fun syncMaskedEmailOptional() {
+        assertEquals("j***i@example.com", parseSync("""{"ok":true,"providers":[],"own":[],"email":"j***i@example.com"}""").email)
+        assertEquals(null, parseSync("""{"ok":true,"providers":[],"own":[]}""").email)          // older server
+        assertEquals(null, parseSync("""{"ok":true,"providers":[],"own":[],"email":null}""").email)
+        assertEquals(null, parseSync("""{"ok":true,"providers":[],"own":[],"email":"bez-malpy"}""").email)
+        val v = AccountView(email = "j***i@example.com")
+        assertEquals("j***i@example.com", AccountView.fromJson(v.toJson()).email)
+        assertEquals(null, AccountView.fromJson(AccountView().toJson()).email)
+    }
+
     private val sample = """
         {"ok":true,"providers":[
           {"id":"filman_provider","name":"Filman","version":5,"url":"https://cineo-tv.pages.dev/providers/filman_provider.py","sha256":"$sha"},

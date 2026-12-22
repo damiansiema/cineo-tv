@@ -29,10 +29,13 @@ import java.util.concurrent.TimeUnit
  * device token in [SecretStore] and syncs the plugin list the user manages on the website.
  * The token is sent ONLY to [serverUrl]; it is never logged.
  */
+/** `repo` marker in providers_installed.json for files installed by the account sync. */
+internal const val ACCOUNT_REPO_MARKER = "cineo-account"
+
 object CineoAccount {
     private const val TOKEN = "device_token"
     /** `repo` marker in providers_installed.json for files installed by the account sync. */
-    private const val ACCOUNT_REPO = "cineo-account"
+    private const val ACCOUNT_REPO = ACCOUNT_REPO_MARKER
     private val JSON = "application/json; charset=utf-8".toMediaType()
 
     val serverUrl: String get() = BuildConfig.CINEO_SERVER_URL.trimEnd('/')
@@ -54,6 +57,7 @@ object CineoAccount {
         private set
     private var lastAttemptMs = 0L
     private var viewFile: File? = null
+    private var filesDir: File? = null
 
     private val syncMutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -65,6 +69,7 @@ object CineoAccount {
         val paths = ProviderPaths(context.filesDir)
         lastSyncMs = AccountState.load(paths.accountFile).lastSync
         viewFile = paths.accountViewFile
+        filesDir = context.filesDir
         view = AccountView.fromJson(runCatching { paths.accountViewFile.takeIf { it.isFile }?.readText() }.getOrNull())
     }
 
@@ -100,6 +105,8 @@ object CineoAccount {
         signedIn = false
         clearView()
         status = false to "Wylogowano z konta Cineo. Zainstalowane wtyczki zostają."
+        // the login from the website is gone with the account: tb7 must not stay listed / active without one
+        filesDir?.let { dir -> scope.launch { runCatching { Tb7.removeIfUnconfigured(ProviderPaths(dir)) }.onSuccess { if (it) syncTick++ } } }
         TorBox.applyPluginRule() // signed out: the plugin follows the TorBox key again
     }
 
@@ -189,9 +196,37 @@ object CineoAccount {
         val ids = linkedMapOf<String, String>()
         for (p in list.providers) pluginFileName(p.url)?.let { ids[it] = p.id }
         for (o in list.own) if (o.kind == "file" && o.filename != null) ids[o.filename] = o.id
-        val v = AccountView(ids, list.disabled)
+        val v = AccountView(ids, list.disabled, list.email, tb7Offered = list.providers.any { it.id == TB7_PLUGIN_ID }, torboxOffered = list.providers.any { it.id == TORBOX_PLUGIN_ID })
         view = v
         runCatching { paths.accountViewFile.writeTextAtomic(v.toJson()) }
+    }
+
+    /**
+     * Deletes the account's files that the server no longer has at all: not delivered, not on the account's switched-off
+     * list, and not in the server's catalog (public repo.json, fetched only when there is such a candidate). Only after a
+     * fully clean sync with a non-empty list, never more than half of the account's files ([planAccountPrune]); files
+     * installed by hand or from a repository are never touched. Returns the deleted file names.
+     */
+    private suspend fun pruneRemovedFromServer(paths: ProviderPaths, list: SyncList, current: Set<String>, report: Report): Set<String> {
+        val fromAccount = installedFrom(ProviderManager.installed(paths), ACCOUNT_REPO) { File(paths.externalDir, it).isFile }
+        val synced = current + list.providers.mapNotNull { pluginFileName(it.url) } + list.own.mapNotNull { it.filename }
+        val disabled = list.disabled.map { it.filename }.toSet()
+        val syncOk = report.errors.isEmpty()
+        val catalog = if (!syncOk || list.providers.isEmpty() || accountCandidates(fromAccount, synced, disabled).isEmpty()) null
+        else try {
+            val url = "$serverUrl/repo.json"
+            manifestFiles(JSONObject(String(ProviderManager.download(url, 256 * 1024), Charsets.UTF_8)), url)
+        } catch (e: CancellationException) { throw e
+        } catch (t: Throwable) { Log.w(PythonBridge.TAG, "CineoAccount: katalog serwera niedostępny: ${t.safeMessage()}"); null }
+        val plan = planAccountPrune(fromAccount, synced, disabled, catalog, syncOk, list.providers.size)
+        plan.blocked?.let { if (accountCandidates(fromAccount, synced, disabled).isNotEmpty()) Log.w(PythonBridge.TAG, "CineoAccount: nie usuwam dostawców ($it)") }
+        val done = linkedSetOf<String>()
+        for (f in plan.delete) {
+            try { ProviderManager.delete(paths, f); done += f; report.removed += shortProviderName(f) }
+            catch (e: CancellationException) { throw e }
+            catch (t: Throwable) { report.errors += "${shortProviderName(f)}: " + t.safeMessage() }
+        }
+        return done
     }
 
     private class Report {
@@ -201,6 +236,7 @@ object CineoAccount {
         val disabled = mutableListOf<String>()
         val enabled = mutableListOf<String>()
         val manual = mutableListOf<String>()
+        val removed = mutableListOf<String>()
         val errors = mutableListOf<String>()
         var torboxReceived = false
         var torboxFailed = false
@@ -208,7 +244,7 @@ object CineoAccount {
         var tb7Failed = false
         var tb7TooOld = false
         var tb7Rejected = false
-        val changed get() = added.isNotEmpty() || updated.isNotEmpty() || disabled.isNotEmpty() || enabled.isNotEmpty()
+        val changed get() = added.isNotEmpty() || updated.isNotEmpty() || disabled.isNotEmpty() || enabled.isNotEmpty() || removed.isNotEmpty() // removed: log only, not in message()
 
         fun message(): String = buildString {
             val parts = mutableListOf<String>()
@@ -300,6 +336,8 @@ object CineoAccount {
         }
 
         for (p in list.providers) guarded(p.name) {
+            // tb7: the server sends it once the account has received a login, but it is placed only with a login HERE
+            if (p.id == TB7_PLUGIN_ID && !tb7Allowed(Tb7.configured())) return@guarded
             requireHttps(p.url)
             place(pluginFileName(p.url)!!, p.name, p.url, p.sha256, p.version, p.library, ACCOUNT_REPO)
         }
@@ -332,8 +370,14 @@ object CineoAccount {
             }
         }
 
-        // what the account no longer provides is only SWITCHED OFF (never deleted), and only after a clean sync
-        val plan = planSync(acct.managed, acct.disabledBySync, current, applyRemovals = report.errors.isEmpty(), exempt = setOf("$TORBOX_PLUGIN_ID.py"))
+        // tb7 installed without a login (e.g. the login was dropped on logout): off the list, the saved login is untouched
+        try { if (Tb7.removeIfUnconfigured(paths)) report.removed += "tb7" }
+        catch (e: CancellationException) { throw e } catch (t: Throwable) { report.errors += "tb7: " + t.safeMessage() }
+        // providers removed from the SERVER are deleted (file, switch state, saved login); see planAccountPrune for the safeguards
+        val gone = pruneRemovedFromServer(paths, list, current, report)
+        // what the account no longer provides but the server still has (the user switched it off, or removed its package)
+        // is only SWITCHED OFF, and only after a clean sync
+        val plan = planSync(acct.managed - gone, acct.disabledBySync - gone, current, applyRemovals = report.errors.isEmpty(), exempt = setOf("$TORBOX_PLUGIN_ID.py"))
         val names = plan.toDisable + plan.toEnable
         if (names.isNotEmpty()) {
             val infos = ProviderManager.list(paths)
@@ -344,7 +388,7 @@ object CineoAccount {
         AccountState(plan.managed, plan.disabledBySync, System.currentTimeMillis(), torboxOff).save(paths.accountFile)
         TorBox.applyPluginRule() // the key rule has the last word: install / switch the TorBox plugin after the sync
         Log.d(PythonBridge.TAG, "CineoAccount.sync -> added=${report.added.size} updated=${report.updated.size} unchanged=${report.unchanged} " +
-            "disabled=${report.disabled.size} enabled=${report.enabled.size} manual=${report.manual.size} errors=${report.errors.size}")
+            "disabled=${report.disabled.size} enabled=${report.enabled.size} removed=${report.removed} manual=${report.manual.size} errors=${report.errors.size}")
         return report
     }
 }

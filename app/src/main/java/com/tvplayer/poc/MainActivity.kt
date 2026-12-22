@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
         MyList.init(applicationContext.filesDir)
         Taste.init(applicationContext.filesDir)
         Prefs.init(applicationContext)
+        AppSettings.init(applicationContext)
         Tmdb.initLogoCache(applicationContext)
         Omdb.init(applicationContext)
         TorBox.init(applicationContext)
@@ -106,6 +107,7 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(Unit) { StartupGate.homeReady.await(); Updater.checkOnStart() }
                     // Cineo account: sync the plugin list in the background once the first content is up (quiet when offline)
                     LaunchedEffect(Unit) { StartupGate.homeReady.await(); delay(3000); CineoAccount.autoSync(applicationContext) }
+                    LaunchedEffect(Unit) { StartupGate.homeReady.await(); delay(5000); ProviderUpdates.checkIfDue(ProviderPaths(filesDir)) } // "!" on Settings → Dostawcy
                     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
                     /** Leaving the shell: when we come back, put focus on the element that was focused. */
                     fun push(screen: Screen) { shell.restoreFocus = true; stack.add(screen) }

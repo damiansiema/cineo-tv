@@ -58,8 +58,7 @@ object Updater {
         // A build from Android Studio is signed with the developer's own debug key, and Android refuses to install
         // the Releases APK (release key) over it ("conflicts with an existing package"). Don't offer it.
         if (BuildConfig.DEBUG) {
-            if (manual) onResult("Wersja deweloperska (debug): aktualizacje z GitHub Releases są wyłączone")
-            return
+            return // no message: Settings already shows "Wersja X - debug" in the header
         }
         checking = true
         scope.launch {

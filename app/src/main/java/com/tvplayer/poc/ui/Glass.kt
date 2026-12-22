@@ -44,7 +44,7 @@ import androidx.tv.material3.Text
  * no white glow - on a dark background those read as cheap plastic. Elevation is expressed by contrast (fill + rim), not light.
  */
 
-val GlassBase = Ink.Surface
+val GlassBase: Color get() = Ink.Surface
 
 /** Short, stiff focus animation: no overshoot, so nothing "bounces" when focus moves. */
 val FocusTween = tween<Float>(durationMillis = 100)

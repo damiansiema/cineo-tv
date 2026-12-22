@@ -112,3 +112,7 @@ object SourceTabSession {
 /** Row caption of a tb7 source ("tb7 · POBIERAJ") with the service name of the chosen domain; other rows stay as they are. */
 fun tb7RowSubtitle(subtitle: String, src: StreamSource, tb7Name: String): String =
     if (isTb7Source(src) && subtitle.startsWith("tb7", ignoreCase = true)) tb7Name.lowercase() + subtitle.substring(3) else subtitle
+
+/** Settings → TorBox → "Pokazuj pliki TorBox jako źródła" off: no TorBox sources (own files and the plugin) and no TorBox errors. */
+fun withoutTorBox(r: StreamsResult, hide: Boolean): StreamsResult =
+    if (!hide) r else StreamsResult(r.streams.filterNot { isTorBoxSource(it) }, r.errors.filterNot { isTorBoxSource(it.provider, it.provider) })

@@ -77,7 +77,7 @@ internal fun JSONObject.orThrow(): JSONObject {
 }
 
 /** Reads at most [limit] bytes (InputStream.readNBytes needs API 33+; this works on every Android). */
-private fun java.io.InputStream.readUpTo(limit: Long): ByteArray {
+internal fun java.io.InputStream.readUpTo(limit: Long): ByteArray {
     val out = java.io.ByteArrayOutputStream()
     val buf = ByteArray(8 * 1024)
     var total = 0L
@@ -134,7 +134,7 @@ object ProviderManager {
         if (!url.lowercase().endsWith(".json")) {
             return "Zainstalowano: " + callRunner("install_provider_from_url", url, p.externalDir.absolutePath).orThrow().getString("filename")
         }
-        val msg = installRepo(p, url)
+        val msg = installRepo(p, url).text
         saveRepo(p, url)
         return msg
     }
@@ -142,30 +142,42 @@ object ProviderManager {
     /** Installs ONLY the plugin with manifest id [id] from [repoUrl] (same safeguards as a full install: https, size limit, sha256, compile). */
     internal suspend fun installOne(p: ProviderPaths, repoUrl: String, id: String): String {
         requireHttps(repoUrl)
-        return installRepo(p, repoUrl, null, id)
+        return installRepo(p, repoUrl, null, id).text
     }
 
     /** Installs a repo.json for the Cineo account sync: like [install] but not remembered in the saved repositories; [touched] gets the file names. */
     internal suspend fun installRepoQuiet(p: ProviderPaths, repoUrl: String, touched: MutableSet<String>): String {
         requireHttps(repoUrl)
-        return installRepo(p, repoUrl, touched)
+        return installRepo(p, repoUrl, touched).text
     }
 
     /**
-     * Checks every saved repository and installs only what changed (new `version`, new `sha256`, or - for
-     * repositories without versions - different file content). Returns a per-repository report.
+     * Checks every saved repository: installs what is new or changed (new `version`, new `sha256`, or - for repositories
+     * without versions - different file content) and DELETES the files from that repository it no longer lists (see
+     * [planRepoPrune]). Files added by hand are never deleted. Returns the short summary for the Settings screen;
+     * [clean] = no errors (the "!" badge can go).
      */
-    suspend fun update(p: ProviderPaths): String {
+    suspend fun update(p: ProviderPaths): Pair<String, Boolean> {
         val repos = repos(p)
-        if (repos.isEmpty()) error("Brak zapisanych repozytoriów")
-        val lines = mutableListOf<String>()
+        if (repos.isEmpty()) error("Brak zapisanych repozytoriów. Wybierz „Zainstaluj domyślne repozytorium”.")
+        var added = 0; var updated = 0
+        val removed = mutableListOf<String>()
+        val errors = mutableListOf<String>()
         for (r in repos) {
-            try { lines += installRepo(p, r) }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Throwable) { lines += "$r: ${e.safeMessage()}" }
+            try {
+                val res = installRepo(p, r)
+                added += res.added; updated += res.updated; removed += res.removed; errors += res.errors
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Throwable) { errors += "${LogMask.mask(r)}: ${e.safeMessage()}" }
         }
-        return lines.joinToString("\n")
+        // tb7 without a login (e.g. left from the account): off the list
+        try { if (Tb7.removeIfUnconfigured(p)) removed += shortProviderName("$TB7_PLUGIN_ID.py") }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (t: Throwable) { errors += "tb7: " + t.safeMessage() }
+        return updateSummary(added, updated, removed, errors) to errors.isEmpty()
     }
+
+    /** What one repository install / update did ([text]: the long report used by "Zainstaluj"). */
+    internal class RepoResult(val text: String, val added: Int, val updated: Int, val removed: List<String>, val errors: List<String>)
 
     fun repos(p: ProviderPaths): List<String> = runCatching {
         val a = JSONObject(p.reposFile.readText()).getJSONArray("repos")
@@ -200,11 +212,12 @@ object ProviderManager {
      *  - `version`: when equal to the installed one (and sha256 unchanged), the file is not downloaded again.
      * A file name already installed from a DIFFERENT repository is not overwritten (name clash).
      */
-    private suspend fun installRepo(p: ProviderPaths, repoUrl: String, touched: MutableSet<String>? = null, only: String? = null): String {
+    private suspend fun installRepo(p: ProviderPaths, repoUrl: String, touched: MutableSet<String>? = null, only: String? = null): RepoResult {
         val manifest = JSONObject(String(download(repoUrl, 256 * 1024), Charsets.UTF_8))
         val arr = manifest.optJSONArray("providers") ?: error("repo.json bez listy \"providers\"")
         val name = manifest.optString("name", repoUrl)
         val state = installed(p)
+        val savedRepos = repos(p).toSet() - repoUrl
         val added = mutableListOf<String>()
         val updated = mutableListOf<String>()
         var unchanged = 0
@@ -213,7 +226,9 @@ object ProviderManager {
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             if (only != null && o.optString("id") != only) continue // single-plugin install (TorBox, tb7)
-            if (only == null && o.optString("id") in ACCOUNT_ONLY_PLUGINS) continue // needs the user's own login: arrives through the account, never from a bulk install
+            // needs the user's own login: arrives through the account, never from a bulk install; a bulk update only
+            // updates it when it is already installed AND configured (see bulkTakes)
+            if (only == null && !bulkTakes(o.optString("id"), File(p.externalDir, "${o.optString("id")}.py").isFile, Tb7.configured())) continue
             val label = o.optString("name", o.optString("id", "#$i"))
             try {
                 val file = java.net.URI(repoUrl).resolve(o.getString("url")) // absolute or relative to repo.json
@@ -225,19 +240,23 @@ object ProviderManager {
                 val target = File(p.externalDir, fname)
                 val existedBefore = target.isFile
 
-                if (prev != null && prev.optString("repo") != repoUrl && existedBefore) {
+                // signed out, a file the account installed is taken over by the repository (the account no longer manages it)
+                val adopt = prev?.optString("repo") == ACCOUNT_REPO_MARKER && !CineoAccount.signedIn
+                // owned by another SAVED repository (the same provider listed in two of them): that one keeps it, quietly
+                if (prev != null && prev.optString("repo") != repoUrl && existedBefore && !adopt && prev.optString("repo") in savedRepos) continue
+                if (prev != null && prev.optString("repo") != repoUrl && existedBefore && !adopt) {
                     error("plik $fname jest już zainstalowany z innego repozytorium (${prev.optString("repo")})")
                 }
                 if (prev != null && existedBefore && version >= 0 && prev.optInt("version", -2) == version &&
                     (expectedSha.isEmpty() || expectedSha == prev.optString("sha256"))
-                ) { unchanged++; touched?.add(fname); continue }
+                ) { unchanged++; touched?.add(fname); if (adopt) state.put(fname, prev.put("repo", repoUrl)); continue }
 
                 val bytes = download(file.toString(), 512 * 1024)
                 val sha = sha256Hex(bytes)
                 if (expectedSha.isNotEmpty() && expectedSha != sha) {
                     error("suma sha256 się nie zgadza - plik odrzucony (oczekiwano ${expectedSha.take(12)}…, jest ${sha.take(12)}…)")
                 }
-                if (prev != null && existedBefore && prev.optString("sha256") == sha) { unchanged++; touched?.add(fname); continue }
+                if (prev != null && existedBefore && prev.optString("sha256") == sha) { unchanged++; touched?.add(fname); if (adopt) state.put(fname, prev.put("repo", repoUrl)); continue }
 
                 callRunner("install_provider_from_text", fname, String(bytes, Charsets.UTF_8), p.externalDir.absolutePath).orThrow()
                 state.put(fname, JSONObject().put("version", version).put("sha256", sha).put("repo", repoUrl))
@@ -254,20 +273,34 @@ object ProviderManager {
             } catch (t: Throwable) { errors += "$label: " + t.safeMessage() }
         }
         saveInstalled(p, state)
-        Log.d("TVPlayer", "ProviderManager.installRepo ${LogMask.mask(repoUrl)} -> added=$added updated=$updated unchanged=$unchanged warnings=$warnings errors=$errors")
+        // a full install / update of a saved repository also removes what it no longer lists (never a single-plugin
+        // install, never the account's quiet repo links, never files added by hand: those have no entry for this repo)
+        val removed = mutableListOf<String>()
+        if (only == null && touched == null) {
+            val plan = planRepoPrune(installedFrom(state, repoUrl) { File(p.externalDir, it).isFile }, manifestFiles(manifest, repoUrl))
+            plan.blocked?.let { Log.w("TVPlayer", "ProviderManager.installRepo: nie usuwam ($it)") }
+            for (f in plan.delete) {
+                try { delete(p, f); removed += shortProviderName(f) }
+                catch (t: kotlinx.coroutines.CancellationException) { throw t }
+                catch (t: Throwable) { errors += "${shortProviderName(f)}: " + t.safeMessage() }
+            }
+        }
+        Log.d("TVPlayer", "ProviderManager.installRepo ${LogMask.mask(repoUrl)} -> added=$added updated=$updated unchanged=$unchanged removed=$removed warnings=$warnings errors=$errors")
         if (added.isEmpty() && updated.isEmpty() && unchanged == 0) {
             error("Nie zainstalowano żadnego dostawcy ($name): " + errors.joinToString("; "))
         }
-        return buildString {
+        val text = buildString {
             append("$name: ")
             val parts = mutableListOf<String>()
             if (added.isNotEmpty()) parts += "nowe: " + added.joinToString(", ")
             if (updated.isNotEmpty()) parts += "zaktualizowane: " + updated.joinToString(", ")
             if (unchanged > 0) parts += "bez zmian: $unchanged"
+            if (removed.isNotEmpty()) parts += "usunięte: " + removed.joinToString(", ")
             append(parts.joinToString("  ·  "))
             if (warnings.isNotEmpty()) append("\nUwaga: " + warnings.joinToString("; "))
             if (errors.isNotEmpty()) append("\nBłędy: " + errors.joinToString("; "))
         }
+        return RepoResult(text, added.size, updated.size, removed, errors)
     }
 
     /** Deletes the file and forgets everything about it: "disabled" flag, stored login/password, installed version. */

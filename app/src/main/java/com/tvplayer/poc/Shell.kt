@@ -343,7 +343,7 @@ class SplashAnim(played: Boolean) {
 }
 
 private val IslandShape = RoundedCornerShape(26.dp)
-private val IslandFill = Ink.Surface
+private val IslandFill: Color get() = Ink.Surface
 private val ItemHeight = 42.dp
 private val IconSize = 22.dp
 

@@ -1,0 +1,59 @@
+package com.tvplayer.poc
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SettingsModelTest {
+    @Test fun tvGetsQrCodes() {
+        assertEquals(LinkMode.QR, linkMode(isTelevision = true, hasLeanback = false, hasTouch = true))
+        assertEquals(LinkMode.QR, linkMode(isTelevision = false, hasLeanback = true, hasTouch = false))
+        assertEquals(LinkMode.QR, linkMode(isTelevision = false, hasLeanback = false, hasTouch = false))
+    }
+
+    @Test fun touchDevicesGetButtons() {
+        assertEquals(LinkMode.BUTTON, linkMode(isTelevision = false, hasLeanback = false, hasTouch = true))
+    }
+
+    @Test fun shortUrlDropsSchemeAndSlash() {
+        assertEquals("discord.gg/pV8gB32J6y", shortUrl("https://discord.gg/pV8gB32J6y"))
+        assertEquals("cineo-tv.pages.dev", shortUrl("https://www.cineo-tv.pages.dev/"))
+    }
+
+    @Test fun categoriesInOrder() {
+        assertEquals(
+            listOf("Konto Cineo", "Dostawcy", "TorBox", "Motywy", "Napisy", "Odtwarzacz", "Aplikacja", "Wesprzyj projekt"),
+            SettingsCategory.entries.map { it.title },
+        )
+    }
+
+    @Test fun providerNotesFromErrors() {
+        val notes = mergeProviderNotes(
+            mapOf("kinara" to "zgłosił problem przy wyszukiwaniu"),
+            listOf(ProviderError("ext:maxvod_provider", "Brak danych logowania"), ProviderError("TorBox", "401")),
+            succeeded = setOf("ext:kinara_provider"),
+        )
+        assertEquals(mapOf("maxvod" to "wymaga zalogowania do serwisu"), notes)
+        assertEquals("chwilowo niedostępny w Twojej sieci", providerNote("ConnectTimeout: timed out"))
+    }
+
+    @Test fun torBoxSourcesCanBeHidden() {
+        val r = StreamsResult(
+            listOf(StreamSource(title = "", url = "a", quality = "", headers = emptyMap(), providerId = "torbox"), StreamSource(title = "", url = "b", quality = "", headers = emptyMap(), providerId = "ext:torbox_provider"), StreamSource(title = "", url = "c", quality = "", headers = emptyMap(), providerId = "ext:x")),
+            listOf(ProviderError("TorBox", "x"), ProviderError("ext:x", "y")),
+        )
+        val hidden = withoutTorBox(r, hide = true)
+        assertEquals(listOf("c"), hidden.streams.map { it.url })
+        assertEquals(listOf("ext:x"), hidden.errors.map { it.provider })
+        assertEquals(r, withoutTorBox(r, hide = false))
+    }
+
+    @Test fun themesSwitchTheBackgroundTokens() {
+        val before = com.tvplayer.poc.ui.ThemeState.theme
+        try {
+            com.tvplayer.poc.ui.ThemeState.theme = com.tvplayer.poc.ui.AppTheme.OLED
+            assertEquals(androidx.compose.ui.graphics.Color(0xFF000000), com.tvplayer.poc.ui.Ink.Base)
+            com.tvplayer.poc.ui.ThemeState.theme = com.tvplayer.poc.ui.AppTheme.CINEMA
+            assertEquals(androidx.compose.ui.graphics.Color(0xFF14110F), com.tvplayer.poc.ui.Ink.Base)
+        } finally { com.tvplayer.poc.ui.ThemeState.theme = before }
+    }
+}

@@ -1,5 +1,8 @@
 package com.tvplayer.poc.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -7,16 +10,48 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /** Clean Apple / tvOS inspired tokens: deep neutral base, hairline borders, one blue accent, high contrast text. */
-/** Deepest backdrop tone the hero image melts into (cinematic scrim target). */
-val HeroInk = Color(0xFF0E0C0A)
+/** Deepest backdrop tone the hero image melts into (cinematic scrim target); follows the theme. */
+val HeroInk: Color get() = ThemeState.palette.hero
+
+/** The background tones of one theme (text and accent are the same in every theme). */
+class Palette(
+    val base: Color,
+    val surface: Color,
+    val surfaceHigh: Color,
+    val row: Color,
+    val border: Color,
+    val borderStrong: Color,
+    val hero: Color,
+    val scrim: Color,
+)
+
+/** Settings → Motywy. CINEMA is the original warm palette (default). */
+enum class AppTheme(val label: String, val caption: String, val palette: Palette) {
+    CINEMA("Kinowy", "Ciepły ciemny, domyślny", Palette(
+        Color(0xFF14110F), Color(0xFF1C1815), Color(0xFF26211D), Color(0xFF221C17), Color(0xFF2E2823), Color(0xFF3A332C), Color(0xFF0E0C0A), Color(0xCC0C0A08),
+    )),
+    CLASSIC("Klasyczny", "Chłodny ciemny", Palette(
+        Color(0xFF10131A), Color(0xFF1A1F29), Color(0xFF242B38), Color(0xFF1E2430), Color(0xFF2A3241), Color(0xFF364052), Color(0xFF0B0D12), Color(0xCC080A0E),
+    )),
+    OLED("Czarny OLED", "Najgłębszy czarny", Palette(
+        Color(0xFF000000), Color(0xFF121212), Color(0xFF1B1B1B), Color(0xFF161616), Color(0xFF262626), Color(0xFF333333), Color(0xFF000000), Color(0xCC000000),
+    )),
+}
+
+/** The active theme: observable, so every screen redraws at once when it changes. */
+object ThemeState {
+    var theme by mutableStateOf(AppTheme.CINEMA)
+    val palette: Palette get() = theme.palette
+}
 
 object Ink {
-    val Base = Color(0xFF14110F)
-    val Surface = Color(0xFF1C1815)
-    val SurfaceHigh = Color(0xFF26211D)
-    val Border = Color(0xFF2E2823)        // 1px, ~12% white
-    val BorderStrong = Color(0xFF3A332C)  // ~20% white
-    val Scrim = Color(0xCC0C0A08)
+    val Base: Color get() = ThemeState.palette.base
+    val Surface: Color get() = ThemeState.palette.surface
+    val SurfaceHigh: Color get() = ThemeState.palette.surfaceHigh
+    val Row: Color get() = ThemeState.palette.row          // rows / cards inside a panel
+    val Border: Color get() = ThemeState.palette.border        // 1px, ~12% white
+    val BorderStrong: Color get() = ThemeState.palette.borderStrong  // ~20% white
+    val Scrim: Color get() = ThemeState.palette.scrim
 
     val TextPrimary = Color(0xFFF3EEE8)
     val TextSecondary = Color(0xFFA89F94)

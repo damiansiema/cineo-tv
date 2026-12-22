@@ -143,13 +143,15 @@ fun SourcesScreen(
             val found = m
             holder.searched = m
             val (res, own) = kotlinx.coroutines.coroutineScope {
-                val tb = async { runCatching { TorBox.sourcesFor(found, season, episode) } }
+                // TorBox files can be hidden in Settings ("Pokazuj pliki TorBox jako źródła")
+                val showTorBox = AppSettings.showTorBoxSources
+                val tb = async { if (showTorBox) runCatching { TorBox.sourcesFor(found, season, episode) } else Result.success(emptyList()) }
                 PythonBridge.findStreams(found, paths, season, episode) to tb.await()
             }
-            holder.result = StreamsResult(
+            holder.result = withoutTorBox(StreamsResult(
                 own.getOrDefault(emptyList()) + res.streams,
                 res.errors + listOfNotNull(own.exceptionOrNull()?.let { ProviderError("TorBox", it.safeMessage()) }),
-            )
+            ), hide = !AppSettings.showTorBoxSources).also { AppSettings.noteSearch(it) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             holder.loadedToken = -1 // interrupted (e.g. the screen was left): search again next time
             throw e
@@ -228,7 +230,7 @@ fun SourcesScreen(
     // the pills on offer: Cineo always, TorBox with a key, TB7 with a login and the plugin on (read again with every new result)
     val available = remember(r) {
         availableTabs(
-            hasTorBoxKey = TorBox.apiKey.isNotBlank(),
+            hasTorBoxKey = TorBox.apiKey.isNotBlank() && AppSettings.showTorBoxSources,
             hasTb7Login = Tb7.store.load() != null,
             tb7Enabled = isProviderEnabledInConfig(paths.configFile.takeIf { it.isFile }?.readText(), "ext:$TB7_PLUGIN_ID"),
             streams = r?.streams.orEmpty(),

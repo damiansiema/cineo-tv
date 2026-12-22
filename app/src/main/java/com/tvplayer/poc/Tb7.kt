@@ -86,7 +86,7 @@ class Tb7Store(private val vault: SecretVault) {
     }
 }
 
-/** Receiving the login the user sent from the website (`GET /api/app/tb7/handoff`, deleted by the server on delivery). */
+/** Receiving the login the user sent from the website (`GET /api/app/tb7/handoff`; the server keeps it 10 minutes for all devices). */
 object Tb7Handoff {
     /** Tells the server this app understands xt7.pl; without it the server answers 426 for xt7 data and keeps it. */
     const val DOMAINS_HEADER = "X-Cineo-Tb7-Domains"
@@ -99,6 +99,9 @@ object Tb7Handoff {
             204 -> HandoffOutcome.Empty
             200 -> {
                 val c = parse(body) ?: return HandoffOutcome.SaveFailed
+                // the server keeps the data 10 minutes for every device, so the same login arrives again on each sync in that
+                // window: nothing new (no re-save, no second login attempt, a "rejected" mark and a typed-in login stay)
+                if (sameTb7Login(store.load(), c)) return HandoffOutcome.Empty
                 if (store.saveHandoff(c.login, c.password, c.domain)) HandoffOutcome.Saved else HandoffOutcome.SaveFailed
             }
             426 -> HandoffOutcome.AppTooOld
@@ -189,6 +192,21 @@ object Tb7 {
         }
     }
 
+    /** A tb7 / xt7 login is on this device (only its presence is checked; the login itself is never read here). */
+    fun configured(): Boolean = store.hasPassword()
+
+    /**
+     * No login here: delete the plugin file (and its switch state) so it is not listed or run. The encrypted login store
+     * is not touched; delete_provider only cleans the plaintext credentials file, where tb7 logins no longer live.
+     */
+    suspend fun removeIfUnconfigured(paths: ProviderPaths): Boolean {
+        val installed = File(paths.externalDir, "$TB7_PLUGIN_ID.py").isFile
+        if (!tb7ShouldRemove(installed, configured())) return false
+        ProviderManager.delete(paths, "$TB7_PLUGIN_ID.py")
+        Log.d(PythonBridge.TAG, "Tb7: wtyczka bez konfiguracji usunięta z listy")
+        return true
+    }
+
     /** Installs the plugin file from the public repository only when it is missing (this plugin only). Silent on network trouble. */
     fun ensurePluginFile(paths: ProviderPaths) {
         val file = File(paths.externalDir, "$TB7_PLUGIN_ID.py")
@@ -197,3 +215,26 @@ object Tb7 {
             .onFailure { if (it is CancellationException) throw it; Log.d(PythonBridge.TAG, "Tb7: instalacja wtyczki nieudana (${it.javaClass.simpleName}), zrobi to synchronizacja") }
     }
 }
+
+/**
+ * tb7 / xt7 rule: the plugin is installed, listed and run ONLY when a login is on this device (sent from the website, or
+ * typed in the plugin's settings). The server keeps a "received" mark for the account, but the login on the device is
+ * dropped on logout, so the server's word alone is not enough.
+ */
+internal fun tb7Allowed(configured: Boolean) = configured
+
+/** A bulk install / update takes an account-only plugin (tb7) only to UPDATE it: already installed and configured. */
+internal fun bulkTakes(id: String, installed: Boolean, configured: Boolean) = id !in ACCOUNT_ONLY_PLUGINS || (installed && configured)
+
+/** The plugin file is here but there is no login: remove it from the list (the saved login, if any, is not touched). */
+internal fun tb7ShouldRemove(installed: Boolean, configured: Boolean) = installed && !tb7Allowed(configured)
+
+/** The login received again is the one already stored (domain compared after the same whitelist). */
+internal fun sameTb7Login(stored: Tb7Credentials?, received: Tb7Credentials): Boolean =
+    stored != null && stored == received.copy(domain = sanitizeTb7Domain(received.domain))
+
+/**
+ * Settings → Dostawcy hint: the account has received a tb7 / xt7 login (the sync offers the tb7 plugin) but there is
+ * none on this device (e.g. after a logout, or a device that synced after the 10 minutes).
+ */
+internal fun showTb7Hint(signedIn: Boolean, offeredBySync: Boolean, configured: Boolean) = signedIn && offeredBySync && !configured
