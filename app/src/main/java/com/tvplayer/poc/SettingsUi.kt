@@ -66,8 +66,6 @@ internal val SBtnShape = RoundedCornerShape(10.dp)
 /** Rows inside the panel: a touch lighter than the panel's surface. */
 internal val RowFill: Color get() = Ink.Row
 internal val FocusRing = Color(0xFFF3EEE8)
-internal val NoteFill = Color(0x14F2762E)    // orange 8 %
-internal val NoteBorder = Color(0x40F2762E)  // orange 25 %
 internal val StatusOk = Color(0xFF5DBE8A)
 
 /** The focus look shared by every control here: a 2 dp light ring drawn just outside the shape. */
@@ -179,81 +177,8 @@ internal fun CategoryTile(
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// panel pieces
-// ---------------------------------------------------------------------------------------------------------------
-
-@Composable
-internal fun PanelHeader(cat: SettingsCategory, text: String, compact: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        val d = LocalSettingsDimens.current
-        IconSquare(cat.icon(), d.headerIconBox, d.headerIcon)
-        Spacer(Modifier.width(d.gap * 1.5f))
-        Column(Modifier.weight(1f)) {
-            Text(cat.title, style = Typo.Title.copy(fontSize = d.headerTitle, lineHeight = d.headerTitle * 1.18f))
-            Text(text, style = Typo.BodySecondary.copy(fontSize = d.headerText, lineHeight = d.headerText * 1.35f))
-        }
-    }
-}
-
-/** A row / card on the panel: rounded, one step lighter than the panel. */
-@Composable
-internal fun PanelCard(modifier: Modifier = Modifier, padding: Dp? = null, content: @Composable ColumnScope.() -> Unit) {
-    val pad = padding ?: LocalSettingsDimens.current.cardPad
-    Column(modifier.fillMaxWidth().background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(pad), content = content)
-}
-
-@Composable
-internal fun Overline(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = Typo.Overline.copy(fontSize = LocalSettingsDimens.current.rowCaption, color = Ink.TextSecondary), modifier = modifier)
-}
-
-/** The orange-tinted note with the (i) icon. */
-@Composable
-internal fun NoteBox(text: AnnotatedString, icon: SIcon = SIcon.Info, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().background(NoteFill, SCardShape).border(1.dp, NoteBorder, SCardShape).padding(horizontal = LocalSettingsDimens.current.rowPadH, vertical = LocalSettingsDimens.current.rowPadV * 1.4f),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val d = LocalSettingsDimens.current
-        SIconView(icon, Ink.Accent, d.icon)
-        Spacer(Modifier.width(d.gap * 1.2f))
-        Text(text, style = Typo.Body.copy(fontSize = d.caption, lineHeight = d.caption * 1.4f))
-    }
-}
-
-internal fun noteText(vararg parts: Pair<String, Boolean>): AnnotatedString = buildAnnotatedString {
-    parts.forEach { (t, bold) ->
-        if (bold) { pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold)); append(t); pop() } else append(t)
-    }
-}
-
 @Composable
 internal fun StatusDot(color: Color = StatusOk) { Box(Modifier.size(LocalSettingsDimens.current.statusDot).background(color, CircleShape)) }
-
-enum class BtnKind { Primary, Secondary }
-
-@Composable
-internal fun SButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    kind: BtnKind = BtnKind.Secondary,
-    enabled: Boolean = true,
-) {
-    val d = LocalSettingsDimens.current
-    Focusable(onClick, modifier.height(d.buttonHeight), radius = 10.dp, enabled = enabled) {
-        val base = if (kind == BtnKind.Primary) Modifier.background(Ink.Accent, SBtnShape)
-        else Modifier.background(Ink.SurfaceHigh, SBtnShape).border(1.dp, Ink.BorderStrong, SBtnShape)
-        Box(base.height(d.buttonHeight).padding(horizontal = d.buttonPadH), contentAlignment = Alignment.Center) {
-            Text(
-                text, maxLines = 1,
-                style = Typo.Label.copy(fontSize = d.buttonText, fontWeight = FontWeight.SemiBold),
-                color = (if (kind == BtnKind.Primary) Ink.OnAccent else Ink.TextPrimary).copy(alpha = if (enabled) 1f else 0.5f),
-            )
-        }
-    }
-}
 
 /** The switch (40 x 23 dp): orange track + white thumb when on. */
 @Composable
@@ -268,74 +193,6 @@ internal fun SwitchVisual(on: Boolean, enabled: Boolean = true) {
             Modifier.align(if (on) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = (d.switchH - d.thumb) / 2).size(d.thumb)
                 .background(if (on) Color.White.copy(alpha = if (enabled) 1f else 0.6f) else Ink.TextTertiary, CircleShape),
         )
-    }
-}
-
-/** A whole-row switch: OK / tap anywhere on the row toggles it. Disabled = greyed out and not focusable. */
-@Composable
-internal fun ToggleRow(title: String, caption: String?, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, showSwitch: Boolean = true) {
-    val d = LocalSettingsDimens.current
-    val content: @Composable (Boolean) -> Unit = { _ ->
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = d.rowHeight).background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = d.rowPadH, vertical = d.rowPadV),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = Typo.Label.copy(fontSize = d.rowText, fontWeight = FontWeight.SemiBold), color = Ink.TextPrimary.copy(alpha = if (enabled) 1f else 0.45f))
-                if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = d.rowCaption, lineHeight = d.rowCaption * 1.3f), color = Ink.TextSecondary.copy(alpha = if (enabled) 1f else 0.5f))
-            }
-            Spacer(Modifier.width(12.dp))
-            if (showSwitch) SwitchVisual(on, enabled) else SIconView(SIcon.Chevron, Ink.TextTertiary, d.icon * 0.9f)
-        }
-    }
-    if (enabled) Focusable({ onChange(!on) }, modifier.fillMaxWidth(), radius = 12.dp) { content(it) }
-    else Box(modifier.fillMaxWidth()) { content(false) }
-}
-
-/** Title (+ caption) on the left, a segmented choice on the right (phone, narrow: below). Each option is focusable. */
-@Composable
-internal fun <T> ChoiceRow(
-    title: String,
-    caption: String?,
-    options: List<T>,
-    selected: T,
-    label: (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    stacked: Boolean = false,
-    firstModifier: Modifier = Modifier,
-) {
-    val d = LocalSettingsDimens.current
-    val texts: @Composable ColumnScope.() -> Unit = {
-        Text(title, style = Typo.Label.copy(fontSize = d.rowText, fontWeight = FontWeight.SemiBold))
-        if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = d.rowCaption, lineHeight = d.rowCaption * 1.3f))
-    }
-    val segments: @Composable RowScope.() -> Unit = {
-        options.forEachIndexed { i, o ->
-            val on = o == selected
-            Focusable({ onSelect(o) }, if (i == 0) firstModifier else Modifier, radius = 8.dp) {
-                Box(
-                    Modifier.height(d.segmentHeight).let { m -> if (on) m.background(Ink.Accent, RoundedCornerShape(8.dp)) else m }.padding(horizontal = d.segmentPadH),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(label(o), maxLines = 1, style = Typo.Label.copy(fontSize = d.segmentText, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) Ink.OnAccent else Ink.TextSecondary)
-                }
-            }
-        }
-    }
-    val seg = @Composable {
-        Row(
-            Modifier.background(Ink.Base.copy(alpha = 0.6f), RoundedCornerShape(10.dp)).border(1.dp, Ink.Border, RoundedCornerShape(10.dp)).padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            content = segments,
-        )
-    }
-    val box = modifier.fillMaxWidth().heightIn(min = d.rowHeight).background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = d.rowPadH, vertical = d.rowPadV)
-    if (stacked) Column(box) { texts(); Spacer(Modifier.height(8.dp)); seg() }
-    else Row(box, verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), content = texts)
-        Spacer(Modifier.width(12.dp))
-        seg()
     }
 }
 
@@ -359,40 +216,4 @@ fun rememberLinkMode(): LinkMode {
 
 fun openLink(context: android.content.Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-}
-
-/**
- * An external link: on a TV a QR code with the short address printed next to it (nothing to click), on a phone / tablet a
- * button that opens the browser. [title] / [caption] go next to the code or above the button.
- */
-@Composable
-fun LinkOrQr(
-    url: String,
-    buttonLabel: String,
-    modifier: Modifier = Modifier,
-    title: String? = null,
-    caption: String? = null,
-    qrSize: Dp = LocalSettingsDimens.current.qrApp,
-    mode: LinkMode = rememberLinkMode(),
-) {
-    val context = LocalContext.current
-    val d = LocalSettingsDimens.current
-    if (mode == LinkMode.QR) {
-        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            QrImage(url, Modifier.size(qrSize).background(Color.White, RoundedCornerShape(6.dp)).padding(2.dp))
-            Spacer(Modifier.width(d.gap * 1.5f))
-            Column(Modifier.weight(1f)) {
-                if (title != null) Text(title, style = Typo.Headline.copy(fontSize = d.linkTitle, lineHeight = d.linkTitle * 1.25f))
-                if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = d.caption, lineHeight = d.caption * 1.35f), modifier = Modifier.padding(top = 2.dp))
-                Text(shortUrl(url), style = Typo.Caption.copy(fontSize = d.caption, lineHeight = d.caption * 1.35f, color = Ink.TextPrimary), modifier = Modifier.padding(top = 2.dp))
-            }
-        }
-    } else {
-        Column(modifier) {
-            if (title != null) Text(title, style = Typo.Headline.copy(fontSize = d.linkTitle, lineHeight = d.linkTitle * 1.25f))
-            if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = d.caption, lineHeight = d.caption * 1.35f), modifier = Modifier.padding(top = 2.dp))
-            Spacer(Modifier.height(10.dp))
-            SButton(buttonLabel, { openLink(context, url) }, kind = BtnKind.Primary)
-        }
-    }
 }

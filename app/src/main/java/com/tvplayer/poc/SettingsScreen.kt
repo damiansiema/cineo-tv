@@ -303,28 +303,11 @@ private fun SettingsTv(
                     .background(Ink.Surface, panelShape).border(1.dp, Ink.Border, panelShape)
                     .onFocusChanged { panelFocused = it.hasFocus },
             ) {
-                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                val panelHeight = maxHeight - d.panelPadV * 2
                 key(selected) {
-                    // a panel taller than the screen (many providers) scrolls inside itself: focus moves bring rows into view, and
-                    // ▼ / ▲ with no more controls below / above scroll the rest of the text into view
-                    val scroll = rememberScrollState()
-                    Column(
-                        Modifier.fillMaxSize()
-                            .onPreviewKeyEvent { e ->
-                                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                val down = e.key == Key.DirectionDown
-                                if (!down && e.key != Key.DirectionUp) return@onPreviewKeyEvent false
-                                if (focusManager.moveFocus(if (down) androidx.compose.ui.focus.FocusDirection.Down else androidx.compose.ui.focus.FocusDirection.Up)) return@onPreviewKeyEvent true
-                                val step = if (down) 120f else -120f
-                                if ((down && scroll.canScrollForward) || (!down && scroll.canScrollBackward)) scope.launch { scroll.animateScrollBy(step) }
-                                true
-                            }
-                            .verticalScroll(scroll).padding(horizontal = d.panelPadH, vertical = d.panelPadV),
-                    ) {
-                        androidx.compose.runtime.CompositionLocalProvider(LocalPanelHeight provides panelHeight) { CategoryPanel(selected, s) }
+                    // fixed height: the panel's content scrolls inside it above the pinned action bar (see PanelBody)
+                    Box(Modifier.fillMaxSize().padding(horizontal = d.panelPadH, vertical = d.panelPadV)) {
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPanelFixed provides true) { CategoryPanel(selected, s) }
                     }
-                }
                 }
             }
         }
@@ -406,7 +389,7 @@ private fun SettingsWide(
             val shape = RoundedCornerShape(18.dp)
             Box(Modifier.weight(1f).fillMaxHeight().background(Ink.Surface, shape).border(1.dp, Ink.Border, shape)) {
                 key(selected) {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) { CategoryPanel(selected, s) }
+                    Box(Modifier.fillMaxSize().padding(20.dp)) { androidx.compose.runtime.CompositionLocalProvider(LocalPanelFixed provides true) { CategoryPanel(selected, s) } }
                 }
             }
         }

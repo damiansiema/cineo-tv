@@ -5,18 +5,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,13 +26,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.tvplayer.poc.ui.AppTheme
 import com.tvplayer.poc.ui.Ink
@@ -44,7 +44,10 @@ import kotlinx.coroutines.launch
 
 private const val SITE = "cineo-tv.pages.dev"
 
-/** The right-hand panel of one category. */
+/** The sizes of the current screen (TV or touch), see [SettingsDimens]. */
+private val D: SettingsDimens @Composable get() = LocalSettingsDimens.current
+
+/** The right-hand panel of one category; every panel is built from the pieces in SettingsKit.kt. */
 @Composable
 internal fun CategoryPanel(cat: SettingsCategory, s: SettingsState) {
     when (cat) {
@@ -55,33 +58,8 @@ internal fun CategoryPanel(cat: SettingsCategory, s: SettingsState) {
         SettingsCategory.SUBTITLES -> SubtitlesPanel(s)
         SettingsCategory.PLAYER -> PlayerPanel(s)
         SettingsCategory.APP -> AppPanel(s)
-        SettingsCategory.SUPPORT -> SupportPanel(s)
+        SettingsCategory.SUPPORT -> SupportPanel()
     }
-}
-
-/** The sizes of the current screen (TV or touch), see [SettingsDimens]. */
-private val D: SettingsDimens @Composable get() = LocalSettingsDimens.current
-
-/**
- * Header + sections, all [SettingsDimens.gap] apart. TV: with [pinLast] the last section (the main buttons) sits at the bottom
- * of the panel ([PanelArrangement]). Touch: sections simply follow one another.
- */
-@Composable
-private fun PanelBody(cat: SettingsCategory, text: String, s: SettingsState, pinLast: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = LocalPanelHeight.current),
-        verticalArrangement = PanelArrangement(D.gap, pinLast && !s.compact),
-    ) {
-        PanelHeader(cat, text, s.compact)
-        content()
-    }
-}
-
-/** Side by side on the TV, one under another on a phone. */
-@Composable
-private fun Cells(compact: Boolean, content: @Composable (Modifier) -> Unit) {
-    if (compact) Column(verticalArrangement = Arrangement.spacedBy(D.gap)) { content(Modifier.fillMaxWidth()) }
-    else Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(D.gap)) { content(Modifier.weight(1f).fillMaxHeight()) }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -91,9 +69,15 @@ private fun Cells(compact: Boolean, content: @Composable (Modifier) -> Unit) {
 @Composable
 private fun AccountPanel(s: SettingsState) {
     val context = LocalContext.current
-    PanelBody(SettingsCategory.ACCOUNT, "Twoi dostawcy, klucz TorBox i ustawienia na każdym urządzeniu.", s, pinLast = true) {
-        if (!s.signedIn) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Border))
+    val header = "Twoi dostawcy, klucz TorBox i ustawienia na każdym urządzeniu."
+    if (!s.signedIn) {
+        PanelBody(
+            SettingsCategory.ACCOUNT, header,
+            bottom = {
+                ParagraphText("Nie masz konta? Założysz je za darmo na $SITE")
+                ActionBar(s, Action("Zaloguj kontem Cineo", s.onLogin, entry = true))
+            },
+        ) {
             // the ticked points read as one list: tighter than the gap between sections
             Column(verticalArrangement = Arrangement.spacedBy(D.listGap)) {
                 listOf(
@@ -103,153 +87,107 @@ private fun AccountPanel(s: SettingsState) {
                 ).forEach { t ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SIconView(SIcon.Check, Ink.Accent, D.icon)
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(D.gap))
                         Text(t, style = Typo.Body.copy(fontSize = D.body, lineHeight = D.body * 1.3f))
                     }
                 }
             }
-            Cells(s.compact) { m ->
-                if (s.compact) { // phone / tablet: the login page opens in the browser, no code to type
-                    StepCard("1", "Wybierz „Zaloguj”, otworzy się strona logowania", m)
-                    StepCard("2", "Zaloguj się na $SITE i zatwierdź to urządzenie", m)
+            TileRow { m ->
+                if (LocalMobile.current) { // phone / tablet: the login page opens in the browser, no code to type
+                    StepTile("1", "Wybierz „Zaloguj”, otworzy się strona logowania", m)
+                    StepTile("2", "Zaloguj się na $SITE i zatwierdź to urządzenie", m)
                 } else {
-                    StepCard("1", "Wybierz „Zaloguj”, pokażemy kod", m)
-                    StepCard("2", "Wpisz go na $SITE/link lub zeskanuj kod telefonem", m)
+                    StepTile("1", "Wybierz „Zaloguj”, pokażemy kod", m)
+                    StepTile("2", "Wpisz go na $SITE/link lub zeskanuj kod telefonem", m)
                 }
-                StepCard("3", "Gotowe", m)
-            }
-            val signUp = "Nie masz konta? Założysz je za darmo na $SITE"
-            if (s.compact) {
-                SButton("Zaloguj kontem Cineo", s.onLogin, Modifier.focusRequester(s.panelEntry), BtnKind.Primary)
-                Text(signUp, style = Typo.Caption.copy(fontSize = D.caption, lineHeight = D.caption * 1.3f))
-            } else Row(verticalAlignment = Alignment.CenterVertically) {
-                SButton("Zaloguj kontem Cineo", s.onLogin, Modifier.focusRequester(s.panelEntry), BtnKind.Primary)
-                Spacer(Modifier.width(18.dp))
-                Text(signUp, style = Typo.Caption.copy(fontSize = D.caption, lineHeight = D.caption * 1.3f), modifier = Modifier.weight(1f))
-            }
-        } else {
-            val syncing = CineoAccount.syncing
-            var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-            LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
-            PanelCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconSquare(SIcon.User, D.headerIconBox, D.headerIcon)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Zalogowano jako", style = Typo.Caption.copy(fontSize = D.caption))
-                        Text("Konto Cineo", style = Typo.Headline.copy(fontSize = D.linkTitle, lineHeight = D.linkTitle * 1.3f))
-                    }
-                    if (!s.compact) SyncLine(syncing, now)
-                }
-                if (s.compact) { Spacer(Modifier.height(8.dp)); SyncLine(syncing, now) }
-            }
-            Cells(s.compact) { m ->
-                s.rows?.let { StatCard(enabledCount(it).toString(), "dostawców włączonych", m) }
-                val tb = TorBox.apiKey.isNotBlank()
-                StatCard(if (tb) "Tak" else "Nie", if (tb) "TorBox połączony" else "TorBox niepołączony", m)
-            }
-            NoteBox(noteText("Dostawcami, urządzeniami i kluczem TorBox zarządzasz na " to false, SITE to true))
-            CineoAccount.status?.takeIf { it.first }?.let { (_, msg) ->
-                Text(msg, style = Typo.Caption.copy(fontSize = D.caption), color = Ink.Danger, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SButton(if (syncing) "Synchronizuję…" else "Synchronizuj teraz", { CineoAccount.syncNow(context) }, Modifier.focusRequester(s.panelEntry), BtnKind.Primary, enabled = !syncing)
-                SButton("Wyloguj", { CineoAccount.logout() })
+                StepTile("3", "Gotowe", m)
             }
         }
+        return
     }
-}
-
-@Composable
-private fun SyncLine(syncing: Boolean, now: Long) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        StatusDot(if (syncing) Ink.Accent else StatusOk)
-        Spacer(Modifier.width(8.dp))
+    val syncing = CineoAccount.syncing
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
+    PanelBody(
+        SettingsCategory.ACCOUNT, header,
+        bottom = {
+            ParagraphText("Dostawcami, urządzeniami i kluczem TorBox zarządzasz na $SITE.")
+            ActionBar(
+                s,
+                Action(if (syncing) "Synchronizuję…" else "Synchronizuj teraz", { CineoAccount.syncNow(context) }, enabled = !syncing, entry = true),
+                Action("Wyloguj", { CineoAccount.logout() }, primary = false),
+            )
+        },
+    ) {
         val ago = syncAgo(now, CineoAccount.lastSyncMs)
-        Text(
-            when { syncing -> "Synchronizuję…"; ago != null -> "Synchronizacja: $ago"; else -> "Jeszcze nie zsynchronizowano" },
-            style = Typo.Caption.copy(fontSize = D.caption, color = Ink.TextPrimary),
-        )
+        // the app knows neither the e-mail nor the number of devices (the sync does not send them): no "Urządzenia" row
+        SettingRow("Zalogowano jako", "Zalogowano") {
+            StatusValue(
+                when { syncing -> "Synchronizuję…"; ago != null -> "Synchronizacja: $ago"; else -> "Jeszcze nie zsynchronizowano" },
+                if (syncing) Ink.Accent else StatusOk,
+            )
+        }
+        s.rows?.let { SettingRow("Dostawcy") { ValueText("${enabledCount(it)} włączonych") } }
+        SettingRow("TorBox") { ValueText(if (TorBox.apiKey.isNotBlank()) "Połączony" else "Niepołączony") }
+        CineoAccount.status?.takeIf { it.first }?.let { (_, msg) -> ParagraphText(msg, color = Ink.Danger) }
     }
 }
 
 @Composable
-private fun StepCard(number: String, text: String, modifier: Modifier) {
-    Column(modifier.background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(D.stepPad), verticalArrangement = Arrangement.spacedBy(D.gap * 0.5f)) {
-        Text(number, style = Typo.Title.copy(fontSize = D.stepNumber, lineHeight = D.stepNumber * 1.3f, color = Ink.Accent))
-        Text(text, style = Typo.Body.copy(fontSize = D.rowText, lineHeight = D.rowText * 1.3f))
-    }
-}
-
-@Composable
-private fun StatCard(value: String, label: String, modifier: Modifier) {
-    Column(modifier.background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(horizontal = D.cardPad * 1.2f, vertical = D.cardPad * 0.8f)) {
-        Text(value, style = Typo.Title.copy(fontSize = D.statValue, lineHeight = D.statValue * 1.3f, color = Ink.Accent))
-        Text(label, style = Typo.Body.copy(fontSize = D.rowText, lineHeight = D.rowText * 1.3f))
+private fun StepTile(number: String, text: String, modifier: Modifier) {
+    Column(modifier.kitTile().padding(D.stepPad), verticalArrangement = Arrangement.spacedBy(D.gap * 0.3f)) {
+        Text(number, style = Typo.Title.copy(fontSize = D.stepNumber, lineHeight = D.stepNumber * 1.2f, color = Ink.Accent))
+        Text(text, style = Typo.Body.copy(fontSize = D.caption, lineHeight = D.caption * 1.35f))
     }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Dostawcy (the same list, switches and buttons as before)
+// Dostawcy (same list, switches, gear and buttons as before)
 // ---------------------------------------------------------------------------------------------------------------
 
 @Composable
 private fun ProvidersPanel(s: SettingsState) {
     val rows = s.rows
     val count = rows?.size ?: 0
-    PanelBody(SettingsCategory.PROVIDERS, if (rows == null) "Ładowanie…" else "$count " + (if (count == 1) "wykryte źródło" else "wykrytych źródeł") + " filmów i seriali.", s) {
-        var entryUsed = false
-        if (!s.signedIn) {
-            val install = @Composable { SButton("Zainstaluj domyślne repozytorium", s.onInstallDefault, Modifier.focusRequester(s.panelEntry), enabled = !s.busy) }
-            val update = @Composable { SButton("Aktualizuj dostawców", s.onUpdateProviders, enabled = !s.busy) }
-            if (s.compact) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { install(); update() }
-            else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { install(); update() }
-            entryUsed = true
-            s.repoNote?.let { (isErr, msg) -> Text(msg, style = Typo.Caption.copy(fontSize = D.caption), color = if (isErr) Ink.Danger else StatusOk, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-        }
-        s.listNote?.let { (isErr, msg) -> Text(msg, style = Typo.Caption.copy(fontSize = D.caption), color = if (isErr) Ink.Danger else StatusOk, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-        when {
-            rows == null -> Text("Ładowanie…", style = Typo.Caption)
-            rows.isEmpty() -> Text(
-                if (s.signedIn) "Brak dostawców na koncie. Dodaj je na stronie $SITE." else "Brak dostawców. Wybierz „Zainstaluj domyślne repozytorium”.",
-                style = Typo.BodySecondary.copy(fontSize = D.rowText),
+    val text = if (rows == null) "Ładowanie…" else "$count " + (if (count == 1) "wykryte źródło" else "wykrytych źródeł") + " filmów i seriali."
+    PanelBody(
+        SettingsCategory.PROVIDERS, text,
+        bottom = {
+            s.repoNote?.let { (isErr, msg) -> ParagraphText(msg, color = if (isErr) Ink.Danger else null) }
+            // as before: the repository buttons only without an account (signed in, the account decides)
+            if (!s.signedIn) ActionBar(
+                s,
+                Action("Zainstaluj domyślne repozytorium", s.onInstallDefault, primary = false, enabled = !s.busy),
+                Action("Aktualizuj dostawców", s.onUpdateProviders, enabled = !s.busy),
             )
-            else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                rows.forEachIndexed { i, r ->
-                    ProviderRowItem(r, { s.onToggle(r, it) }, { s.onConfig(r) }, entry = if (i == 0 && !entryUsed) s.panelEntry else null)
-                }
-            }
+        },
+    ) {
+        s.listNote?.let { (isErr, msg) -> ParagraphText(msg, color = if (isErr) Ink.Danger else StatusOk) }
+        when {
+            rows == null -> ParagraphText("Ładowanie…")
+            rows.isEmpty() -> ParagraphText(if (s.signedIn) "Brak dostawców na koncie. Dodaj je na stronie $SITE." else "Brak dostawców. Wybierz „Zainstaluj domyślne repozytorium”.")
+            else -> rows.forEachIndexed { i, r -> ProviderRowItem(r, { s.onToggle(r, it) }, { s.onConfig(r) }, if (i == 0) s.panelEntry else null) }
         }
-        Text("Dostawców włączasz i wyłączasz też na $SITE.", style = Typo.Caption.copy(fontSize = D.caption))
     }
 }
 
 @Composable
-private fun ProviderRowItem(row: ProviderRow, onToggle: (Boolean) -> Unit, onConfig: () -> Unit, entry: androidx.compose.ui.focus.FocusRequester?) {
-    // The row itself is not focusable: the gear and the switch are; whichever gets focus scrolls the whole row into view.
+private fun ProviderRowItem(row: ProviderRow, onToggle: (Boolean) -> Unit, onConfig: () -> Unit, entry: FocusRequester?) {
+    // the row is not focusable: the gear and the switch are; whichever gets focus scrolls the whole row into view
     val bring = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     val onChildFocus: (Boolean) -> Unit = { if (it) scope.launch { bring.bringIntoView() } }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = D.rowHeight).bringIntoViewRequester(bring)
-            .background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = D.rowPadH, vertical = D.rowPadV * 0.6f),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(row.name, style = Typo.Headline.copy(fontSize = D.body, lineHeight = D.body * 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(row.filename, style = Typo.Caption.copy(fontSize = D.caption, lineHeight = D.caption * 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.width(10.dp))
-        val switchMod = if (entry != null && !row.requiresConfig) Modifier.focusRequester(entry) else Modifier
+    val d = D
+    SettingRow(row.name, row.filename, Modifier.bringIntoViewRequester(bring)) {
+        val entryMod = if (entry != null) Modifier.focusRequester(entry) else Modifier
         if (row.requiresConfig) {
-            Focusable(onConfig, (if (entry != null) Modifier.focusRequester(entry) else Modifier).size(width = D.switchW, height = D.segmentHeight), radius = 9.dp, onFocus = onChildFocus) {
-                Box(Modifier.size(width = D.switchW, height = D.segmentHeight).background(Ink.SurfaceHigh, RoundedCornerShape(9.dp)).border(1.dp, Ink.BorderStrong, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                    Text("⚙", style = Typo.Label.copy(fontSize = D.body, fontWeight = FontWeight.SemiBold))
+            Focusable(onConfig, entryMod.size(width = d.switchW, height = d.segmentHeight), radius = 9.dp, onFocus = onChildFocus) {
+                Box(Modifier.size(width = d.switchW, height = d.segmentHeight).background(Ink.SurfaceHigh, RoundedCornerShape(9.dp)).border(1.dp, Ink.BorderStrong, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                    Text("⚙", style = Typo.Label.copy(fontSize = d.rowText, fontWeight = FontWeight.SemiBold))
                 }
             }
-            Spacer(Modifier.width(10.dp))
         }
-        Focusable({ onToggle(!row.enabled) }, switchMod, radius = 12.dp, onFocus = onChildFocus) { SwitchVisual(row.enabled) }
+        Focusable({ onToggle(!row.enabled) }, if (row.requiresConfig) Modifier else entryMod, radius = 12.dp, onFocus = onChildFocus) { SwitchVisual(row.enabled) }
     }
 }
 
@@ -260,82 +198,64 @@ private fun ProviderRowItem(row: ProviderRow, onToggle: (Boolean) -> Unit, onCon
 @Composable
 private fun TorBoxPanel(s: SettingsState) {
     val context = LocalContext.current
-    val connected = TorBox.apiKey.isNotBlank()
-    // TV: the main button sits at the bottom of the panel; phone: inside the status card, as before
-    val inCard = s.compact
-    PanelBody(SettingsCategory.TORBOX, "Twoje pliki TorBox jako źródła do odtwarzania.", s, pinLast = true) {
-        if (connected) {
-            val fromAccount = remember(TorBox.apiKey) { TorBox.keyFromAccount }
-            val manage = @Composable { SButton("Zarządzaj plikami", s.onTorBox, Modifier.focusRequester(s.panelEntry), BtnKind.Primary) }
-            StatusCard(
-                ok = true, title = "Połączony",
-                text = if (fromAccount) "Klucz został przekazany z Twojego konta Cineo." else "Klucz API jest zapisany na tym urządzeniu.",
-                compact = s.compact,
-                action = if (inCard) manage else null,
+    val header = "Twoje pliki TorBox jako źródła do odtwarzania."
+    if (TorBox.apiKey.isNotBlank()) {
+        val fromAccount = remember(TorBox.apiKey) { TorBox.keyFromAccount }
+        PanelBody(
+            SettingsCategory.TORBOX, header,
+            bottom = { ActionBar(s, Action("Zarządzaj plikami", s.onTorBox)) },
+        ) {
+            SettingRow("Status", if (fromAccount) "Klucz przekazany z Twojego konta Cineo" else "Klucz zapisany na tym urządzeniu") { StatusValue("Połączony", StatusOk) }
+            ToggleRow(
+                "Pokazuj pliki TorBox jako źródła", "Twoje pliki pojawiają się obok źródeł od dostawców",
+                AppSettings.showTorBoxSources, AppSettings::setShowTorBox, Modifier.focusRequester(s.panelEntry),
             )
-            ToggleRow("Pokazuj pliki TorBox jako źródła", "Twoje pliki pojawiają się obok źródeł od dostawców", AppSettings.showTorBoxSources, AppSettings::setShowTorBox)
-            NoteBox(noteText("Klucz API zmienisz na " to false, SITE to true, " w zakładce Konto → TorBox." to false))
-            if (!inCard) manage()
-        } else {
-            val text = if (s.signedIn) "Klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Aplikacja odbierze go przy synchronizacji. Nie wpisujesz go pilotem."
-            else "TorBoxa dodajesz przez konto Cineo. Zaloguj się kontem, a klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Nie wpisujesz go pilotem."
-            val action = @Composable {
-                if (s.signedIn) SButton(if (CineoAccount.syncing) "Synchronizuję…" else "Synchronizuj teraz", { CineoAccount.syncNow(context) }, Modifier.focusRequester(s.panelEntry), BtnKind.Primary, enabled = !CineoAccount.syncing)
-                else SButton("Zaloguj kontem Cineo", { s.onSelect(SettingsCategory.ACCOUNT) }, Modifier.focusRequester(s.panelEntry), BtnKind.Primary)
-            }
-            StatusCard(ok = false, title = "Niepołączony", text = text, compact = s.compact, action = if (inCard) action else null)
-            ToggleRow("Pokazuj pliki TorBox jako źródła", "Dostępne po połączeniu TorBoxa", AppSettings.showTorBoxSources, {}, enabled = false)
-            ToggleRow("Zarządzaj plikami TorBox", "Dostępne po połączeniu TorBoxa", false, {}, enabled = false, showSwitch = false)
-            if (!inCard) action()
+            ParagraphText("Klucz API zmienisz na $SITE w zakładce Konto → TorBox.")
         }
+        return
     }
-}
-
-@Composable
-private fun StatusCard(ok: Boolean, title: String, text: String, compact: Boolean, action: (@Composable () -> Unit)?) {
-    PanelCard {
-        val texts = @Composable {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusDot(if (ok) StatusOk else Ink.TextTertiary)
-                Spacer(Modifier.width(8.dp))
-                Text(title, style = Typo.Headline.copy(fontSize = D.linkTitle, lineHeight = D.linkTitle * 1.3f))
-            }
-            Text(text, style = Typo.Caption.copy(fontSize = D.caption, lineHeight = D.caption * 1.3f), modifier = Modifier.padding(top = 4.dp))
-        }
-        if (action == null) texts()
-        else if (compact) { texts(); Spacer(Modifier.height(12.dp)); action() }
-        else Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { texts() }
-            Spacer(Modifier.width(16.dp))
-            action()
-        }
+    val syncing = CineoAccount.syncing
+    PanelBody(
+        SettingsCategory.TORBOX, header,
+        bottom = {
+            // signed in to Cineo but no key yet: fetch it; otherwise sign in first (shows the account)
+            if (s.signedIn) ActionBar(s, Action(if (syncing) "Synchronizuję…" else "Synchronizuj teraz", { CineoAccount.syncNow(context) }, enabled = !syncing, entry = true))
+            else ActionBar(s, Action("Zaloguj kontem Cineo", { s.onSelect(SettingsCategory.ACCOUNT) }, entry = true))
+        },
+    ) {
+        SettingRow("Status") { StatusValue("Niepołączony", Ink.TextTertiary) }
+        ParagraphText(
+            if (s.signedIn) "Klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Aplikacja odbierze go przy synchronizacji. Nie wpisujesz go pilotem."
+            else "TorBoxa dodajesz przez konto Cineo. Zaloguj się kontem, a klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Nie wpisujesz go pilotem.",
+        )
+        ToggleRow("Pokazuj pliki TorBox jako źródła", "Dostępne po połączeniu", AppSettings.showTorBoxSources, {}, enabled = false)
+        SettingRow("Zarządzaj plikami TorBox", "Dostępne po połączeniu", enabled = false) { SIconView(SIcon.Chevron, Ink.TextTertiary, D.icon * 0.9f) }
     }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Motywy / Napisy / Odtwarzacz (filled in by the next steps)
+// Motywy
 // ---------------------------------------------------------------------------------------------------------------
 
 @Composable
 private fun ThemesPanel(s: SettingsState) {
-    PanelBody(SettingsCategory.THEMES, "Jak wygląda Cineo na Twoim ekranie. Zmiana działa od razu.", s) {
-        Cells(s.compact) { m ->
+    PanelBody(SettingsCategory.THEMES, "Jak wygląda Cineo na Twoim ekranie. Zmiana działa od razu.") {
+        TileRow { m ->
             AppTheme.entries.forEachIndexed { i, t ->
                 ThemeCard(t, t == ThemeState.theme, { AppSettings.setTheme(t) }, if (i == 0) m.focusRequester(s.panelEntry) else m)
             }
         }
-        NoteBox(noteText("Motyw zmienia tło, kafelki i ramki. Kolor akcentu i tekst zostają bez zmian." to false))
     }
 }
 
 /** A theme with a small preview of its background and tiles; the active one has an orange frame and a tick. */
 @Composable
 private fun ThemeCard(theme: AppTheme, active: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    Focusable(onClick, modifier, radius = 14.dp) {
+    Focusable(onClick, modifier, radius = 12.dp) {
         val p = theme.palette
         Column(
-            Modifier.fillMaxWidth().fillMaxHeight().background(RowFill, SCardShape)
-                .border(if (active) 2.dp else 1.dp, if (active) Ink.Accent else Ink.Border, SCardShape).padding(12.dp),
+            Modifier.fillMaxWidth().fillMaxHeight().background(RowFill, KitShape)
+                .border(if (active) 2.dp else 1.dp, if (active) Ink.Accent else Ink.Border, KitShape).padding(D.rowPadH * 0.85f),
         ) {
             val inner = RoundedCornerShape(10.dp)
             Column(Modifier.fillMaxWidth().background(p.base, inner).border(1.dp, p.border, inner).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -346,13 +266,13 @@ private fun ThemeCard(theme: AppTheme, active: Boolean, onClick: () -> Unit, mod
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(D.gap))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(theme.label, style = Typo.Headline.copy(fontSize = D.body, lineHeight = D.body * 1.3f))
-                    Text(theme.caption, style = Typo.Caption.copy(fontSize = D.caption, lineHeight = D.caption * 1.3f))
+                    Text(theme.label, style = Typo.Headline.copy(fontSize = D.rowText, lineHeight = D.rowText * 1.25f))
+                    Text(theme.caption, style = Typo.Caption.copy(fontSize = D.rowCaption, lineHeight = D.rowCaption * 1.3f))
                 }
-                if (active) Box(Modifier.size(22.dp).background(Ink.Accent, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                if (active) Box(Modifier.size(22.dp).background(Ink.Accent, CircleShape), contentAlignment = Alignment.Center) {
                     SIconView(SIcon.Check, Ink.OnAccent, 14.dp)
                 }
             }
@@ -360,33 +280,35 @@ private fun ThemeCard(theme: AppTheme, active: Boolean, onClick: () -> Unit, mod
     }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Napisy
+// ---------------------------------------------------------------------------------------------------------------
+
 @Composable
 private fun SubtitlesPanel(s: SettingsState) {
-    PanelBody(SettingsCategory.SUBTITLES, "Wygląd i język napisów w odtwarzaczu.", s) {
+    PanelBody(SettingsCategory.SUBTITLES, "Wygląd i język napisów w odtwarzaczu.") {
         ToggleRow(
             "Włączaj napisy automatycznie dla źródeł angielskich", "Przy lektorze i dubbingu napisy nie są włączane",
             AppSettings.autoSubtitles, AppSettings::setAutoSubs, Modifier.focusRequester(s.panelEntry),
         )
-        ChoiceRow("Język napisów", "Szukane automatycznie dla źródeł angielskich", SubLang.entries, AppSettings.subLang, { it.label }, AppSettings::setSubLanguage, stacked = s.compact)
-        ChoiceRow("Rozmiar", null, SubSize.entries, AppSettings.subSize, { it.label }, AppSettings::setSubtitleSize, stacked = s.compact)
-        ChoiceRow("Tło napisów", null, SubBackground.entries, AppSettings.subBackground, { it.label }, AppSettings::setSubtitleBackground, stacked = s.compact)
-        Overline("Podgląd")
+        ChoiceRow("Język napisów", "Szukane automatycznie dla źródeł angielskich", SubLang.entries, AppSettings.subLang, { it.label }, AppSettings::setSubLanguage)
+        ChoiceRow("Rozmiar", null, SubSize.entries, AppSettings.subSize, { it.label }, AppSettings::setSubtitleSize)
+        ChoiceRow("Tło napisów", null, SubBackground.entries, AppSettings.subBackground, { it.label }, AppSettings::setSubtitleBackground)
         SubtitlePreview(AppSettings.subSize, AppSettings.subBackground)
     }
 }
 
-/** A dark "frame" with a sample line in the chosen size and background (roughly as it looks over a film). */
+/** A dark "frame" (same radius and border as the rows) with a sample line in the chosen size and background. */
 @Composable
 private fun SubtitlePreview(size: SubSize, background: SubBackground) {
-    val shape = SCardShape
     Box(
         Modifier.fillMaxWidth().height(D.previewHeight)
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF2A211B), Color(0xFF0B0908))), shape)
-            .border(1.dp, Ink.Border, shape),
+            .background(Brush.verticalGradient(listOf(Color(0xFF2A211B), Color(0xFF0B0908))), KitShape)
+            .border(1.dp, Ink.Border, KitShape),
         contentAlignment = Alignment.BottomCenter,
     ) {
         val fontSize = D.previewText[size.ordinal]
-        val shadow = if (background == SubBackground.NONE) androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 4f) else null
+        val shadow = if (background == SubBackground.NONE) Shadow(Color.Black, blurRadius = 4f) else null
         Text(
             "Przykładowy napis do podglądu",
             style = Typo.Body.copy(fontSize = fontSize, lineHeight = fontSize * 1.3f, color = Color.White, shadow = shadow),
@@ -397,17 +319,21 @@ private fun SubtitlePreview(size: SubSize, background: SubBackground) {
     }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Odtwarzacz
+// ---------------------------------------------------------------------------------------------------------------
+
 @Composable
 private fun PlayerPanel(s: SettingsState) {
-    PanelBody(SettingsCategory.PLAYER, "Dźwięk i odtwarzanie kolejnych odcinków.", s) {
+    PanelBody(SettingsCategory.PLAYER, "Dźwięk i odtwarzanie kolejnych odcinków.") {
         ChoiceRow(
             "Język dźwięku w plikach MULTi",
             "Dotyczy plików z kilkoma ścieżkami dźwięku (np. z TorBox lub xt7). Źródła z lektorem lub dubbingiem zostają bez zmian",
             AudioPref.entries, AppSettings.audioPref, { it.label }, AppSettings::setAudio,
-            stacked = s.compact, firstModifier = Modifier.focusRequester(s.panelEntry),
+            firstModifier = Modifier.focusRequester(s.panelEntry),
         )
         ToggleRow("Następny odcinek automatycznie", "Po odcinku serialu następny włącza się sam po odliczaniu", AppSettings.autoNextEpisode, AppSettings::setAutoNext)
-        NoteBox(noteText(if (s.compact) "W trakcie filmu dźwięk i napisy zmienisz w panelu Dźwięk w odtwarzaczu" to false else "W trakcie filmu dźwięk i napisy zmienisz klawiszem ▼, w panelu Dźwięk" to false))
+        ParagraphText(if (LocalMobile.current) "W trakcie filmu dźwięk i napisy zmienisz w panelu Dźwięk w odtwarzaczu" else "W trakcie filmu dźwięk i napisy zmienisz klawiszem ▼, w panelu Dźwięk")
     }
 }
 
@@ -417,62 +343,29 @@ private fun PlayerPanel(s: SettingsState) {
 
 @Composable
 private fun AppPanel(s: SettingsState) {
-    PanelBody(SettingsCategory.APP, "Wersja, aktualizacje i pomoc.", s, pinLast = true) {
-        PanelCard {
-            val status = when {
-                Updater.checking -> "Sprawdzam…"
-                Updater.ui != null -> "Dostępna jest nowsza wersja"
-                else -> s.appNote
+    val mode = rememberLinkMode()
+    PanelBody(
+        SettingsCategory.APP, "Wersja, aktualizacje i pomoc.",
+        bottom = {
+            TileRow { m ->
+                LinkOrQr(Links.DISCORD, "Napisz na Discordzie", m, title = "Coś nie działa?", caption = if (mode == LinkMode.QR) "Napisz na Discordzie" else "Napisz do nas na Discordzie.", mode = mode)
+                LinkOrQr(Links.PRIVACY, "Polityka prywatności", m, title = "Polityka prywatności", caption = if (mode == LinkMode.QR) null else "Polityka prywatności jest na stronie $SITE.", mode = mode)
             }
-            val texts = @Composable {
-                Text("Cineo ${BuildConfig.VERSION_NAME}", style = Typo.Headline.copy(fontSize = D.linkTitle, lineHeight = D.linkTitle * 1.3f))
-                if (status != null) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StatusDot(if (status.startsWith("Masz najnowszą")) StatusOk else Ink.Accent)
-                    Spacer(Modifier.width(8.dp))
-                    Text(status, style = Typo.Caption.copy(fontSize = D.caption))
-                }
-            }
-            val button = @Composable { SButton("Sprawdź aktualizacje", s.onCheckUpdate, Modifier.focusRequester(s.panelEntry), enabled = !Updater.checking) }
-            // TV: the button sits at the bottom of the panel; phone: here, as before
-            if (s.compact) { texts(); Spacer(Modifier.height(12.dp)); button() } else texts()
+            ActionBar(s, Action(if (Updater.checking) "Sprawdzam…" else "Sprawdź aktualizacje", s.onCheckUpdate, enabled = !Updater.checking, entry = true))
+        },
+    ) {
+        // status only when known (after a check, or an update on offer); otherwise just the version
+        val status = when {
+            Updater.ui != null -> "Dostępna jest nowsza wersja"
+            else -> s.appNote
         }
-        Overline("Dostawcy z uwagami")
+        SettingRow("Cineo ${BuildConfig.VERSION_NAME}") {
+            if (status != null) StatusValue(status, if (status.startsWith("Masz najnowszą")) StatusOk else Ink.Accent)
+        }
+        SectionLabel("Dostawcy z uwagami")
         val notes = AppSettings.providerNotes
-        if (notes.isEmpty()) PanelCard { Text("Brak uwag", style = Typo.Caption.copy(fontSize = D.rowText)) }
-        else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            notes.entries.sortedBy { it.key }.forEach { (name, note) ->
-                Row(
-                    Modifier.fillMaxWidth().background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = D.rowPadH, vertical = D.rowPadV * 1.3f),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    StatusDot(Color(0xFFF0A63A))
-                    Spacer(Modifier.width(12.dp))
-                    Text(noteText(name to true, " $note" to false), style = Typo.Body.copy(fontSize = D.body, lineHeight = D.body * 1.3f, color = Ink.TextSecondary))
-                }
-            }
-        }
-        Text("Lista tworzy się sama na podstawie odpowiedzi dostawców. To nie są błędy aplikacji.", style = Typo.Caption.copy(fontSize = D.caption))
-        val mode = rememberLinkMode()
-        // TV: help and privacy side by side, so the panel fits the screen without scrolling
-        Cells(s.compact) { m ->
-            PanelCard(m) {
-                LinkOrQr(
-                    Links.DISCORD, "Napisz na Discordzie",
-                    title = "Coś nie działa?",
-                    caption = if (mode == LinkMode.QR) "Napisz na Discordzie" else "Napisz do nas na Discordzie.",
-                    mode = mode,
-                )
-            }
-            PanelCard(m) {
-                LinkOrQr(
-                    Links.PRIVACY, "Polityka prywatności",
-                    title = "Polityka prywatności",
-                    caption = if (mode == LinkMode.QR) null else "Polityka prywatności jest na stronie $SITE.", // TV: just the address
-                    mode = mode,
-                )
-            }
-        }
-        if (!s.compact) SButton("Sprawdź aktualizacje", s.onCheckUpdate, Modifier.focusRequester(s.panelEntry), enabled = !Updater.checking)
+        if (notes.isEmpty()) SettingRow("Brak uwag")
+        else notes.entries.sortedBy { it.key }.forEach { (name, note) -> SettingRow(name, note) }
     }
 }
 
@@ -481,27 +374,21 @@ private fun AppPanel(s: SettingsState) {
 // ---------------------------------------------------------------------------------------------------------------
 
 @Composable
-private fun SupportPanel(s: SettingsState) {
+private fun SupportPanel() {
     val mode = rememberLinkMode()
-    PanelBody(SettingsCategory.SUPPORT, "Cineo jest aplikacją open-source.", s) {
-        Text(
-            "Wkładamy w Cineo dużo pracy i dokładamy do niej z własnego portfela. Jeśli chcesz pomóc w rozwoju, możesz nas wesprzeć.",
-            style = Typo.Body.copy(fontSize = D.body, lineHeight = D.body * 1.3f),
-        )
-        NoteBox(noteText("Osoby, które nas wspierają, dostają " to false, "specjalną rangę na naszym Discordzie" to true, "." to false), icon = SIcon.Heart)
-        Cells(s.compact) { m ->
-            PanelCard(m) {
-                LinkOrQr(
-                    Links.SUPPORT, "Wesprzyj",
-                    title = "Wesprzyj",
-                    caption = if (mode == LinkMode.QR) "Zeskanuj kod telefonem i wybierz kwotę." else "Wybierz kwotę na stronie wsparcia.",
-                    qrSize = D.qrSupport, mode = mode,
-                )
-            }
-            PanelCard(m) {
-                LinkOrQr(Links.DISCORD, "Dołącz na Discorda", title = "Dołącz na Discorda", qrSize = D.qrSupport, mode = mode)
-            }
+    PanelBody(
+        SettingsCategory.SUPPORT, "Cineo jest aplikacją open-source.",
+        bottom = { ParagraphText("Wsparcie jest w pełni dobrowolne. Aplikacja działa tak samo dla każdego.") },
+    ) {
+        ParagraphText("Wkładamy w Cineo dużo pracy i dokładamy do niej z własnego portfela. Jeśli chcesz pomóc w rozwoju, możesz nas wesprzeć.", strong = true)
+        SettingRow("Osoby, które nas wspierają, dostają specjalną rangę na naszym Discordzie.") { SIconView(SIcon.Heart, Ink.Accent, D.icon) }
+        TileRow { m ->
+            LinkOrQr(
+                Links.SUPPORT, "Wesprzyj", m, title = "Wesprzyj",
+                caption = if (mode == LinkMode.QR) "Zeskanuj kod telefonem i wybierz kwotę." else "Wybierz kwotę na stronie wsparcia.",
+                qrSize = D.qrSupport, mode = mode,
+            )
+            LinkOrQr(Links.DISCORD, "Dołącz na Discorda", m, title = "Dołącz na Discorda", qrSize = D.qrSupport, mode = mode)
         }
-        Text("Wsparcie jest w pełni dobrowolne. Aplikacja działa tak samo dla każdego.", style = Typo.Caption.copy(fontSize = D.caption))
     }
 }
