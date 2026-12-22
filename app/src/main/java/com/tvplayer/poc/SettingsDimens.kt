@@ -20,7 +20,6 @@ class SettingsDimens(private val k: Float, val tv: Boolean) {
     val screenEnd = d(28f, 16f)
     val title = s(24f, 26f)
     val subtitle = s(12f, 13f)
-    val hints = s(10.5f, 12f)
     val columnGap = d(14f, 16f)
 
     // category list

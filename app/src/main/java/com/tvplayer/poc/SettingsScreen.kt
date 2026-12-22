@@ -328,17 +328,6 @@ private fun SettingsTv(
                 }
             }
         }
-        HintsBar()
-    }
-}
-
-@Composable
-private fun HintsBar() {
-    val d = LocalSettingsDimens.current
-    Row(Modifier.padding(top = d.gap * 0.75f), horizontalArrangement = Arrangement.spacedBy(d.columnGap * 1.4f)) {
-        listOf("▲ ▼  wybór kategorii", "▶  przejdź do ustawień", "◀  wróć do listy", "OK  zatwierdź").forEach {
-            Text(it, style = Typo.Caption.copy(fontSize = d.hints, lineHeight = d.hints * 1.3f, color = Ink.TextTertiary), maxLines = 1)
-        }
     }
 }
 
