@@ -14,6 +14,7 @@ object Ink {
     val Base = Color(0xFF14110F)
     val Surface = Color(0xFF1C1815)
     val SurfaceHigh = Color(0xFF26211D)
+    val Row = Color(0xFF221C17)          // rows / cards inside a panel
     val Border = Color(0xFF2E2823)        // 1px, ~12% white
     val BorderStrong = Color(0xFF3A332C)  // ~20% white
     val Scrim = Color(0xCC0C0A08)

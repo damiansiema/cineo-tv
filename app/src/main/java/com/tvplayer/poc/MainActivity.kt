@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
         MyList.init(applicationContext.filesDir)
         Taste.init(applicationContext.filesDir)
         Prefs.init(applicationContext)
+        AppSettings.init(applicationContext)
         Tmdb.initLogoCache(applicationContext)
         Omdb.init(applicationContext)
         TorBox.init(applicationContext)
