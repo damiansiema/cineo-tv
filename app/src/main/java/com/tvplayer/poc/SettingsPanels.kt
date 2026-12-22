@@ -98,8 +98,13 @@ private fun AccountPanel(s: SettingsState) {
                 }
             }
             Cells(s.compact) { m ->
-                StepCard("1", "Wybierz „Zaloguj”, pokażemy kod", m)
-                StepCard("2", "Wpisz go na $SITE/link lub zeskanuj kod telefonem", m)
+                if (s.compact) { // phone / tablet: the login page opens in the browser, no code to type
+                    StepCard("1", "Wybierz „Zaloguj”, otworzy się strona logowania", m)
+                    StepCard("2", "Zaloguj się na $SITE i zatwierdź to urządzenie", m)
+                } else {
+                    StepCard("1", "Wybierz „Zaloguj”, pokażemy kod", m)
+                    StepCard("2", "Wpisz go na $SITE/link lub zeskanuj kod telefonem", m)
+                }
                 StepCard("3", "Gotowe", m)
             }
             Spacer(Modifier.height(4.dp))
@@ -160,7 +165,7 @@ private fun SyncLine(syncing: Boolean, now: Long) {
 
 @Composable
 private fun StepCard(number: String, text: String, modifier: Modifier) {
-    Column(modifier.heightIn(min = 92.dp).background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(14.dp)) {
+    Column(modifier.heightIn(min = if (LocalMobile.current) 0.dp else 92.dp).background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(14.dp)) {
         Text(number, style = Typo.Title.copy(fontSize = 22.sp, lineHeight = 26.sp, color = Ink.Accent))
         Text(text, style = Typo.Body.copy(fontSize = 14.sp, lineHeight = 19.sp))
     }
@@ -185,10 +190,10 @@ private fun ProvidersPanel(s: SettingsState) {
     PanelBody(SettingsCategory.PROVIDERS, if (rows == null) "Ładowanie…" else "$count " + (if (count == 1) "wykryte źródło" else "wykrytych źródeł") + " filmów i seriali.", s) {
         var entryUsed = false
         if (!s.signedIn) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SButton("Zainstaluj domyślne repozytorium", s.onInstallDefault, Modifier.focusRequester(s.panelEntry), enabled = !s.busy)
-                SButton("Aktualizuj dostawców", s.onUpdateProviders, enabled = !s.busy)
-            }
+            val install = @Composable { SButton("Zainstaluj domyślne repozytorium", s.onInstallDefault, Modifier.focusRequester(s.panelEntry), enabled = !s.busy) }
+            val update = @Composable { SButton("Aktualizuj dostawców", s.onUpdateProviders, enabled = !s.busy) }
+            if (s.compact) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { install(); update() }
+            else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { install(); update() }
             entryUsed = true
             s.repoNote?.let { (isErr, msg) -> Text(msg, style = Typo.Caption.copy(fontSize = 12.5.sp), color = if (isErr) Ink.Danger else StatusOk, maxLines = 3, overflow = TextOverflow.Ellipsis) }
         }
