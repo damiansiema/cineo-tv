@@ -196,7 +196,7 @@ object CineoAccount {
         val ids = linkedMapOf<String, String>()
         for (p in list.providers) pluginFileName(p.url)?.let { ids[it] = p.id }
         for (o in list.own) if (o.kind == "file" && o.filename != null) ids[o.filename] = o.id
-        val v = AccountView(ids, list.disabled, list.email)
+        val v = AccountView(ids, list.disabled, list.email, tb7Offered = list.providers.any { it.id == TB7_PLUGIN_ID })
         view = v
         runCatching { paths.accountViewFile.writeTextAtomic(v.toJson()) }
     }

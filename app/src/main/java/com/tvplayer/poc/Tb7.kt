@@ -86,7 +86,7 @@ class Tb7Store(private val vault: SecretVault) {
     }
 }
 
-/** Receiving the login the user sent from the website (`GET /api/app/tb7/handoff`, deleted by the server on delivery). */
+/** Receiving the login the user sent from the website (`GET /api/app/tb7/handoff`; the server keeps it 10 minutes for all devices). */
 object Tb7Handoff {
     /** Tells the server this app understands xt7.pl; without it the server answers 426 for xt7 data and keeps it. */
     const val DOMAINS_HEADER = "X-Cineo-Tb7-Domains"
@@ -99,6 +99,9 @@ object Tb7Handoff {
             204 -> HandoffOutcome.Empty
             200 -> {
                 val c = parse(body) ?: return HandoffOutcome.SaveFailed
+                // the server keeps the data 10 minutes for every device, so the same login arrives again on each sync in that
+                // window: nothing new (no re-save, no second login attempt, a "rejected" mark and a typed-in login stay)
+                if (sameTb7Login(store.load(), c)) return HandoffOutcome.Empty
                 if (store.saveHandoff(c.login, c.password, c.domain)) HandoffOutcome.Saved else HandoffOutcome.SaveFailed
             }
             426 -> HandoffOutcome.AppTooOld
@@ -225,3 +228,13 @@ internal fun bulkTakes(id: String, installed: Boolean, configured: Boolean) = id
 
 /** The plugin file is here but there is no login: remove it from the list (the saved login, if any, is not touched). */
 internal fun tb7ShouldRemove(installed: Boolean, configured: Boolean) = installed && !tb7Allowed(configured)
+
+/** The login received again is the one already stored (domain compared after the same whitelist). */
+internal fun sameTb7Login(stored: Tb7Credentials?, received: Tb7Credentials): Boolean =
+    stored != null && stored == received.copy(domain = sanitizeTb7Domain(received.domain))
+
+/**
+ * Settings → Dostawcy hint: the account has received a tb7 / xt7 login (the sync offers the tb7 plugin) but there is
+ * none on this device (e.g. after a logout, or a device that synced after the 10 minutes).
+ */
+internal fun showTb7Hint(signedIn: Boolean, offeredBySync: Boolean, configured: Boolean) = signedIn && offeredBySync && !configured

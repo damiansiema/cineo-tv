@@ -52,6 +52,28 @@ class Tb7Test {
 
     private fun bodyWith(domain: String?) = JSONObject().put("ok", true).put("login", login).put("password", pass).apply { if (domain != null) put("domain", domain) }.toString()
 
+    @Test fun secondReceiptOfSameLoginChangesNothing() {
+        // the server keeps the data 10 minutes for every device: the same login comes again on the next sync
+        val v = FakeVault()
+        assertEquals(HandoffOutcome.Saved, receive(v) { 200 to bodyWith("xt7.pl") })
+        Tb7Store(v).markRejected(true)                       // tb7 refused it once
+        assertEquals(HandoffOutcome.Empty, receive(v) { 200 to bodyWith("xt7.pl") })
+        assertEquals("1", v.map[Tb7Store.REJECTED])          // no new login attempt is triggered: the mark stays
+        assertEquals("xt7.pl", Tb7Store(v).load()!!.domain)
+        // a different login (or domain) is new: saved, mark cleared
+        assertEquals(HandoffOutcome.Saved, receive(v) { 200 to bodyWith("tb7.pl") })
+        assertEquals(null, v.map[Tb7Store.REJECTED])
+    }
+
+    @Test fun tb7HintOnlyWhenOfferedAndMissing() {
+        assertEquals(true, showTb7Hint(signedIn = true, offeredBySync = true, configured = false))
+        assertEquals(false, showTb7Hint(signedIn = true, offeredBySync = true, configured = true))   // login here: no hint
+        assertEquals(false, showTb7Hint(signedIn = true, offeredBySync = false, configured = false)) // account never received one
+        assertEquals(false, showTb7Hint(signedIn = false, offeredBySync = true, configured = false)) // signed out
+        assertEquals(true, AccountView.fromJson(AccountView(tb7Offered = true).toJson()).tb7Offered)
+        assertEquals(false, AccountView.fromJson("""{"ids":{}}""").tb7Offered)                     // older saved file
+    }
+
     @Test fun requestCarriesDomainsHeader() {
         var seen: Request? = null
         receive(FakeVault()) { req -> seen = req; 204 to "" }

@@ -163,6 +163,9 @@ private fun ProvidersPanel(s: SettingsState) {
         SettingsCategory.PROVIDERS, text,
         bottom = {
             s.repoNote?.let { (isErr, msg) -> ParagraphText(msg, color = if (isErr) Ink.Danger else null) }
+            if (showTb7Hint(s.signedIn, CineoAccount.view.tb7Offered, Tb7.configured())) ParagraphText(
+                "Dane tb7/xt7 nie są zapisane na tym urządzeniu. Wyślij je ponownie na $SITE w zakładce tb7 / xt7, a potem naciśnij Synchronizuj teraz w Konto Cineo.",
+            )
             // as before: the repository buttons only without an account (signed in, the account decides)
             if (!s.signedIn) ActionBar(
                 s,
