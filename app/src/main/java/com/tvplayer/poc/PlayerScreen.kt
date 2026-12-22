@@ -152,9 +152,10 @@ fun PlayerScreen(
     onOpenTitle: ((Movie) -> Unit)? = null,
 ) {
     // English source without provider subtitles: look up Polish ones first (<= 4 s, silent on failure)
-    val wantAuto = source.subtitles.isEmpty() && isEnglishSource(source.language)
+    // (only for sources labelled English, and only with Settings → Napisy → automatic subtitles on; language from Settings)
+    val wantAuto = source.subtitles.isEmpty() && wantAutoSubtitles(source.language, AppSettings.autoSubtitles)
     val auto by produceState<List<SubtitleTrack>?>(if (wantAuto) null else emptyList(), source) {
-        if (wantAuto) value = SubtitleFetcher.polishFor(info)
+        if (wantAuto) value = SubtitleFetcher.subtitlesFor(info, AppSettings.subLang)
     }
     val ready = auto
     if (ready == null) {
@@ -187,7 +188,7 @@ private fun PlayerContent(
         }
         // Polish subtitles (external .vtt or from the HLS manifest) are switched on automatically when present
         val trackSelector = DefaultTrackSelector(context).apply {
-            setParameters(buildUponParameters().preferPolish())
+            setParameters(buildUponParameters().languagePrefs(source.language, AppSettings.autoSubtitles, AppSettings.subLang, AppSettings.audioPref))
         }
         ExoPlayer.Builder(context)
             .setTrackSelector(trackSelector)
@@ -375,8 +376,10 @@ private fun PlayerContent(
     val endCard = isMovie && error == null &&
         NextEpisodeRules.showCard(endSequel != null || endSimilar.isNotEmpty(), endCancelled, error != null, remaining, ended, END_CARD_BEFORE_END_MS)
     val nextCard = NextEpisodeRules.showCard(nextEpisode != null, nextCancelled, error != null, remaining, ended, NEXT_CARD_BEFORE_END_MS)
+    val autoNext = remember(player) { AppSettings.autoNextEpisode }
     LaunchedEffect(nextCard) {
         if (!nextCard) { countdown = NEXT_COUNTDOWN_S; return@LaunchedEffect }
+        if (!autoNext) return@LaunchedEffect // Settings → "Następny odcinek automatycznie" off: the card waits for a button
         while (countdown > 0) { delay(1000); countdown-- }
         nextEpisode?.let { (s, e) -> onNextEpisode?.invoke(s, e) }
     }
@@ -502,7 +505,7 @@ private fun PlayerContent(
                     keepScreenOn = true
                 }
             },
-            update = { it.player = player },
+            update = { it.player = player; it.applySubtitleStyle(AppSettings.subSize, AppSettings.subBackground) },
             onRelease = { it.player = null },
         )
         if (touch) {
@@ -585,7 +588,7 @@ private fun PlayerContent(
             nextEpisode?.let { (ns, ne) ->
                 NextEpisodeCard(
                     show = info!!.movie, season = ns, episode = ne, details = nextDetails,
-                    countdown = countdown, totalSeconds = NEXT_COUNTDOWN_S, focus = nextFocus,
+                    countdown = countdown, totalSeconds = NEXT_COUNTDOWN_S, focus = nextFocus, auto = autoNext,
                     onPlay = { onNextEpisode?.invoke(ns, ne) },
                     onCancel = { nextCancelled = true },
                 )

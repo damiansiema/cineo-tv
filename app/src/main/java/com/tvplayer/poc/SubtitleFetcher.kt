@@ -29,17 +29,20 @@ internal fun subtitleMime(url: String): String {
 }
 
 /** Parses the Stremio/OpenSubtitles v3 answer: keeps `pol`/`pl` entries, unique URLs, at most [MAX_AUTO_SUBTITLES]. Never throws. */
-internal fun parsePolishSubtitles(json: String): List<SubtitleTrack> = try {
+internal fun parsePolishSubtitles(json: String): List<SubtitleTrack> = parseSubtitles(json, SubLang.PL)
+
+/** The same for any [lang]: keeps entries in that language ("pol"/"pl" or "eng"/"en"). Never throws. */
+internal fun parseSubtitles(json: String, lang: SubLang): List<SubtitleTrack> = try {
     val arr = JSONObject(json).optJSONArray("subtitles")
     val urls = LinkedHashSet<String>()
     if (arr != null) for (i in 0 until arr.length()) {
         val o = arr.optJSONObject(i) ?: continue
-        val lang = o.optString("lang").trim().lowercase()
+        val l = o.optString("lang").trim().lowercase()
         val url = o.optString("url").trim()
-        if ((lang == "pol" || lang == "pl") && (url.startsWith("http://") || url.startsWith("https://"))) urls.add(url)
+        if (l in lang.codes.take(2) && (url.startsWith("http://") || url.startsWith("https://"))) urls.add(url)
         if (urls.size >= MAX_AUTO_SUBTITLES) break
     }
-    urls.mapIndexed { i, u -> SubtitleTrack(u, "pl", "Polski #${i + 1}") }
+    urls.mapIndexed { i, u -> SubtitleTrack(u, lang.codes.first(), "${lang.label} #${i + 1}") }
 } catch (e: Exception) {
     emptyList()
 }
@@ -57,8 +60,8 @@ object SubtitleFetcher {
         Net.client.newBuilder().callTimeout(4, TimeUnit.SECONDS).build()
     }
 
-    /** Polish subtitles for an English source; empty on any problem (no imdb id, offline, timeout, bad JSON). */
-    suspend fun polishFor(info: PlaybackInfo?): List<SubtitleTrack> = withContext(Dispatchers.IO) {
+    /** Subtitles in [lang] for an English source; empty on any problem (no imdb id, offline, timeout, bad JSON). */
+    suspend fun subtitlesFor(info: PlaybackInfo?, lang: SubLang): List<SubtitleTrack> = withContext(Dispatchers.IO) {
         try {
             val movie = info?.movie ?: return@withContext emptyList()
             val imdb = movie.imdbId.ifBlank {
@@ -66,8 +69,8 @@ object SubtitleFetcher {
             }
             val url = subtitlesUrl(imdb, movie.isTv, info.season, info.episode) ?: return@withContext emptyList()
             client.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                if (!r.isSuccessful) emptyList() else parsePolishSubtitles(r.body.string())
-            }.also { Log.d(PythonBridge.TAG, "SubtitleFetcher: ${it.size} Polish subtitle(s) for $url") }
+                if (!r.isSuccessful) emptyList() else parseSubtitles(r.body.string(), lang)
+            }.also { Log.d(PythonBridge.TAG, "SubtitleFetcher: ${it.size} subtitle(s) (${lang.name}) for $url") }
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {

@@ -300,12 +300,53 @@ private fun ThemesPanel(s: SettingsState) {
 
 @Composable
 private fun SubtitlesPanel(s: SettingsState) {
-    PanelBody(SettingsCategory.SUBTITLES, "Wygląd i język napisów w odtwarzaczu.", s) {}
+    PanelBody(SettingsCategory.SUBTITLES, "Wygląd i język napisów w odtwarzaczu.", s) {
+        ToggleRow(
+            "Włączaj napisy automatycznie dla źródeł angielskich", "Przy lektorze i dubbingu napisy nie są włączane",
+            AppSettings.autoSubtitles, AppSettings::setAutoSubs, Modifier.focusRequester(s.panelEntry),
+        )
+        ChoiceRow("Język napisów", "Szukane automatycznie dla źródeł angielskich", SubLang.entries, AppSettings.subLang, { it.label }, AppSettings::setSubLanguage, stacked = s.compact)
+        ChoiceRow("Rozmiar", null, SubSize.entries, AppSettings.subSize, { it.label }, AppSettings::setSubtitleSize, stacked = s.compact)
+        ChoiceRow("Tło napisów", null, SubBackground.entries, AppSettings.subBackground, { it.label }, AppSettings::setSubtitleBackground, stacked = s.compact)
+        Overline("Podgląd", Modifier.padding(top = 4.dp))
+        SubtitlePreview(AppSettings.subSize, AppSettings.subBackground)
+    }
+}
+
+/** A dark "frame" with a sample line in the chosen size and background (roughly as it looks over a film). */
+@Composable
+private fun SubtitlePreview(size: SubSize, background: SubBackground) {
+    val shape = SCardShape
+    Box(
+        Modifier.fillMaxWidth().height(120.dp)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF2A211B), Color(0xFF0B0908))), shape)
+            .border(1.dp, Ink.Border, shape),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        val fontSize = when (size) { SubSize.SMALL -> 15.sp; SubSize.MEDIUM -> 18.sp; SubSize.LARGE -> 22.sp }
+        val shadow = if (background == SubBackground.NONE) androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 4f) else null
+        Text(
+            "Przykładowy napis do podglądu",
+            style = Typo.Body.copy(fontSize = fontSize, lineHeight = fontSize * 1.3f, color = Color.White, shadow = shadow),
+            modifier = Modifier.padding(bottom = 14.dp)
+                .background(Color.Black.copy(alpha = background.alpha), RoundedCornerShape(4.dp))
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+        )
+    }
 }
 
 @Composable
 private fun PlayerPanel(s: SettingsState) {
-    PanelBody(SettingsCategory.PLAYER, "Dźwięk i odtwarzanie kolejnych odcinków.", s) {}
+    PanelBody(SettingsCategory.PLAYER, "Dźwięk i odtwarzanie kolejnych odcinków.", s) {
+        ChoiceRow(
+            "Język dźwięku w plikach MULTi",
+            "Dotyczy plików z kilkoma ścieżkami dźwięku (np. z TorBox lub xt7). Źródła z lektorem lub dubbingiem zostają bez zmian",
+            AudioPref.entries, AppSettings.audioPref, { it.label }, AppSettings::setAudio,
+            stacked = s.compact, firstModifier = Modifier.focusRequester(s.panelEntry),
+        )
+        ToggleRow("Następny odcinek automatycznie", "Po odcinku serialu następny włącza się sam po odliczaniu", AppSettings.autoNextEpisode, AppSettings::setAutoNext)
+        NoteBox(noteText(if (s.compact) "W trakcie filmu dźwięk i napisy zmienisz w panelu Dźwięk w odtwarzaczu" to false else "W trakcie filmu dźwięk i napisy zmienisz klawiszem ▼, w panelu Dźwięk" to false))
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

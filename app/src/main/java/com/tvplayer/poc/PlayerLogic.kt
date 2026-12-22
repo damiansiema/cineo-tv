@@ -96,10 +96,32 @@ enum class AspectMode(val label: String) {
     }
 }
 
-/** Polish is preferred for both subtitles and audio. A manual pick in the audio panel is an override and still wins; a file without Polish audio plays as before. */
-internal val POLISH_LANGUAGES = arrayOf("pl", "pol", "polish")
-internal fun <B : androidx.media3.common.TrackSelectionParameters.Builder> B.preferPolish(): B {
-    setPreferredTextLanguages(*POLISH_LANGUAGES)
-    setPreferredAudioLanguages(*POLISH_LANGUAGES)
+/** Polish language codes for the track selector. */
+internal val POLISH_LANGUAGES = SubLang.PL.codes
+
+/**
+ * Track languages from Settings: subtitles switch on by themselves only per [preferredTextLanguages] (English sources, setting on),
+ * Polish audio is preferred only per [preferPolishAudio] (multi-language files, setting "Polski"). A manual pick in the audio /
+ * subtitles panel is an override and still wins; a file without the preferred track plays as before.
+ */
+internal fun <B : androidx.media3.common.TrackSelectionParameters.Builder> B.languagePrefs(
+    language: String,
+    autoSubtitles: Boolean,
+    subLang: SubLang,
+    audio: AudioPref,
+): B {
+    setPreferredTextLanguages(*preferredTextLanguages(language, autoSubtitles, subLang))
+    if (preferPolishAudio(language, audio)) setPreferredAudioLanguages(*POLISH_LANGUAGES) else setPreferredAudioLanguages()
     return this
+}
+
+/** Subtitle size and background from Settings → Napisy (white text; without a background it gets an outline to stay readable). */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal fun androidx.media3.ui.PlayerView.applySubtitleStyle(size: SubSize, background: SubBackground) {
+    val view = subtitleView ?: return
+    view.setApplyEmbeddedFontSizes(false)
+    view.setFractionalTextSize(size.fraction)
+    val bg = android.graphics.Color.argb((background.alpha * 255).toInt(), 0, 0, 0)
+    val edge = if (background == SubBackground.NONE) androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE else androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_NONE
+    view.setStyle(androidx.media3.ui.CaptionStyleCompat(android.graphics.Color.WHITE, bg, android.graphics.Color.TRANSPARENT, edge, android.graphics.Color.BLACK, null))
 }
