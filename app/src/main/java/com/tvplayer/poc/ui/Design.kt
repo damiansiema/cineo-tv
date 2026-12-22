@@ -33,7 +33,7 @@ enum class AppTheme(val label: String, val caption: String, val palette: Palette
     CLASSIC("Klasyczny", "Chłodny ciemny", Palette(
         Color(0xFF10131A), Color(0xFF1A1F29), Color(0xFF242B38), Color(0xFF1E2430), Color(0xFF2A3241), Color(0xFF364052), Color(0xFF0B0D12), Color(0xCC080A0E),
     )),
-    OLED("Czarny OLED", "Najgłębszy czarny, oszczędza oczy w nocy", Palette(
+    OLED("Czarny OLED", "Najgłębszy czarny", Palette(
         Color(0xFF000000), Color(0xFF121212), Color(0xFF1B1B1B), Color(0xFF161616), Color(0xFF262626), Color(0xFF333333), Color(0xFF000000), Color(0xCC000000),
     )),
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -266,11 +267,15 @@ private fun SettingsTv(
         Text("Ustawienia", style = Typo.Title.copy(fontSize = d.title, lineHeight = d.title * 1.15f))
         Text(subtitle, style = Typo.BodySecondary.copy(fontSize = d.subtitle, lineHeight = d.subtitle * 1.3f))
         Row(Modifier.padding(top = d.gap).fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(d.columnGap)) {
-            Column(
-                // sized so all eight tiles fit; scrolls only if a huge font scale makes them taller than the screen
-                Modifier.width(d.listWidth).fillMaxHeight().verticalScroll(rememberScrollState()).padding(3.dp),
-                verticalArrangement = Arrangement.spacedBy(d.tileGap),
-            ) {
+            // the eight tiles share the list's height, so the list ends level with the panel; if they would get shorter than
+            // the minimum (huge font scale), they keep their size and the list scrolls instead
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(d.listWidth).fillMaxHeight()) {
+                val n = SettingsCategory.entries.size
+                val fits = maxHeight >= d.tileMin * n + d.tileGap * (n - 1) + 6.dp
+                Column(
+                    Modifier.fillMaxSize().let { if (fits) it else it.verticalScroll(rememberScrollState()) }.padding(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(d.tileGap),
+                ) {
                 SettingsCategory.entries.forEach { c ->
                     val isSel = c == selected
                     CategoryTile(
@@ -279,7 +284,8 @@ private fun SettingsTv(
                         selected = isSel && panelFocused,
                         onClick = { runCatching { s.panelEntry.requestFocus() } },
                         onFocus = { if (it) onSelected(c) },
-                        modifier = Modifier
+                        fill = fits,
+                        modifier = (if (fits) Modifier.weight(1f).heightIn(min = d.tileMin, max = d.tileMax) else Modifier.height(d.tileHeight))
                             .focusRequester(tileReq.getValue(c))
                             .let { if (isSel) it.focusRequester(entry) else it }
                             // while the panel has focus only the selected tile can take it back (◀ lands on it, not on a neighbour)
@@ -289,6 +295,7 @@ private fun SettingsTv(
                             },
                     )
                 }
+                }
             }
             val panelShape = RoundedCornerShape(18.dp)
             Box(
@@ -296,6 +303,8 @@ private fun SettingsTv(
                     .background(Ink.Surface, panelShape).border(1.dp, Ink.Border, panelShape)
                     .onFocusChanged { panelFocused = it.hasFocus },
             ) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                val panelHeight = maxHeight - d.panelPadV * 2
                 key(selected) {
                     // a panel taller than the screen (many providers) scrolls inside itself: focus moves bring rows into view, and
                     // ▼ / ▲ with no more controls below / above scroll the rest of the text into view
@@ -313,8 +322,9 @@ private fun SettingsTv(
                             }
                             .verticalScroll(scroll).padding(horizontal = d.panelPadH, vertical = d.panelPadV),
                     ) {
-                        CategoryPanel(selected, s)
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPanelHeight provides panelHeight) { CategoryPanel(selected, s) }
                     }
+                }
                 }
             }
         }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -156,13 +157,15 @@ internal fun CategoryTile(
     onClick: () -> Unit,
     onFocus: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** TV: the height comes from [modifier] (the tiles share the list's height). */
+    fill: Boolean = false,
 ) {
     val d = LocalSettingsDimens.current
-    Focusable(onClick, modifier.fillMaxWidth().height(d.tileHeight), radius = 12.dp, onFocus = onFocus) { focused ->
-        val fill = if (focused || selected) Ink.SurfaceHigh else Ink.Surface
+    Focusable(onClick, modifier.fillMaxWidth().let { if (fill) it else it.height(d.tileHeight) }, radius = 12.dp, onFocus = onFocus) { focused ->
+        val bg = if (focused || selected) Ink.SurfaceHigh else Ink.Surface
         val border = if (selected && !focused) Ink.BorderStrong else Ink.Border
         Row(
-            Modifier.fillMaxWidth().height(d.tileHeight).background(fill, SRowShape).border(1.dp, border, SRowShape).padding(start = d.tileGap * 1.6f, end = d.rowPadH),
+            Modifier.fillMaxWidth().let { if (fill) it.fillMaxHeight() else it.height(d.tileHeight) }.background(bg, SRowShape).border(1.dp, border, SRowShape).padding(start = d.tileGap * 1.6f, end = d.rowPadH),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconSquare(cat.icon(), d.tileIconBox, d.tileIcon)
