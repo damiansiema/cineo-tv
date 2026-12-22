@@ -232,7 +232,7 @@ private fun categorySubtitle(cat: SettingsCategory, s: SettingsState): String = 
     SettingsCategory.ACCOUNT -> if (s.signedIn) "Zalogowano" else "Nie zalogowano"
     SettingsCategory.PROVIDERS -> s.rows?.let { enabledOfTotal(it) } ?: "Ładowanie…"
     SettingsCategory.TORBOX -> if (TorBox.apiKey.isNotBlank()) "Połączony" else "Niepołączony"
-    SettingsCategory.THEMES -> "Kinowy · ciepły"
+    SettingsCategory.THEMES -> com.tvplayer.poc.ui.ThemeState.theme.label
     SettingsCategory.SUBTITLES -> if (AppSettings.autoSubtitles) "Automatycznie dla ENG" else "Bez automatycznych"
     SettingsCategory.PLAYER -> "Dźwięk: " + AppSettings.audioPref.label.lowercase()
     SettingsCategory.APP -> "Wersja ${BuildConfig.VERSION_NAME}"

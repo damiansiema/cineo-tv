@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.tvplayer.poc.ui.AppTheme
+import com.tvplayer.poc.ui.ThemeState
 import org.json.JSONObject
 
 /** Settings from the Settings screen (SharedPreferences "cineo_settings", observable Compose state). */
@@ -40,6 +42,7 @@ object AppSettings {
         subBackground = enumOr(p.getString("sub_bg", null), SubBackground.SEMI)
         audioPref = enumOr(p.getString("audio_pref", null), AudioPref.POLISH)
         autoNextEpisode = p.getBoolean("auto_next", true)
+        ThemeState.theme = enumOr(p.getString("theme", null), AppTheme.CINEMA)
         providerNotes = runCatching {
             val o = JSONObject(p.getString("provider_notes", null) ?: "{}")
             o.keys().asSequence().associateWith { o.getString(it) }
@@ -62,6 +65,7 @@ object AppSettings {
     fun setSubtitleBackground(v: SubBackground) { subBackground = v; put("sub_bg", v.name) }
     fun setAudio(v: AudioPref) { audioPref = v; put("audio_pref", v.name) }
     fun setAutoNext(on: Boolean) { autoNextEpisode = on; put("auto_next", on) }
+    fun setTheme(t: AppTheme) { ThemeState.theme = t; put("theme", t.name) }
 
     /** After a search: remember which providers reported a problem (see [mergeProviderNotes]). */
     fun noteSearch(result: StreamsResult) {

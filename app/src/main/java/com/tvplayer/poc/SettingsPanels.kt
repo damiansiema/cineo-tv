@@ -34,7 +34,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.tvplayer.poc.ui.AppTheme
 import com.tvplayer.poc.ui.Ink
+import com.tvplayer.poc.ui.ThemeState
 import com.tvplayer.poc.ui.Typo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -293,8 +295,44 @@ private fun StatusCard(ok: Boolean, title: String, text: String, compact: Boolea
 
 @Composable
 private fun ThemesPanel(s: SettingsState) {
-    PanelBody(SettingsCategory.THEMES, "Jak wygląda Cineo na Twoim ekranie.", s) {
-        Text("Kinowy (ciepły ciemny) jest jedynym motywem w tej wersji.", style = Typo.BodySecondary.copy(fontSize = 14.sp))
+    PanelBody(SettingsCategory.THEMES, "Jak wygląda Cineo na Twoim ekranie. Zmiana działa od razu.", s) {
+        Cells(s.compact) { m ->
+            AppTheme.entries.forEachIndexed { i, t ->
+                ThemeCard(t, t == ThemeState.theme, { AppSettings.setTheme(t) }, if (i == 0) m.focusRequester(s.panelEntry) else m)
+            }
+        }
+    }
+}
+
+/** A theme with a small preview of its background and tiles; the active one has an orange frame and a tick. */
+@Composable
+private fun ThemeCard(theme: AppTheme, active: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Focusable(onClick, modifier, radius = 14.dp) {
+        val p = theme.palette
+        Column(
+            Modifier.fillMaxWidth().background(RowFill, SCardShape)
+                .border(if (active) 2.dp else 1.dp, if (active) Ink.Accent else Ink.Border, SCardShape).padding(12.dp),
+        ) {
+            val inner = RoundedCornerShape(10.dp)
+            Column(Modifier.fillMaxWidth().background(p.base, inner).border(1.dp, p.border, inner).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.width(48.dp).height(7.dp).background(p.surfaceHigh, RoundedCornerShape(4.dp)))
+                repeat(2) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(4) { Box(Modifier.weight(1f).height(30.dp).background(p.surfaceHigh, RoundedCornerShape(5.dp))) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(theme.label, style = Typo.Headline.copy(fontSize = 16.sp, lineHeight = 20.sp))
+                    Text(theme.caption, style = Typo.Caption.copy(fontSize = 12.5.sp, lineHeight = 16.sp))
+                }
+                if (active) Box(Modifier.size(22.dp).background(Ink.Accent, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    SIconView(SIcon.Check, Ink.OnAccent, 14.dp)
+                }
+            }
+        }
     }
 }
 

@@ -46,4 +46,14 @@ class SettingsModelTest {
         assertEquals(listOf("ext:x"), hidden.errors.map { it.provider })
         assertEquals(r, withoutTorBox(r, hide = false))
     }
+
+    @Test fun themesSwitchTheBackgroundTokens() {
+        val before = com.tvplayer.poc.ui.ThemeState.theme
+        try {
+            com.tvplayer.poc.ui.ThemeState.theme = com.tvplayer.poc.ui.AppTheme.OLED
+            assertEquals(androidx.compose.ui.graphics.Color(0xFF000000), com.tvplayer.poc.ui.Ink.Base)
+            com.tvplayer.poc.ui.ThemeState.theme = com.tvplayer.poc.ui.AppTheme.CINEMA
+            assertEquals(androidx.compose.ui.graphics.Color(0xFF14110F), com.tvplayer.poc.ui.Ink.Base)
+        } finally { com.tvplayer.poc.ui.ThemeState.theme = before }
+    }
 }
