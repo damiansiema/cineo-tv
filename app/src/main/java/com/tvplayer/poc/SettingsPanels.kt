@@ -203,14 +203,16 @@ private fun TorBoxPanel(s: SettingsState) {
         val fromAccount = remember(TorBox.apiKey) { TorBox.keyFromAccount }
         PanelBody(
             SettingsCategory.TORBOX, header,
-            bottom = { ActionBar(s, Action("Zarządzaj plikami", s.onTorBox)) },
+            bottom = {
+                ParagraphText("Klucz API zmienisz na $SITE w zakładce Konto → TorBox.")
+                ActionBar(s, Action("Zarządzaj plikami", s.onTorBox))
+            },
         ) {
             SettingRow("Status", if (fromAccount) "Klucz przekazany z Twojego konta Cineo" else "Klucz zapisany na tym urządzeniu") { StatusValue("Połączony", StatusOk) }
             ToggleRow(
                 "Pokazuj pliki TorBox jako źródła", "Twoje pliki pojawiają się obok źródeł od dostawców",
                 AppSettings.showTorBoxSources, AppSettings::setShowTorBox, Modifier.focusRequester(s.panelEntry),
             )
-            ParagraphText("Klucz API zmienisz na $SITE w zakładce Konto → TorBox.")
         }
         return
     }
@@ -218,16 +220,16 @@ private fun TorBoxPanel(s: SettingsState) {
     PanelBody(
         SettingsCategory.TORBOX, header,
         bottom = {
+            ParagraphText(
+                if (s.signedIn) "Klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Aplikacja odbierze go przy synchronizacji. Nie wpisujesz go pilotem."
+                else "TorBoxa dodajesz przez konto Cineo. Zaloguj się kontem, a klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Nie wpisujesz go pilotem.",
+            )
             // signed in to Cineo but no key yet: fetch it; otherwise sign in first (shows the account)
             if (s.signedIn) ActionBar(s, Action(if (syncing) "Synchronizuję…" else "Synchronizuj teraz", { CineoAccount.syncNow(context) }, enabled = !syncing, entry = true))
             else ActionBar(s, Action("Zaloguj kontem Cineo", { s.onSelect(SettingsCategory.ACCOUNT) }, entry = true))
         },
     ) {
         SettingRow("Status") { StatusValue("Niepołączony", Ink.TextTertiary) }
-        ParagraphText(
-            if (s.signedIn) "Klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Aplikacja odbierze go przy synchronizacji. Nie wpisujesz go pilotem."
-            else "TorBoxa dodajesz przez konto Cineo. Zaloguj się kontem, a klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Nie wpisujesz go pilotem.",
-        )
         ToggleRow("Pokazuj pliki TorBox jako źródła", "Dostępne po połączeniu", AppSettings.showTorBoxSources, {}, enabled = false)
         SettingRow("Zarządzaj plikami TorBox", "Dostępne po połączeniu", enabled = false) { SIconView(SIcon.Chevron, Ink.TextTertiary, D.icon * 0.9f) }
     }
@@ -328,7 +330,7 @@ private fun PlayerPanel(s: SettingsState) {
     PanelBody(SettingsCategory.PLAYER, "Dźwięk i odtwarzanie kolejnych odcinków.") {
         ChoiceRow(
             "Język dźwięku w plikach MULTi",
-            "Dotyczy plików z kilkoma ścieżkami dźwięku (np. z TorBox lub xt7). Źródła z lektorem lub dubbingiem zostają bez zmian",
+            "Dotyczy plików z kilkoma ścieżkami dźwięku",
             AudioPref.entries, AppSettings.audioPref, { it.label }, AppSettings::setAudio,
             firstModifier = Modifier.focusRequester(s.panelEntry),
         )
@@ -345,23 +347,18 @@ private fun PlayerPanel(s: SettingsState) {
 private fun AppPanel(s: SettingsState) {
     val mode = rememberLinkMode()
     PanelBody(
-        SettingsCategory.APP, "Wersja, aktualizacje i pomoc.",
+        SettingsCategory.APP, "Wersja ${BuildConfig.VERSION_NAME}",
         bottom = {
             TileRow { m ->
                 LinkOrQr(Links.DISCORD, "Napisz na Discordzie", m, title = "Coś nie działa?", caption = if (mode == LinkMode.QR) "Napisz na Discordzie" else "Napisz do nas na Discordzie.", mode = mode)
                 LinkOrQr(Links.PRIVACY, "Polityka prywatności", m, title = "Polityka prywatności", caption = if (mode == LinkMode.QR) null else "Polityka prywatności jest na stronie $SITE.", mode = mode)
             }
+            // the result of "Sprawdź aktualizacje" (or an update on offer), right above the button
+            val status = if (Updater.ui != null) "Dostępna jest nowsza wersja" else s.appNote
+            if (status != null) ParagraphText(status)
             ActionBar(s, Action(if (Updater.checking) "Sprawdzam…" else "Sprawdź aktualizacje", s.onCheckUpdate, enabled = !Updater.checking, entry = true))
         },
     ) {
-        // status only when known (after a check, or an update on offer); otherwise just the version
-        val status = when {
-            Updater.ui != null -> "Dostępna jest nowsza wersja"
-            else -> s.appNote
-        }
-        SettingRow("Cineo ${BuildConfig.VERSION_NAME}") {
-            if (status != null) StatusValue(status, if (status.startsWith("Masz najnowszą")) StatusOk else Ink.Accent)
-        }
         SectionLabel("Dostawcy z uwagami")
         val notes = AppSettings.providerNotes
         if (notes.isEmpty()) SettingRow("Brak uwag")
@@ -380,8 +377,7 @@ private fun SupportPanel() {
         SettingsCategory.SUPPORT, "Cineo jest aplikacją open-source.",
         bottom = { ParagraphText("Wsparcie jest w pełni dobrowolne. Aplikacja działa tak samo dla każdego.") },
     ) {
-        ParagraphText("Wkładamy w Cineo dużo pracy i dokładamy do niej z własnego portfela. Jeśli chcesz pomóc w rozwoju, możesz nas wesprzeć.", strong = true)
-        SettingRow("Osoby, które nas wspierają, dostają specjalną rangę na naszym Discordzie.") { SIconView(SIcon.Heart, Ink.Accent, D.icon) }
+        ParagraphText("Wkładamy w Cineo dużo pracy i dokładamy do niej z własnego portfela. Jeśli chcesz pomóc w rozwoju, możesz nas wesprzeć. Osoby, które nas wspierają, dostają specjalną rangę na naszym Discordzie.", strong = true)
         TileRow { m ->
             LinkOrQr(
                 Links.SUPPORT, "Wesprzyj", m, title = "Wesprzyj",
