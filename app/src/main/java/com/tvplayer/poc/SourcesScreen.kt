@@ -148,10 +148,13 @@ fun SourcesScreen(
                 val tb = async { if (showTorBox) runCatching { TorBox.sourcesFor(found, season, episode) } else Result.success(emptyList()) }
                 PythonBridge.findStreams(found, paths, season, episode) to tb.await()
             }
-            holder.result = withoutTorBox4k(withoutTorBox(StreamsResult(
+            val merged = withoutTorBox(StreamsResult(
                 own.getOrDefault(emptyList()) + res.streams,
                 res.errors + listOfNotNull(own.exceptionOrNull()?.let { ProviderError("TorBox", it.safeMessage()) }),
-            ), hide = !AppSettings.showTorBoxSources), hide = !AppSettings.showTorBox4k).also { AppSettings.noteSearch(it) }
+            ), hide = !AppSettings.showTorBoxSources)
+            val tbAll = merged.streams.filter { isTorBoxSource(it) }
+            Log.d(PythonBridge.TAG, "SourcesScreen: TorBox ${tbAll.size} sources, 4K ${tbAll.count { isUhdSource(it) }}, show 4K=${AppSettings.showTorBox4k}")
+            holder.result = withoutTorBox4k(merged, hide = !AppSettings.showTorBox4k).also { AppSettings.noteSearch(it) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             holder.loadedToken = -1 // interrupted (e.g. the screen was left): search again next time
             throw e

@@ -48,4 +48,9 @@ class TorBox4kTest {
         assertEquals("1080p", src.quality)
         assertEquals(ResumeMatch.SAME_LANGUAGE, match)
     }
+
+    @Test fun qualityLimitHandedToThePlugin() {
+        assertEquals(1080, torboxMaxQuality(show4k = false))
+        assertEquals(0, torboxMaxQuality(show4k = true))
+    }
 }

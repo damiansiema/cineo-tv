@@ -102,7 +102,8 @@ object TorBox {
 
     /** The plugin reads the key from memory (never from a file): handed to runner.py before each search / resolve. */
     internal fun pushToPlugin(runner: com.chaquo.python.PyObject) {
-        runner.callAttr("set_runtime_credentials", TORBOX_PLUGIN_ID, "torbox", apiKey)
+        // "Pokazuj źródła 4K" off: the plugin drops 4K before its own limits (the app filters too, for older plugins)
+        runner.callAttr("set_runtime_credentials", TORBOX_PLUGIN_ID, "torbox", apiKey, "", "", torboxMaxQuality(AppSettings.showTorBox4k))
     }
 
     /** Forgets the key (the account itself is untouched). */
@@ -292,3 +293,6 @@ internal fun qualityFromName(name: String): String {
         else -> ""
     }
 }
+
+/** The quality limit handed to the TorBox plugin: 1080 when 4K sources are hidden, 0 (no limit) otherwise. */
+internal fun torboxMaxQuality(show4k: Boolean): Int = if (show4k) 0 else 1080

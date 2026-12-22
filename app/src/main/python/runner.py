@@ -493,15 +493,18 @@ def _load_external_providers(directory, errors, skip=(), skipped=None, credentia
 _RUNTIME_CREDENTIALS = {}
 
 
-def set_runtime_credentials(provider_id, login, password, tmdb_key="", domain=""):
+def set_runtime_credentials(provider_id, login, password, tmdb_key="", domain="", max_quality=0):
     """Keeps (or, for an empty password, forgets) a provider's credentials in memory only.
-    Optional tmdb_key (the app's own TMDb key, for plugins that search by English titles) goes to CREDENTIALS["tmdb_key"]."""
+    Optional tmdb_key (the app's own TMDb key, for plugins that search by English titles) goes to CREDENTIALS["tmdb_key"].
+    Optional max_quality (e.g. 1080: the user hid 4K sources) goes to CREDENTIALS["max_quality"]; 0 = no limit."""
     if password:
         entry = {"login": login or "", "password": password}
         if tmdb_key:
             entry["tmdb_key"] = tmdb_key
         if domain:
             entry["domain"] = domain
+        if max_quality:
+            entry["max_quality"] = int(max_quality)
         _RUNTIME_CREDENTIALS[provider_id] = entry
     else:
         _RUNTIME_CREDENTIALS.pop(provider_id, None)
