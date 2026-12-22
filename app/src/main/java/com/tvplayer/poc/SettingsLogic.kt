@@ -23,6 +23,8 @@ data class AccountView(
     val email: String? = null,
     /** The last sync offered the tb7 plugin (the account has received a tb7 / xt7 login at some point). */
     val tb7Offered: Boolean = false,
+    /** The last sync offered the TorBox plugin (TorBox is set up / switched on for the account). */
+    val torboxOffered: Boolean = false,
 ) {
     /** The view after the account accepted a switch: the provider joins or leaves the switched-off list. */
     fun withToggled(accountId: String, filename: String, name: String, enabled: Boolean): AccountView {
@@ -35,7 +37,7 @@ data class AccountView(
         .put("disabled", JSONArray().also { a ->
             disabled.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("filename", it.filename).put("section", it.section)) }
         })
-        .also { o -> if (email != null) o.put("email", email); if (tb7Offered) o.put("tb7Offered", true) }
+        .also { o -> if (email != null) o.put("email", email); if (tb7Offered) o.put("tb7Offered", true); if (torboxOffered) o.put("torboxOffered", true) }
         .toString()
 
     companion object {
@@ -47,7 +49,7 @@ data class AccountView(
                 val id = e.optString("id"); val file = e.optString("filename")
                 if (id.isBlank() || file.isBlank()) null else SyncDisabled(id, e.optString("name", id), file, e.optString("section"))
             }
-            AccountView(ids, disabled, o.optString("email").takeIf { !o.isNull("email") && it.isNotBlank() }, o.optBoolean("tb7Offered", false))
+            AccountView(ids, disabled, o.optString("email").takeIf { !o.isNull("email") && it.isNotBlank() }, o.optBoolean("tb7Offered", false), o.optBoolean("torboxOffered", false))
         }.getOrDefault(EMPTY)
 
         val EMPTY = AccountView()

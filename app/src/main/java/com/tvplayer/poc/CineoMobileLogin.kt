@@ -146,6 +146,11 @@ fun CineoMobileLoginDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
                 TvButton("Anuluj", onDismiss)
             }
         }
+        // the same code can be approved on a computer: handy when the phone's browser is not signed in
+        if (phase == MPhase.Waiting && s != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(mobileCodeHint(s.userCode, CineoAccount.serverUrl), style = Typo.Caption)
+        }
     }
 }
 
@@ -153,4 +158,10 @@ private fun Context.findLifecycleOwner(): LifecycleOwner? {
     var c: Context? = this
     while (c is android.content.ContextWrapper) { if (c is LifecycleOwner) return c; c = c.baseContext }
     return null
+}
+
+/** "lub wpisz kod ABCD12 na cineo-tv.pages.dev/link"; a debug build's emulator address becomes the computer's localhost. */
+internal fun mobileCodeHint(userCode: String, serverUrl: String): String {
+    val host = serverUrl.trimEnd('/').substringAfter("://").replace("10.0.2.2", "localhost")
+    return "lub wpisz kod $userCode na $host/link"
 }

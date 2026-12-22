@@ -77,6 +77,9 @@ object TorBoxHandoff {
             204 -> HandoffOutcome.Empty
             200 -> {
                 val key = parseKey(body) ?: return HandoffOutcome.SaveFailed
+                // the server keeps the key 10 minutes for every device: the same key on the next sync is nothing new
+                // (no re-save, no reload and no extra TorBox requests; a key typed in by hand keeps its source)
+                if (store.load() == key) return HandoffOutcome.Empty
                 if (store.saveHandoff(key)) HandoffOutcome.Saved else HandoffOutcome.SaveFailed
             }
             else -> HandoffOutcome.Retry
@@ -111,3 +114,9 @@ fun migrateLegacyTorBox(store: TorBoxKeyStore, prefsKey: String?, credsJson: Str
 
 /** Id (module name) of the TorBox plugin; its credentials are looked up under this name. */
 const val TORBOX_PLUGIN_ID = "torbox_provider"
+
+/**
+ * Settings → TorBox hint: the account has TorBox (the sync offers its plugin) but this device has no key (after a
+ * logout, or a device that synced after the 10 minutes). Older servers: same signal, nothing new needed.
+ */
+internal fun showTorBoxHint(signedIn: Boolean, offeredBySync: Boolean, hasKey: Boolean) = signedIn && offeredBySync && !hasKey

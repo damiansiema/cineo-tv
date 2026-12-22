@@ -233,7 +233,10 @@ private fun TorBoxPanel(s: SettingsState) {
         SettingsCategory.TORBOX, header,
         bottom = {
             ParagraphText(
-                if (s.signedIn) "Klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Aplikacja odbierze go przy synchronizacji. Nie wpisujesz go pilotem."
+                // the account has TorBox but this device has no key (logout, or synced after the 10 minutes)
+                if (showTorBoxHint(s.signedIn, CineoAccount.view.torboxOffered, TorBox.apiKey.isNotBlank()))
+                    "Klucz TorBox nie jest zapisany na tym urządzeniu. Wyślij go ponownie na $SITE w zakładce TorBox, a potem naciśnij Synchronizuj teraz w Konto Cineo."
+                else if (s.signedIn) "Klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Aplikacja odbierze go przy synchronizacji. Nie wpisujesz go pilotem."
                 else "TorBoxa dodajesz przez konto Cineo. Zaloguj się kontem, a klucz API wklejasz na stronie $SITE w zakładce Konto → TorBox. Po dodaniu synchronizacja w aplikacji następuje w zakładce Konto Cineo.",
             )
             // signed in to Cineo but no key yet: fetch it; otherwise sign in first (shows the account)
