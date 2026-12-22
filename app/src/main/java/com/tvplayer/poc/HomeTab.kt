@@ -568,7 +568,8 @@ internal fun HomePreview(
                     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Base, 0.35f to Ink.Base.copy(alpha = 0.35f), 0.6f to Color.Transparent)))
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Ink.Base)))
                 }
-                Column(Modifier.align(Alignment.CenterStart).padding(start = ContentStart).width(560.dp)) {
+                // centred in the strip, pushed down a little: the label stays clear of the TV's safe area (27 dp)
+                Column(Modifier.align(Alignment.CenterStart).padding(start = ContentStart, top = 12.dp).width(560.dp)) {
                     if (label != null) {
                         Text(label, style = Typo.Overline.copy(color = Ink.Accent))
                         Spacer(Modifier.height(8.dp))

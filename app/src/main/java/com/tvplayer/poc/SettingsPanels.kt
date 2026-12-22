@@ -225,6 +225,7 @@ private fun TorBoxPanel(s: SettingsState) {
                 "Pokazuj pliki TorBox jako źródła", "Twoje pliki pojawiają się obok źródeł od dostawców",
                 AppSettings.showTorBoxSources, AppSettings::setShowTorBox, Modifier.focusRequester(s.panelEntry),
             )
+            ToggleRow("Pokazuj źródła 4K", "Wyłącz, jeśli Twój telewizor nie obsługuje 4K", AppSettings.showTorBox4k, AppSettings::changeShowTorBox4k)
         }
         return
     }
@@ -246,6 +247,7 @@ private fun TorBoxPanel(s: SettingsState) {
     ) {
         SettingRow("Status") { StatusValue("Niepołączony", Ink.TextTertiary) }
         ToggleRow("Pokazuj pliki TorBox jako źródła", "Dostępne po połączeniu", AppSettings.showTorBoxSources, {}, enabled = false)
+        ToggleRow("Pokazuj źródła 4K", "Dostępne po połączeniu", AppSettings.showTorBox4k, {}, enabled = false)
         SettingRow("Zarządzaj plikami TorBox", "Dostępne po połączeniu", enabled = false) { SIconView(SIcon.Chevron, Ink.TextTertiary, D.icon * 0.9f) }
     }
 }

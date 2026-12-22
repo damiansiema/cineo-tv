@@ -113,6 +113,20 @@ object SourceTabSession {
 fun tb7RowSubtitle(subtitle: String, src: StreamSource, tb7Name: String): String =
     if (isTb7Source(src) && subtitle.startsWith("tb7", ignoreCase = true)) tb7Name.lowercase() + subtitle.substring(3) else subtitle
 
+private val UHD_REGEX = Regex("(^|[^a-z0-9])(2160p?|4k|uhd)([^a-z0-9]|$)", RegexOption.IGNORE_CASE)
+
+/** A 4K source: "2160p", "4K" or "UHD" in its quality or title / file name (any case). */
+fun isUhdSource(src: StreamSource): Boolean = (src.listed ?: src).let { l ->
+    listOf(l.quality, src.quality, l.title).any { UHD_REGEX.containsMatchIn(it) }
+}
+
+/**
+ * Settings → TorBox → "Pokazuj źródła 4K" off: no TorBox sources in 4K (so neither the list nor "Kontynuuj" / the next
+ * episode can start one; a remembered 4K source falls back to a similar one in a lower quality). Other providers stay.
+ */
+fun withoutTorBox4k(r: StreamsResult, hide: Boolean): StreamsResult =
+    if (!hide) r else StreamsResult(r.streams.filterNot { isTorBoxSource(it) && isUhdSource(it) }, r.errors)
+
 /** Settings → TorBox → "Pokazuj pliki TorBox jako źródła" off: no TorBox sources (own files and the plugin) and no TorBox errors. */
 fun withoutTorBox(r: StreamsResult, hide: Boolean): StreamsResult =
     if (!hide) r else StreamsResult(r.streams.filterNot { isTorBoxSource(it) }, r.errors.filterNot { isTorBoxSource(it.provider, it.provider) })

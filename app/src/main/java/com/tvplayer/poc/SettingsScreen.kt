@@ -283,7 +283,7 @@ private fun SettingsTv(
     Column(Modifier.fillMaxSize().background(Ink.Base).padding(start = startPadding, end = d.screenEnd, top = d.screenTop, bottom = d.screenBottom)) {
         Text("Ustawienia", style = Typo.Title.copy(fontSize = d.title, lineHeight = d.title * 1.15f))
         Text(subtitle, style = Typo.BodySecondary.copy(fontSize = d.subtitle, lineHeight = d.subtitle * 1.3f))
-        Row(Modifier.padding(top = d.gap).fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(d.columnGap)) {
+        Row(Modifier.padding(top = d.headerGap).fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(d.columnGap)) {
             // the eight tiles share the list's height, so the list ends level with the panel; if they would get shorter than
             // the minimum (huge font scale), they keep their size and the list scrolls instead
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(d.listWidth).fillMaxHeight()) {
