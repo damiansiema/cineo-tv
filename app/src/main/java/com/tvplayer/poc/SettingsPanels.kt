@@ -159,7 +159,7 @@ private fun ProvidersPanel(s: SettingsState) {
             if (!s.signedIn) ActionBar(
                 s,
                 Action("Zainstaluj domyślne repozytorium", s.onInstallDefault, primary = false, enabled = !s.busy),
-                Action("Aktualizuj dostawców", s.onUpdateProviders, enabled = !s.busy),
+                Action("Aktualizuj dostawców", s.onUpdateProviders, enabled = !s.busy, badge = ProviderUpdates.badge),
             )
         },
     ) {

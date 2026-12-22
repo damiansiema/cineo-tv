@@ -51,7 +51,8 @@ import com.tvplayer.poc.ui.Typo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val DEFAULT_REPO = "cineo-tv.pages.dev"
+/** The Cineo server's repository: the local dev server in debug builds, cineo-tv.pages.dev in release. */
+private val DEFAULT_REPO = BuildConfig.CINEO_SERVER_URL.trimEnd('/') + "/repo.json"
 
 /** Everything the panels need (the same object on the TV and on touch screens). */
 internal class SettingsState(
@@ -122,6 +123,7 @@ fun SettingsScreen(
         catch (t: Throwable) { listNote = true to ("Błąd listy dostawców: " + t.safeMessage()) }
     }
     LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) { ProviderUpdates.checkIfDue(paths) } // the "!" badge: at most once per TTL, signed out only
     LaunchedEffect(CineoAccount.syncTick) { if (CineoAccount.syncTick > 0) refresh() }
     LaunchedEffect(Unit) { CineoAccount.syncIfStale(appContext) }
     LaunchedEffect(listNote) { if (listNote != null) { delay(6000); listNote = null } }
@@ -177,8 +179,12 @@ fun SettingsScreen(
         if (busy) return
         busy = true; repoNote = false to "Aktualizowanie…"
         scope.launch {
-            repoNote = try { false to ProviderManager.update(paths) }
-            catch (t: Throwable) { true to ("Błąd: " + t.safeMessage()) }
+            repoNote = try {
+                val (msg, clean) = ProviderManager.update(paths)
+                if (clean) ProviderUpdates.markUpdated()
+                !clean to msg
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (t: Throwable) { true to ("Błąd: " + t.safeMessage()) }
             refresh(); busy = false
         }
     }

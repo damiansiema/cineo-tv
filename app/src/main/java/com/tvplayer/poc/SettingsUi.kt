@@ -172,6 +172,12 @@ internal fun CategoryTile(
                 Text(cat.title, style = Typo.Headline.copy(fontSize = d.tileTitle, lineHeight = d.tileTitle * 1.22f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = Typo.Caption.copy(fontSize = d.tileSubtitle, lineHeight = d.tileSubtitle * 1.25f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (cat == SettingsCategory.PROVIDERS && ProviderUpdates.badge) { // updates waiting (see ProviderUpdates)
+                Box(Modifier.size(d.icon * 1.05f).background(Ink.Accent, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    Text("!", style = Typo.Label.copy(fontSize = d.tileSubtitle, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = Ink.OnAccent)
+                }
+                Spacer(Modifier.width(d.gap * 0.7f))
+            }
             SIconView(SIcon.Chevron, if (focused) Ink.TextPrimary else Ink.TextSecondary, d.icon * 0.9f)
         }
     }

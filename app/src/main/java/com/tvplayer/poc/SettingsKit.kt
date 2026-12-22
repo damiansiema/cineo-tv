@@ -267,7 +267,8 @@ internal fun ActionBar(s: SettingsState, vararg actions: Action) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d.gap)) {
         actions.forEach { a ->
             val m = Modifier.weight(1f).let { if (a.entry) it.focusRequester(s.panelEntry) else it }
-            Focusable(a.onClick, m.height(d.buttonHeight), radius = 12.dp, enabled = a.enabled) {
+            // a disabled action (busy) stays focusable and only ignores OK: disabling the focused button would drop the focus
+            Focusable({ if (a.enabled) a.onClick() }, m.height(d.buttonHeight), radius = 12.dp) {
                 val base = if (a.primary) Modifier.background(Ink.Accent, KitShape) else Modifier.background(Ink.SurfaceHigh, KitShape).border(1.dp, Ink.BorderStrong, KitShape)
                 val fg = (if (a.primary) Ink.OnAccent else Ink.TextPrimary).copy(alpha = if (a.enabled) 1f else 0.5f)
                 Row(base.fillMaxSize().padding(horizontal = d.buttonPadH), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {

@@ -89,9 +89,10 @@ fun parseSync(body: String): SyncList {
 
 /**
  * What to do locally after a sync. [managed] = file names the account provides now (helper libraries excluded).
- * Plugins that were provided before but are gone from the list (switched off on the site, section uninstalled, own repo
- * removed) are only SWITCHED OFF here, never deleted: their files and saved logins stay, so switching them back on in
- * the site just works. [toEnable] re-enables only what an earlier sync switched off, so a local manual toggle of a
+ * Plugins that were provided before but are gone from the list while the server still has them (switched off on the
+ * site, section uninstalled) are only SWITCHED OFF here: their files and saved logins stay, so switching them back on in
+ * the site just works. Only plugins removed from the server itself are deleted, separately and with safeguards
+ * (planAccountPrune in ProviderUpdates.kt). [toEnable] re-enables only what an earlier sync switched off, so a local manual toggle of a
  * plugin that is still on the list is left alone. Files installed by hand are never in [managed].
  */
 data class SyncPlan(val managed: Set<String>, val toDisable: Set<String>, val toEnable: Set<String>, val disabledBySync: Set<String>)
