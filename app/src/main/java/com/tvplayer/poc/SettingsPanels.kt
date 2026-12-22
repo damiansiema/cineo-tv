@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -58,13 +59,13 @@ internal fun CategoryPanel(cat: SettingsCategory, s: SettingsState) {
     }
 }
 
-private val Gap = 12.dp
+/** The sizes of the current screen (TV or touch), see [SettingsDimens]. */
+private val D: SettingsDimens @Composable get() = LocalSettingsDimens.current
 
 @Composable
 private fun PanelBody(cat: SettingsCategory, text: String, s: SettingsState, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(D.gap)) {
         PanelHeader(cat, text, s.compact)
-        Spacer(Modifier.height(4.dp))
         content()
     }
 }
@@ -72,8 +73,8 @@ private fun PanelBody(cat: SettingsCategory, text: String, s: SettingsState, con
 /** Side by side on the TV, one under another on a phone. */
 @Composable
 private fun Cells(compact: Boolean, content: @Composable (Modifier) -> Unit) {
-    if (compact) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { content(Modifier.fillMaxWidth()) }
-    else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { content(Modifier.weight(1f)) }
+    if (compact) Column(verticalArrangement = Arrangement.spacedBy(D.gap)) { content(Modifier.fillMaxWidth()) }
+    else Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(D.gap)) { content(Modifier.weight(1f).fillMaxHeight()) }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -92,9 +93,9 @@ private fun AccountPanel(s: SettingsState) {
                 "Te same ustawienia na każdym urządzeniu",
             ).forEach { t ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SIconView(SIcon.Check, Ink.Accent, 18.dp)
+                    SIconView(SIcon.Check, Ink.Accent, D.icon)
                     Spacer(Modifier.width(12.dp))
-                    Text(t, style = Typo.Body.copy(fontSize = 15.sp, lineHeight = 20.sp))
+                    Text(t, style = Typo.Body.copy(fontSize = D.body, lineHeight = D.body * 1.3f))
                 }
             }
             Cells(s.compact) { m ->
@@ -107,15 +108,14 @@ private fun AccountPanel(s: SettingsState) {
                 }
                 StepCard("3", "Gotowe", m)
             }
-            Spacer(Modifier.height(4.dp))
             val signUp = "Nie masz konta? Założysz je za darmo na $SITE"
             if (s.compact) {
                 SButton("Zaloguj kontem Cineo", s.onLogin, Modifier.focusRequester(s.panelEntry), BtnKind.Primary)
-                Text(signUp, style = Typo.Caption.copy(fontSize = 13.5.sp, lineHeight = 18.sp))
+                Text(signUp, style = Typo.Caption.copy(fontSize = D.caption, lineHeight = D.caption * 1.3f))
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 SButton("Zaloguj kontem Cineo", s.onLogin, Modifier.focusRequester(s.panelEntry), BtnKind.Primary)
                 Spacer(Modifier.width(18.dp))
-                Text(signUp, style = Typo.Caption.copy(fontSize = 13.5.sp, lineHeight = 18.sp), modifier = Modifier.weight(1f))
+                Text(signUp, style = Typo.Caption.copy(fontSize = D.caption, lineHeight = D.caption * 1.3f), modifier = Modifier.weight(1f))
             }
         } else {
             val syncing = CineoAccount.syncing
@@ -123,11 +123,11 @@ private fun AccountPanel(s: SettingsState) {
             LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
             PanelCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconSquare(SIcon.User, 44.dp, 22.dp)
+                    IconSquare(SIcon.User, D.headerIconBox, D.headerIcon)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Zalogowano jako", style = Typo.Caption.copy(fontSize = 12.5.sp))
-                        Text("Konto Cineo", style = Typo.Headline.copy(fontSize = 19.sp, lineHeight = 23.sp))
+                        Text("Zalogowano jako", style = Typo.Caption.copy(fontSize = D.caption))
+                        Text("Konto Cineo", style = Typo.Headline.copy(fontSize = D.linkTitle, lineHeight = D.linkTitle * 1.3f))
                     }
                     if (!s.compact) SyncLine(syncing, now)
                 }
@@ -140,7 +140,7 @@ private fun AccountPanel(s: SettingsState) {
             }
             NoteBox(noteText("Dostawcami, urządzeniami i kluczem TorBox zarządzasz na " to false, SITE to true))
             CineoAccount.status?.takeIf { it.first }?.let { (_, msg) ->
-                Text(msg, style = Typo.Caption.copy(fontSize = 12.5.sp), color = Ink.Danger, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(msg, style = Typo.Caption.copy(fontSize = D.caption), color = Ink.Danger, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SButton(if (syncing) "Synchronizuję…" else "Synchronizuj teraz", { CineoAccount.syncNow(context) }, Modifier.focusRequester(s.panelEntry), BtnKind.Primary, enabled = !syncing)
@@ -158,24 +158,24 @@ private fun SyncLine(syncing: Boolean, now: Long) {
         val ago = syncAgo(now, CineoAccount.lastSyncMs)
         Text(
             when { syncing -> "Synchronizuję…"; ago != null -> "Synchronizacja: $ago"; else -> "Jeszcze nie zsynchronizowano" },
-            style = Typo.Caption.copy(fontSize = 13.5.sp, color = Ink.TextPrimary),
+            style = Typo.Caption.copy(fontSize = D.caption, color = Ink.TextPrimary),
         )
     }
 }
 
 @Composable
 private fun StepCard(number: String, text: String, modifier: Modifier) {
-    Column(modifier.heightIn(min = if (LocalMobile.current) 0.dp else 92.dp).background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(14.dp)) {
-        Text(number, style = Typo.Title.copy(fontSize = 22.sp, lineHeight = 26.sp, color = Ink.Accent))
-        Text(text, style = Typo.Body.copy(fontSize = 14.sp, lineHeight = 19.sp))
+    Column(modifier.heightIn(min = D.stepMinHeight).background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(D.cardPad)) {
+        Text(number, style = Typo.Title.copy(fontSize = D.stepNumber, lineHeight = D.stepNumber * 1.3f, color = Ink.Accent))
+        Text(text, style = Typo.Body.copy(fontSize = D.rowText, lineHeight = D.rowText * 1.3f))
     }
 }
 
 @Composable
 private fun StatCard(value: String, label: String, modifier: Modifier) {
-    Column(modifier.background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(value, style = Typo.Title.copy(fontSize = 26.sp, lineHeight = 30.sp, color = Ink.Accent))
-        Text(label, style = Typo.Body.copy(fontSize = 14.sp, lineHeight = 19.sp))
+    Column(modifier.background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(horizontal = D.cardPad * 1.2f, vertical = D.cardPad * 0.8f)) {
+        Text(value, style = Typo.Title.copy(fontSize = D.statValue, lineHeight = D.statValue * 1.3f, color = Ink.Accent))
+        Text(label, style = Typo.Body.copy(fontSize = D.rowText, lineHeight = D.rowText * 1.3f))
     }
 }
 
@@ -195,14 +195,14 @@ private fun ProvidersPanel(s: SettingsState) {
             if (s.compact) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { install(); update() }
             else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { install(); update() }
             entryUsed = true
-            s.repoNote?.let { (isErr, msg) -> Text(msg, style = Typo.Caption.copy(fontSize = 12.5.sp), color = if (isErr) Ink.Danger else StatusOk, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+            s.repoNote?.let { (isErr, msg) -> Text(msg, style = Typo.Caption.copy(fontSize = D.caption), color = if (isErr) Ink.Danger else StatusOk, maxLines = 3, overflow = TextOverflow.Ellipsis) }
         }
-        s.listNote?.let { (isErr, msg) -> Text(msg, style = Typo.Caption.copy(fontSize = 12.5.sp), color = if (isErr) Ink.Danger else StatusOk, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+        s.listNote?.let { (isErr, msg) -> Text(msg, style = Typo.Caption.copy(fontSize = D.caption), color = if (isErr) Ink.Danger else StatusOk, maxLines = 3, overflow = TextOverflow.Ellipsis) }
         when {
             rows == null -> Text("Ładowanie…", style = Typo.Caption)
             rows.isEmpty() -> Text(
                 if (s.signedIn) "Brak dostawców na koncie. Dodaj je na stronie $SITE." else "Brak dostawców. Wybierz „Zainstaluj domyślne repozytorium”.",
-                style = Typo.BodySecondary.copy(fontSize = 14.sp),
+                style = Typo.BodySecondary.copy(fontSize = D.rowText),
             )
             else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 rows.forEachIndexed { i, r ->
@@ -210,7 +210,7 @@ private fun ProvidersPanel(s: SettingsState) {
                 }
             }
         }
-        Text("Dostawców włączasz i wyłączasz też na $SITE.", style = Typo.Caption.copy(fontSize = 13.sp))
+        Text("Dostawców włączasz i wyłączasz też na $SITE.", style = Typo.Caption.copy(fontSize = D.caption))
     }
 }
 
@@ -221,20 +221,20 @@ private fun ProviderRowItem(row: ProviderRow, onToggle: (Boolean) -> Unit, onCon
     val scope = rememberCoroutineScope()
     val onChildFocus: (Boolean) -> Unit = { if (it) scope.launch { bring.bringIntoView() } }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).bringIntoViewRequester(bring)
-            .background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = D.rowHeight).bringIntoViewRequester(bring)
+            .background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = D.rowPadH, vertical = D.rowPadV * 0.6f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(row.name, style = Typo.Headline.copy(fontSize = 15.5.sp, lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(row.filename, style = Typo.Caption.copy(fontSize = 12.sp, lineHeight = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(row.name, style = Typo.Headline.copy(fontSize = D.body, lineHeight = D.body * 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(row.filename, style = Typo.Caption.copy(fontSize = D.caption, lineHeight = D.caption * 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(10.dp))
         val switchMod = if (entry != null && !row.requiresConfig) Modifier.focusRequester(entry) else Modifier
         if (row.requiresConfig) {
-            Focusable(onConfig, (if (entry != null) Modifier.focusRequester(entry) else Modifier).size(width = 40.dp, height = 30.dp), radius = 9.dp, onFocus = onChildFocus) {
-                Box(Modifier.size(width = 40.dp, height = 30.dp).background(Ink.SurfaceHigh, RoundedCornerShape(9.dp)).border(1.dp, Ink.BorderStrong, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                    Text("⚙", style = Typo.Label.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
+            Focusable(onConfig, (if (entry != null) Modifier.focusRequester(entry) else Modifier).size(width = D.switchW, height = D.segmentHeight), radius = 9.dp, onFocus = onChildFocus) {
+                Box(Modifier.size(width = D.switchW, height = D.segmentHeight).background(Ink.SurfaceHigh, RoundedCornerShape(9.dp)).border(1.dp, Ink.BorderStrong, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                    Text("⚙", style = Typo.Label.copy(fontSize = D.body, fontWeight = FontWeight.SemiBold))
                 }
             }
             Spacer(Modifier.width(10.dp))
@@ -281,9 +281,9 @@ private fun StatusCard(ok: Boolean, title: String, text: String, compact: Boolea
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusDot(if (ok) StatusOk else Ink.TextTertiary)
                 Spacer(Modifier.width(8.dp))
-                Text(title, style = Typo.Headline.copy(fontSize = 17.sp, lineHeight = 21.sp))
+                Text(title, style = Typo.Headline.copy(fontSize = D.linkTitle, lineHeight = D.linkTitle * 1.3f))
             }
-            Text(text, style = Typo.Caption.copy(fontSize = 13.5.sp, lineHeight = 19.sp), modifier = Modifier.padding(top = 4.dp))
+            Text(text, style = Typo.Caption.copy(fontSize = D.caption, lineHeight = D.caption * 1.3f), modifier = Modifier.padding(top = 4.dp))
         }
         if (compact) { texts(); Spacer(Modifier.height(12.dp)); action() }
         else Row(verticalAlignment = Alignment.CenterVertically) {
@@ -323,15 +323,15 @@ private fun ThemeCard(theme: AppTheme, active: Boolean, onClick: () -> Unit, mod
                 Box(Modifier.width(48.dp).height(7.dp).background(p.surfaceHigh, RoundedCornerShape(4.dp)))
                 repeat(2) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        repeat(4) { Box(Modifier.weight(1f).height(30.dp).background(p.surfaceHigh, RoundedCornerShape(5.dp))) }
+                        repeat(4) { Box(Modifier.weight(1f).height(D.themeTile).background(p.surfaceHigh, RoundedCornerShape(5.dp))) }
                     }
                 }
             }
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(theme.label, style = Typo.Headline.copy(fontSize = 16.sp, lineHeight = 20.sp))
-                    Text(theme.caption, style = Typo.Caption.copy(fontSize = 12.5.sp, lineHeight = 16.sp))
+                    Text(theme.label, style = Typo.Headline.copy(fontSize = D.body, lineHeight = D.body * 1.3f))
+                    Text(theme.caption, style = Typo.Caption.copy(fontSize = D.caption, lineHeight = D.caption * 1.3f))
                 }
                 if (active) Box(Modifier.size(22.dp).background(Ink.Accent, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
                     SIconView(SIcon.Check, Ink.OnAccent, 14.dp)
@@ -351,7 +351,7 @@ private fun SubtitlesPanel(s: SettingsState) {
         ChoiceRow("Język napisów", "Szukane automatycznie dla źródeł angielskich", SubLang.entries, AppSettings.subLang, { it.label }, AppSettings::setSubLanguage, stacked = s.compact)
         ChoiceRow("Rozmiar", null, SubSize.entries, AppSettings.subSize, { it.label }, AppSettings::setSubtitleSize, stacked = s.compact)
         ChoiceRow("Tło napisów", null, SubBackground.entries, AppSettings.subBackground, { it.label }, AppSettings::setSubtitleBackground, stacked = s.compact)
-        Overline("Podgląd", Modifier.padding(top = 4.dp))
+        Overline("Podgląd")
         SubtitlePreview(AppSettings.subSize, AppSettings.subBackground)
     }
 }
@@ -361,17 +361,17 @@ private fun SubtitlesPanel(s: SettingsState) {
 private fun SubtitlePreview(size: SubSize, background: SubBackground) {
     val shape = SCardShape
     Box(
-        Modifier.fillMaxWidth().height(120.dp)
+        Modifier.fillMaxWidth().height(D.previewHeight)
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF2A211B), Color(0xFF0B0908))), shape)
             .border(1.dp, Ink.Border, shape),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        val fontSize = when (size) { SubSize.SMALL -> 15.sp; SubSize.MEDIUM -> 18.sp; SubSize.LARGE -> 22.sp }
+        val fontSize = D.previewText[size.ordinal]
         val shadow = if (background == SubBackground.NONE) androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 4f) else null
         Text(
             "Przykładowy napis do podglądu",
             style = Typo.Body.copy(fontSize = fontSize, lineHeight = fontSize * 1.3f, color = Color.White, shadow = shadow),
-            modifier = Modifier.padding(bottom = 14.dp)
+            modifier = Modifier.padding(bottom = D.gap)
                 .background(Color.Black.copy(alpha = background.alpha), RoundedCornerShape(4.dp))
                 .padding(horizontal = 10.dp, vertical = 3.dp),
         )
@@ -406,47 +406,53 @@ private fun AppPanel(s: SettingsState) {
                 else -> s.appNote
             }
             val texts = @Composable {
-                Text("Cineo ${BuildConfig.VERSION_NAME}", style = Typo.Headline.copy(fontSize = 18.sp, lineHeight = 22.sp))
+                Text("Cineo ${BuildConfig.VERSION_NAME}", style = Typo.Headline.copy(fontSize = D.linkTitle, lineHeight = D.linkTitle * 1.3f))
                 if (status != null) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusDot(if (status.startsWith("Masz najnowszą")) StatusOk else Ink.Accent)
                     Spacer(Modifier.width(8.dp))
-                    Text(status, style = Typo.Caption.copy(fontSize = 13.5.sp))
+                    Text(status, style = Typo.Caption.copy(fontSize = D.caption))
                 }
             }
             val button = @Composable { SButton("Sprawdź aktualizacje", s.onCheckUpdate, Modifier.focusRequester(s.panelEntry), enabled = !Updater.checking) }
             if (s.compact) { texts(); Spacer(Modifier.height(12.dp)); button() }
             else Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { texts() }; Spacer(Modifier.width(16.dp)); button() }
         }
-        Overline("Dostawcy z uwagami", Modifier.padding(top = 4.dp))
+        Overline("Dostawcy z uwagami")
         val notes = AppSettings.providerNotes
-        if (notes.isEmpty()) PanelCard(padding = 14.dp) { Text("Brak uwag", style = Typo.Caption.copy(fontSize = 14.sp)) }
+        if (notes.isEmpty()) PanelCard { Text("Brak uwag", style = Typo.Caption.copy(fontSize = D.rowText)) }
         else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             notes.entries.sortedBy { it.key }.forEach { (name, note) ->
                 Row(
-                    Modifier.fillMaxWidth().background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = 16.dp, vertical = 11.dp),
+                    Modifier.fillMaxWidth().background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = D.rowPadH, vertical = D.rowPadV * 1.3f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     StatusDot(Color(0xFFF0A63A))
                     Spacer(Modifier.width(12.dp))
-                    Text(noteText(name to true, " $note" to false), style = Typo.Body.copy(fontSize = 14.5.sp, lineHeight = 19.sp, color = Ink.TextSecondary))
+                    Text(noteText(name to true, " $note" to false), style = Typo.Body.copy(fontSize = D.body, lineHeight = D.body * 1.3f, color = Ink.TextSecondary))
                 }
             }
         }
-        Text("Lista tworzy się sama na podstawie odpowiedzi dostawców. To nie są błędy aplikacji.", style = Typo.Caption.copy(fontSize = 13.sp))
+        Text("Lista tworzy się sama na podstawie odpowiedzi dostawców. To nie są błędy aplikacji.", style = Typo.Caption.copy(fontSize = D.caption))
         val mode = rememberLinkMode()
-        PanelCard {
-            LinkOrQr(
-                Links.DISCORD, "Napisz na Discordzie",
-                title = "Coś nie działa?",
-                caption = if (mode == LinkMode.QR) "Napisz na Discordzie. Zeskanuj kod telefonem." else "Napisz do nas na Discordzie.",
-                mode = mode,
-            )
+        // TV: help and privacy side by side, so the panel fits the screen without scrolling
+        Cells(s.compact) { m ->
+            PanelCard(m) {
+                LinkOrQr(
+                    Links.DISCORD, "Napisz na Discordzie",
+                    title = "Coś nie działa?",
+                    caption = if (mode == LinkMode.QR) "Napisz na Discordzie" else "Napisz do nas na Discordzie.",
+                    mode = mode,
+                )
+            }
+            PanelCard(m) {
+                LinkOrQr(
+                    Links.PRIVACY, "Polityka prywatności",
+                    title = "Prywatność",
+                    caption = "Polityka prywatności jest na stronie $SITE.",
+                    mode = mode,
+                )
+            }
         }
-        LinkOrQr(
-            Links.PRIVACY, "Polityka prywatności",
-            caption = "Polityka prywatności jest na stronie $SITE.",
-            qrSize = 72.dp, mode = mode,
-        )
     }
 }
 
@@ -460,7 +466,7 @@ private fun SupportPanel(s: SettingsState) {
     PanelBody(SettingsCategory.SUPPORT, "Cineo jest aplikacją open-source.", s) {
         Text(
             "Wkładamy w Cineo dużo pracy i dokładamy do niej z własnego portfela. Jeśli chcesz pomóc w rozwoju, możesz nas wesprzeć.",
-            style = Typo.Body.copy(fontSize = 15.5.sp, lineHeight = 22.sp),
+            style = Typo.Body.copy(fontSize = D.body, lineHeight = D.body * 1.3f),
         )
         NoteBox(noteText("Wspierający dostają " to false, "specjalną rangę na naszym Discordzie" to true, "." to false), icon = SIcon.Heart)
         Cells(s.compact) { m ->
@@ -469,14 +475,13 @@ private fun SupportPanel(s: SettingsState) {
                     Links.SUPPORT, "Wesprzyj",
                     title = "Wesprzyj",
                     caption = if (mode == LinkMode.QR) "Zeskanuj kod telefonem i wybierz kwotę." else "Wybierz kwotę na stronie wsparcia.",
-                    qrSize = 80.dp, mode = mode,
+                    qrSize = D.qrSupport, mode = mode,
                 )
             }
             PanelCard(m) {
-                LinkOrQr(Links.DISCORD, "Dołącz na Discorda", title = "Dołącz na Discorda", qrSize = 80.dp, mode = mode)
+                LinkOrQr(Links.DISCORD, "Dołącz na Discorda", title = "Dołącz na Discorda", qrSize = D.qrSupport, mode = mode)
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Text("Wsparcie jest w pełni dobrowolne. Aplikacja działa tak samo dla każdego.", style = Typo.Caption.copy(fontSize = 13.5.sp))
+        Text("Wsparcie jest w pełni dobrowolne. Aplikacja działa tak samo dla każdego.", style = Typo.Caption.copy(fontSize = D.caption))
     }
 }

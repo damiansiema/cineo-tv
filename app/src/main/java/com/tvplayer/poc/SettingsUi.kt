@@ -157,20 +157,21 @@ internal fun CategoryTile(
     onFocus: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Focusable(onClick, modifier.fillMaxWidth().height(56.dp), radius = 12.dp, onFocus = onFocus) { focused ->
+    val d = LocalSettingsDimens.current
+    Focusable(onClick, modifier.fillMaxWidth().height(d.tileHeight), radius = 12.dp, onFocus = onFocus) { focused ->
         val fill = if (focused || selected) Ink.SurfaceHigh else Ink.Surface
         val border = if (selected && !focused) Ink.BorderStrong else Ink.Border
         Row(
-            Modifier.fillMaxWidth().height(56.dp).background(fill, SRowShape).border(1.dp, border, SRowShape).padding(start = 10.dp, end = 12.dp),
+            Modifier.fillMaxWidth().height(d.tileHeight).background(fill, SRowShape).border(1.dp, border, SRowShape).padding(start = d.tileGap * 1.6f, end = d.rowPadH),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconSquare(cat.icon(), 36.dp, 19.dp)
-            Spacer(Modifier.width(12.dp))
+            IconSquare(cat.icon(), d.tileIconBox, d.tileIcon)
+            Spacer(Modifier.width(d.gap * 1.25f))
             Column(Modifier.weight(1f)) {
-                Text(cat.title, style = Typo.Headline.copy(fontSize = 15.5.sp, lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = Typo.Caption.copy(fontSize = 12.sp, lineHeight = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(cat.title, style = Typo.Headline.copy(fontSize = d.tileTitle, lineHeight = d.tileTitle * 1.22f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = Typo.Caption.copy(fontSize = d.tileSubtitle, lineHeight = d.tileSubtitle * 1.25f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            SIconView(SIcon.Chevron, if (focused) Ink.TextPrimary else Ink.TextSecondary, 16.dp)
+            SIconView(SIcon.Chevron, if (focused) Ink.TextPrimary else Ink.TextSecondary, d.icon * 0.9f)
         }
     }
 }
@@ -182,36 +183,39 @@ internal fun CategoryTile(
 @Composable
 internal fun PanelHeader(cat: SettingsCategory, text: String, compact: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconSquare(cat.icon(), if (compact) 44.dp else 52.dp, if (compact) 22.dp else 26.dp)
-        Spacer(Modifier.width(14.dp))
+        val d = LocalSettingsDimens.current
+        IconSquare(cat.icon(), d.headerIconBox, d.headerIcon)
+        Spacer(Modifier.width(d.gap * 1.5f))
         Column(Modifier.weight(1f)) {
-            Text(cat.title, style = Typo.Title.copy(fontSize = if (compact) 22.sp else 26.sp, lineHeight = if (compact) 26.sp else 30.sp))
-            Text(text, style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 19.sp))
+            Text(cat.title, style = Typo.Title.copy(fontSize = d.headerTitle, lineHeight = d.headerTitle * 1.18f))
+            Text(text, style = Typo.BodySecondary.copy(fontSize = d.headerText, lineHeight = d.headerText * 1.35f))
         }
     }
 }
 
 /** A row / card on the panel: rounded, one step lighter than the panel. */
 @Composable
-internal fun PanelCard(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(padding), content = content)
+internal fun PanelCard(modifier: Modifier = Modifier, padding: Dp? = null, content: @Composable ColumnScope.() -> Unit) {
+    val pad = padding ?: LocalSettingsDimens.current.cardPad
+    Column(modifier.fillMaxWidth().background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(pad), content = content)
 }
 
 @Composable
 internal fun Overline(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = Typo.Overline.copy(fontSize = 11.5.sp, color = Ink.TextSecondary), modifier = modifier)
+    Text(text.uppercase(), style = Typo.Overline.copy(fontSize = LocalSettingsDimens.current.rowCaption, color = Ink.TextSecondary), modifier = modifier)
 }
 
 /** The orange-tinted note with the (i) icon. */
 @Composable
 internal fun NoteBox(text: AnnotatedString, icon: SIcon = SIcon.Info, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().background(NoteFill, SCardShape).border(1.dp, NoteBorder, SCardShape).padding(horizontal = 14.dp, vertical = 11.dp),
+        modifier.fillMaxWidth().background(NoteFill, SCardShape).border(1.dp, NoteBorder, SCardShape).padding(horizontal = LocalSettingsDimens.current.rowPadH, vertical = LocalSettingsDimens.current.rowPadV * 1.4f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SIconView(icon, Ink.Accent, 18.dp)
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = Typo.Body.copy(fontSize = 13.5.sp, lineHeight = 19.sp))
+        val d = LocalSettingsDimens.current
+        SIconView(icon, Ink.Accent, d.icon)
+        Spacer(Modifier.width(d.gap * 1.2f))
+        Text(text, style = Typo.Body.copy(fontSize = d.caption, lineHeight = d.caption * 1.4f))
     }
 }
 
@@ -222,7 +226,7 @@ internal fun noteText(vararg parts: Pair<String, Boolean>): AnnotatedString = bu
 }
 
 @Composable
-internal fun StatusDot(color: Color = StatusOk) { Box(Modifier.size(8.dp).background(color, CircleShape)) }
+internal fun StatusDot(color: Color = StatusOk) { Box(Modifier.size(LocalSettingsDimens.current.statusDot).background(color, CircleShape)) }
 
 enum class BtnKind { Primary, Secondary }
 
@@ -234,13 +238,14 @@ internal fun SButton(
     kind: BtnKind = BtnKind.Secondary,
     enabled: Boolean = true,
 ) {
-    Focusable(onClick, modifier.height(38.dp), radius = 10.dp, enabled = enabled) {
+    val d = LocalSettingsDimens.current
+    Focusable(onClick, modifier.height(d.buttonHeight), radius = 10.dp, enabled = enabled) {
         val base = if (kind == BtnKind.Primary) Modifier.background(Ink.Accent, SBtnShape)
         else Modifier.background(Ink.SurfaceHigh, SBtnShape).border(1.dp, Ink.BorderStrong, SBtnShape)
-        Box(base.height(38.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+        Box(base.height(d.buttonHeight).padding(horizontal = d.buttonPadH), contentAlignment = Alignment.Center) {
             Text(
                 text, maxLines = 1,
-                style = Typo.Label.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                style = Typo.Label.copy(fontSize = d.buttonText, fontWeight = FontWeight.SemiBold),
                 color = (if (kind == BtnKind.Primary) Ink.OnAccent else Ink.TextPrimary).copy(alpha = if (enabled) 1f else 0.5f),
             )
         }
@@ -250,13 +255,14 @@ internal fun SButton(
 /** The switch (40 x 23 dp): orange track + white thumb when on. */
 @Composable
 internal fun SwitchVisual(on: Boolean, enabled: Boolean = true) {
-    val shape = RoundedCornerShape(12.dp)
+    val d = LocalSettingsDimens.current
+    val shape = RoundedCornerShape(d.switchH / 2)
     Box(
-        Modifier.size(width = 40.dp, height = 23.dp)
+        Modifier.size(width = d.switchW, height = d.switchH)
             .let { if (on) it.background(Ink.Accent.copy(alpha = if (enabled) 1f else 0.35f), shape) else it.background(Ink.SurfaceHigh, shape).border(1.dp, Ink.BorderStrong, shape) },
     ) {
         Box(
-            Modifier.align(if (on) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 2.5.dp).size(18.dp)
+            Modifier.align(if (on) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = (d.switchH - d.thumb) / 2).size(d.thumb)
                 .background(if (on) Color.White.copy(alpha = if (enabled) 1f else 0.6f) else Ink.TextTertiary, CircleShape),
         )
     }
@@ -265,17 +271,18 @@ internal fun SwitchVisual(on: Boolean, enabled: Boolean = true) {
 /** A whole-row switch: OK / tap anywhere on the row toggles it. Disabled = greyed out and not focusable. */
 @Composable
 internal fun ToggleRow(title: String, caption: String?, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, showSwitch: Boolean = true) {
+    val d = LocalSettingsDimens.current
     val content: @Composable (Boolean) -> Unit = { _ ->
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = 16.dp, vertical = 9.dp),
+            Modifier.fillMaxWidth().heightIn(min = d.rowHeight).background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = d.rowPadH, vertical = d.rowPadV),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = Typo.Label.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = Ink.TextPrimary.copy(alpha = if (enabled) 1f else 0.45f))
-                if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = 12.5.sp, lineHeight = 16.sp), color = Ink.TextSecondary.copy(alpha = if (enabled) 1f else 0.5f))
+                Text(title, style = Typo.Label.copy(fontSize = d.rowText, fontWeight = FontWeight.SemiBold), color = Ink.TextPrimary.copy(alpha = if (enabled) 1f else 0.45f))
+                if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = d.rowCaption, lineHeight = d.rowCaption * 1.3f), color = Ink.TextSecondary.copy(alpha = if (enabled) 1f else 0.5f))
             }
             Spacer(Modifier.width(12.dp))
-            if (showSwitch) SwitchVisual(on, enabled) else SIconView(SIcon.Chevron, Ink.TextTertiary, 16.dp)
+            if (showSwitch) SwitchVisual(on, enabled) else SIconView(SIcon.Chevron, Ink.TextTertiary, d.icon * 0.9f)
         }
     }
     if (enabled) Focusable({ onChange(!on) }, modifier.fillMaxWidth(), radius = 12.dp) { content(it) }
@@ -295,19 +302,20 @@ internal fun <T> ChoiceRow(
     stacked: Boolean = false,
     firstModifier: Modifier = Modifier,
 ) {
+    val d = LocalSettingsDimens.current
     val texts: @Composable ColumnScope.() -> Unit = {
-        Text(title, style = Typo.Label.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
-        if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = 12.5.sp, lineHeight = 16.sp))
+        Text(title, style = Typo.Label.copy(fontSize = d.rowText, fontWeight = FontWeight.SemiBold))
+        if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = d.rowCaption, lineHeight = d.rowCaption * 1.3f))
     }
     val segments: @Composable RowScope.() -> Unit = {
         options.forEachIndexed { i, o ->
             val on = o == selected
             Focusable({ onSelect(o) }, if (i == 0) firstModifier else Modifier, radius = 8.dp) {
                 Box(
-                    Modifier.height(32.dp).let { m -> if (on) m.background(Ink.Accent, RoundedCornerShape(8.dp)) else m }.padding(horizontal = 14.dp),
+                    Modifier.height(d.segmentHeight).let { m -> if (on) m.background(Ink.Accent, RoundedCornerShape(8.dp)) else m }.padding(horizontal = d.segmentPadH),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label(o), maxLines = 1, style = Typo.Label.copy(fontSize = 13.5.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) Ink.OnAccent else Ink.TextSecondary)
+                    Text(label(o), maxLines = 1, style = Typo.Label.copy(fontSize = d.segmentText, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) Ink.OnAccent else Ink.TextSecondary)
                 }
             }
         }
@@ -319,7 +327,7 @@ internal fun <T> ChoiceRow(
             content = segments,
         )
     }
-    val box = modifier.fillMaxWidth().background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = 16.dp, vertical = 10.dp)
+    val box = modifier.fillMaxWidth().heightIn(min = d.rowHeight).background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = d.rowPadH, vertical = d.rowPadV)
     if (stacked) Column(box) { texts(); Spacer(Modifier.height(8.dp)); seg() }
     else Row(box, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), content = texts)
@@ -361,24 +369,25 @@ fun LinkOrQr(
     modifier: Modifier = Modifier,
     title: String? = null,
     caption: String? = null,
-    qrSize: Dp = 92.dp,
+    qrSize: Dp = LocalSettingsDimens.current.qrApp,
     mode: LinkMode = rememberLinkMode(),
 ) {
     val context = LocalContext.current
+    val d = LocalSettingsDimens.current
     if (mode == LinkMode.QR) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             QrImage(url, Modifier.size(qrSize).background(Color.White, RoundedCornerShape(6.dp)).padding(2.dp))
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(d.gap * 1.5f))
             Column(Modifier.weight(1f)) {
-                if (title != null) Text(title, style = Typo.Headline.copy(fontSize = 17.sp, lineHeight = 21.sp))
-                if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp), modifier = Modifier.padding(top = 2.dp))
-                Text(shortUrl(url), style = Typo.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp, color = Ink.TextPrimary), modifier = Modifier.padding(top = 2.dp))
+                if (title != null) Text(title, style = Typo.Headline.copy(fontSize = d.linkTitle, lineHeight = d.linkTitle * 1.25f))
+                if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = d.caption, lineHeight = d.caption * 1.35f), modifier = Modifier.padding(top = 2.dp))
+                Text(shortUrl(url), style = Typo.Caption.copy(fontSize = d.caption, lineHeight = d.caption * 1.35f, color = Ink.TextPrimary), modifier = Modifier.padding(top = 2.dp))
             }
         }
     } else {
         Column(modifier) {
-            if (title != null) Text(title, style = Typo.Headline.copy(fontSize = 17.sp, lineHeight = 21.sp))
-            if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp), modifier = Modifier.padding(top = 2.dp))
+            if (title != null) Text(title, style = Typo.Headline.copy(fontSize = d.linkTitle, lineHeight = d.linkTitle * 1.25f))
+            if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = d.caption, lineHeight = d.caption * 1.35f), modifier = Modifier.padding(top = 2.dp))
             Spacer(Modifier.height(10.dp))
             SButton(buttonLabel, { openLink(context, url) }, kind = BtnKind.Primary)
         }

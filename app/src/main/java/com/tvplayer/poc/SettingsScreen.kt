@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -207,10 +208,14 @@ fun SettingsScreen(
     BackHandler(enabled = openCat != null) { openCat = null }
 
     val subtitle = settingsSubtitle(signedIn, rows)
-    when {
-        !mobile -> SettingsTv(state, subtitle, selected, { selected = it }, firstFocus, startPadding, tileReq)
-        wide -> SettingsWide(state, subtitle, selected, { selected = it }, onBack)
-        else -> SettingsPhone(state, subtitle, openCat, { openCat = it }, onBack)
+    // TV: sizes for a 540 dp tall screen, scaled to the real height; touch screens keep the larger sizes
+    val dimens = if (mobile) SettingsDimens.Touch else SettingsDimens.tv(LocalConfiguration.current.screenHeightDp)
+    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsDimens provides dimens) {
+        when {
+            !mobile -> SettingsTv(state, subtitle, selected, { selected = it }, firstFocus, startPadding, tileReq)
+            wide -> SettingsWide(state, subtitle, selected, { selected = it }, onBack)
+            else -> SettingsPhone(state, subtitle, openCat, { openCat = it }, onBack)
+        }
     }
 
     if (login) CineoLoginDialog(onDismiss = { login = false }, onDone = { login = false })
@@ -254,13 +259,17 @@ private fun SettingsTv(
     tileReq: Map<SettingsCategory, FocusRequester>,
 ) {
     var panelFocused by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(Ink.Base).padding(start = startPadding, end = 36.dp, top = 22.dp, bottom = 10.dp)) {
-        Text("Ustawienia", style = Typo.Title.copy(fontSize = 30.sp, lineHeight = 35.sp))
-        Text(subtitle, style = Typo.BodySecondary.copy(fontSize = 15.sp, lineHeight = 19.sp))
-        Row(Modifier.padding(top = 12.dp).fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    val d = LocalSettingsDimens.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().background(Ink.Base).padding(start = startPadding, end = d.screenEnd, top = d.screenTop, bottom = d.screenBottom)) {
+        Text("Ustawienia", style = Typo.Title.copy(fontSize = d.title, lineHeight = d.title * 1.15f))
+        Text(subtitle, style = Typo.BodySecondary.copy(fontSize = d.subtitle, lineHeight = d.subtitle * 1.3f))
+        Row(Modifier.padding(top = d.gap).fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(d.columnGap)) {
             Column(
-                Modifier.width(290.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(3.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                // sized so all eight tiles fit; scrolls only if a huge font scale makes them taller than the screen
+                Modifier.width(d.listWidth).fillMaxHeight().verticalScroll(rememberScrollState()).padding(3.dp),
+                verticalArrangement = Arrangement.spacedBy(d.tileGap),
             ) {
                 SettingsCategory.entries.forEach { c ->
                     val isSel = c == selected
@@ -288,7 +297,22 @@ private fun SettingsTv(
                     .onFocusChanged { panelFocused = it.hasFocus },
             ) {
                 key(selected) {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
+                    // a panel taller than the screen (many providers) scrolls inside itself: focus moves bring rows into view, and
+                    // ▼ / ▲ with no more controls below / above scroll the rest of the text into view
+                    val scroll = rememberScrollState()
+                    Column(
+                        Modifier.fillMaxSize()
+                            .onPreviewKeyEvent { e ->
+                                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                val down = e.key == Key.DirectionDown
+                                if (!down && e.key != Key.DirectionUp) return@onPreviewKeyEvent false
+                                if (focusManager.moveFocus(if (down) androidx.compose.ui.focus.FocusDirection.Down else androidx.compose.ui.focus.FocusDirection.Up)) return@onPreviewKeyEvent true
+                                val step = if (down) 120f else -120f
+                                if ((down && scroll.canScrollForward) || (!down && scroll.canScrollBackward)) scope.launch { scroll.animateScrollBy(step) }
+                                true
+                            }
+                            .verticalScroll(scroll).padding(horizontal = d.panelPadH, vertical = d.panelPadV),
+                    ) {
                         CategoryPanel(selected, s)
                     }
                 }
@@ -300,9 +324,10 @@ private fun SettingsTv(
 
 @Composable
 private fun HintsBar() {
-    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+    val d = LocalSettingsDimens.current
+    Row(Modifier.padding(top = d.gap * 0.75f), horizontalArrangement = Arrangement.spacedBy(d.columnGap * 1.4f)) {
         listOf("▲ ▼  wybór kategorii", "▶  przejdź do ustawień", "◀  wróć do listy", "OK  zatwierdź").forEach {
-            Text(it, style = Typo.Caption.copy(fontSize = 12.sp, color = Ink.TextTertiary))
+            Text(it, style = Typo.Caption.copy(fontSize = d.hints, lineHeight = d.hints * 1.3f, color = Ink.TextTertiary), maxLines = 1)
         }
     }
 }
