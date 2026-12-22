@@ -27,6 +27,12 @@ class CatalogTest {
         assertEquals("popularity.desc", p["sort_by"])
     }
 
+    @Test fun romanceForMoviesByGenreForSeriesByKeyword() {
+        assertTrue(movieCat("romance").endpoint.contains("with_genres=10749"))
+        assertTrue(tvCat("romance").endpoint.contains("with_keywords=9840"))
+        assertEquals("9840", params(Catalog.endpoint(MediaKind.TV, tvCat("romance"), Filters(decade = 2010), today))["with_keywords"])
+    }
+
     @Test fun ratingSortNeedsEnoughVotes() {
         val p = params(Catalog.endpoint(MediaKind.TV, tvCat("drama"), Filters(sort = SortBy.RATING, minRating = 8), today))
         assertEquals("vote_average.desc", p["sort_by"])
