@@ -226,7 +226,7 @@ fun SourcesScreen(
 
     // the tab the previous episode was watched from (this session), or - when continuing - the remembered source's category
     fun preferredTab(): SourceTab? = SourceTabSession.last(movie)
-        ?: if (autoPick) SourceMemory.last(movie)?.let { tabOfProvider(it.providerId) } else null
+        ?: if (autoPick) SourceMemory.forResume(movie, season, episode)?.first?.let { tabOfProvider(it.providerId) } else null
     // the pills on offer: Cineo always, TorBox with a key, TB7 with a login and the plugin on (read again with every new result)
     val available = remember(r) {
         availableTabs(
@@ -250,9 +250,14 @@ fun SourcesScreen(
     LaunchedEffect(r) {
         if (!autoPick || r == null || holder.autoTried) return@LaunchedEffect
         holder.autoTried = true
-        val src = chooseForAutoplay(SourceMemory.last(movie), r.streams)?.takeIf { mayAutoplay(it) }
+        // the fingerprint of this episode / movie (or the previous episode's), matched on the results we have now:
+        // a later result never switches what is already playing (autoTried)
+        val remembered = SourceMemory.forResume(movie, season, episode)
+        val (src, match) = resumeOrDefault(remembered?.first, r.streams, exact = remembered?.second == true)
+            ?.takeIf { mayAutoplay(it.first) }
             ?: return@LaunchedEffect // nothing fitting, or a file that costs transfer: the list stays for the user to choose
-        Log.d(PythonBridge.TAG, "SourcesScreen: auto-starting remembered source ${src.providerId} / ${src.host}")
+        Log.d(PythonBridge.TAG, "SourcesScreen: auto-starting remembered source ${src.providerId} / ${src.host} (match=${match ?: "default"})")
+        PlayerNotice.set(resumeNotice(match, src))
         play(src)
     }
 

@@ -76,6 +76,21 @@ fun manifestFiles(manifest: JSONObject, repoUrl: String): Set<String> {
     }.filter { it.endsWith(".py") }.toSet()
 }
 
+/** "note" of each manifest entry by file name: one line, at most 120 characters (longer ones are cut). */
+fun manifestNotes(manifest: JSONObject, repoUrl: String): Map<String, String> {
+    val arr = manifest.optJSONArray("providers") ?: return emptyMap()
+    val out = HashMap<String, String>()
+    for (i in 0 until arr.length()) {
+        val o = arr.optJSONObject(i) ?: continue
+        val note = o.optString("note").replace(Regex("\\s+"), " ").trim().take(120)
+        val url = o.optString("url")
+        if (note.isEmpty() || url.isBlank()) continue
+        val file = runCatching { java.net.URI(repoUrl).resolve(url).path.substringAfterLast('/') }.getOrNull() ?: continue
+        if (file.endsWith(".py")) out[file] = note
+    }
+    return out
+}
+
 /** Files in providers_installed.json that came from [repo] (a repository url or the account marker) and are still on disk. */
 fun installedFrom(state: JSONObject, repo: String, exists: (String) -> Boolean): Set<String> =
     state.keys().asSequence().filter { state.optJSONObject(it)?.optString("repo") == repo && exists(it) }.toSet()
@@ -141,6 +156,22 @@ object ProviderUpdates {
     private val cache = HashMap<String, Pair<String, String>>() // repo url -> (etag, body)
     private val mutex = Mutex()
     private val http by lazy { Net.client.newBuilder().callTimeout(10, TimeUnit.SECONDS).build() }
+
+    /** Notes from the Cineo repo.json by file name ("note", set in the admin panel); empty for an older server. */
+    var notes by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+    private var notesAt = 0L
+
+    /** Fetches the Cineo repo.json notes at most once per TTL (signed in or not; ETag keeps it cheap). */
+    suspend fun checkNotesIfDue() {
+        if (System.currentTimeMillis() - notesAt < TTL_MS) return
+        val url = BuildConfig.CINEO_SERVER_URL + "/repo.json"
+        try {
+            notes = manifestNotes(JSONObject(fetch(url) ?: return), url)
+            notesAt = System.currentTimeMillis()
+        } catch (e: CancellationException) { throw e
+        } catch (t: Throwable) { Log.d(PythonBridge.TAG, "ProviderUpdates notes: ${t.safeMessage()}") }
+    }
 
     /** Badge shown: changes found and nobody signed in. */
     val badge: Boolean get() = available && !CineoAccount.signedIn

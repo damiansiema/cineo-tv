@@ -25,6 +25,7 @@ object Catalog {
         movieGenre("crime", "Kryminał", 80),
         movieGenre("thriller", "Thriller", 53),
         movieGenre("animation", "Animacja", 16),
+        movieGenre("romance", "Romans", 10749),
         // Old films (public-domain era).
         Category(
             "classics", "Klasyki",
@@ -45,6 +46,8 @@ object Catalog {
         tvGenre("crime", "Kryminał", 80),
         tvGenre("mystery", "Tajemnica", 9648),
         tvGenre("animation", "Animacja", 16),
+        // TMDb has no Romance genre for TV: the "romance" keyword (9840), one query like any other category
+        Category("romance", "Romans", "discover/tv?language=pl-PL&sort_by=popularity.desc&with_keywords=9840&vote_count.gte=50"),
     )
 
     fun categories(kind: MediaKind) = if (kind == MediaKind.MOVIE) movieCategories else tvCategories
@@ -62,6 +65,7 @@ object Catalog {
         var minVotes = 50
         // what the category itself means
         Regex("""with_genres=(\d+)""").find(category.endpoint)?.let { p["with_genres"] = it.groupValues[1] }
+        Regex("""with_keywords=(\d+)""").find(category.endpoint)?.let { p["with_keywords"] = it.groupValues[1] }
         when (category.id) {
             "top" -> minVotes = if (movie) 300 else 150
             "classics" -> { p["$dateKey.lte"] = "1970-12-31"; minVotes = 500 }

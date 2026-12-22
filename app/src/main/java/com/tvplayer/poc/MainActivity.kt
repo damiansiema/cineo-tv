@@ -46,7 +46,8 @@ sealed interface Screen {
     data object Providers : Screen
     /** TorBox management: the user's own account (files, add a link, delete). */
     data object TorBoxFiles : Screen
-    data class Details(val movie: Movie) : Screen
+    /** [memory]: what was started from this screen, so that coming back lands on the right season / episode. */
+    data class Details(val movie: Movie, val memory: DetailsMemory = DetailsMemory()) : Screen
     data class Person(val person: CastMember) : Screen
     /** [holder] keeps results/scroll/focus alive while the user is in the player or in Providers. */
     /** [autoPick]: start the source that played last time for this title, when its provider offers it again. */
@@ -107,7 +108,7 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(Unit) { StartupGate.homeReady.await(); Updater.checkOnStart() }
                     // Cineo account: sync the plugin list in the background once the first content is up (quiet when offline)
                     LaunchedEffect(Unit) { StartupGate.homeReady.await(); delay(3000); CineoAccount.autoSync(applicationContext) }
-                    LaunchedEffect(Unit) { StartupGate.homeReady.await(); delay(5000); ProviderUpdates.checkIfDue(ProviderPaths(filesDir)) } // "!" on Settings → Dostawcy
+                    LaunchedEffect(Unit) { StartupGate.homeReady.await(); delay(5000); ProviderUpdates.checkIfDue(ProviderPaths(filesDir)); ProviderUpdates.checkNotesIfDue() } // "!" on Settings → Dostawcy
                     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
                     /** Leaving the shell: when we come back, put focus on the element that was focused. */
                     fun push(screen: Screen) { shell.restoreFocus = true; stack.add(screen) }
@@ -166,7 +167,8 @@ class MainActivity : ComponentActivity() {
                             is Screen.Details -> if (mobile && !wideLandscape()) {
                                 MobileDetailsScreen(
                                     screen.movie,
-                                    onPlay = { m, season, episode -> stack.add(Screen.Sources(m, SourcesHolder(), season, episode)) },
+                                    onPlay = { m, season, episode -> if (season != null && episode != null) { screen.memory.played = season to episode; screen.memory.playedAt = System.currentTimeMillis() }; stack.add(Screen.Sources(m, SourcesHolder(), season, episode)) },
+                                    memory = screen.memory,
                                     onBack = ::pop,
                                     onItem = { stack.add(Screen.Details(it)) },
                                     onPerson = { stack.add(Screen.Person(it)) },
@@ -175,7 +177,8 @@ class MainActivity : ComponentActivity() {
                                 // TV, or a tablet held sideways: the wide TV page (on a tablet with a back arrow)
                                 DetailsScreen(
                                     screen.movie,
-                                    onPlay = { m, season, episode -> stack.add(Screen.Sources(m, SourcesHolder(), season, episode)) },
+                                    onPlay = { m, season, episode -> if (season != null && episode != null) { screen.memory.played = season to episode; screen.memory.playedAt = System.currentTimeMillis() }; stack.add(Screen.Sources(m, SourcesHolder(), season, episode)) },
+                                    memory = screen.memory,
                                     onBack = ::pop,
                                     onItem = { stack.add(Screen.Details(it)) },
                                     onPerson = { stack.add(Screen.Person(it)) },

@@ -16,6 +16,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -241,6 +243,9 @@ private fun PlayerContent(
     var endLookedUp by remember(player) { mutableStateOf(false) }
     var endCancelled by remember(player) { mutableStateOf(false) }
     var played by remember(player) { mutableStateOf(false) }
+    // "To samo źródło: …" / "Poprzednie źródło niedostępne, wybrano podobne: …" from an automatic resume; goes by itself
+    var notice by remember { mutableStateOf(PlayerNotice.take()) }
+    LaunchedEffect(played) { if (played && notice != null) { delay(4500); notice = null } }
     var playWhenReady by remember(player) { mutableStateOf(true) }
     // held ◀ / ▶: the target is shown on the progress bar and the player seeks once the arrow is let go
     var seekTarget by remember(player) { mutableStateOf<Long?>(null) }
@@ -262,7 +267,7 @@ private fun PlayerContent(
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
                 // the source works: start it again next time ("Kontynuuj oglądanie", next episode)
-                if (playing && !played) { played = true; info?.let { SourceMemory.remember(it.movie, source); SourceTabSession.remember(it.movie, source) } }
+                if (playing && !played) { played = true; info?.let { SourceMemory.remember(it.movie, source, it.season, it.episode); SourceTabSession.remember(it.movie, source) } }
                 if (!playing) saveProgress() // pause, end of stream, buffering
             }
             override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { playWhenReady = ready }
@@ -536,6 +541,21 @@ private fun PlayerContent(
         val shownPosition = seekTarget ?: position
         val shownSource = if (realQuality.isNotEmpty()) source.copy(quality = realQuality) else source
         val now = java.time.LocalTime.now()
+        AnimatedVisibility(
+            visible = notice != null && error == null,
+            enter = fadeIn(tween(250)), exit = fadeOut(tween(300)),
+            modifier = Modifier.align(Alignment.TopEnd).zIndex(10f).padding(top = if (touch) 20.dp else 32.dp, end = if (touch) 16.dp else 48.dp),
+        ) {
+            Text(
+                notice.orEmpty(),
+                style = Typo.Label,
+                color = Ink.TextPrimary,
+                modifier = Modifier
+                    .background(Ink.Surface.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                    .border(1.dp, Ink.Border, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+            )
+        }
         AnimatedVisibility(
             visible = overlayVisible && error == null && !pauseScreen,
             enter = fadeIn(), exit = fadeOut(),

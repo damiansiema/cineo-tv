@@ -71,6 +71,7 @@ fun MobileDetailsScreen(
     onBack: () -> Unit,
     onItem: (Movie) -> Unit,
     onPerson: (CastMember) -> Unit,
+    memory: DetailsMemory = DetailsMemory(),
 ) {
     BackHandler(onBack = onBack)
     LaunchedEffect(Unit) { PythonRuntime.prewarm() }
@@ -94,6 +95,11 @@ fun MobileDetailsScreen(
     var season by remember { mutableIntStateOf(resume?.season ?: 1) }
     var episode by remember { mutableIntStateOf(resume?.episode ?: 1) }
     LaunchedEffect(full.seasons) {
+        // back from the player: the season / episode that played (or the next one when it was watched to the end)
+        if (memory.played != null && full.seasons.isNotEmpty()) {
+            val latest = WatchHistory.entries.firstOrNull { it.isTv && it.tmdbId == movie.id }
+            returnTarget(memory, latest, { s, e -> WatchHistory.episodes[WatchHistory.episodeKey(movie.id, s, e)] }, full.seasons)?.let { (s, e) -> season = s; episode = e }
+        }
         if (full.seasons.isNotEmpty() && full.seasons.none { it.number == season }) { season = full.seasons.first().number; episode = 1 }
     }
     var episodes by remember { mutableStateOf<List<Episode>?>(null) }

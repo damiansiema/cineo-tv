@@ -30,7 +30,7 @@ class SettingsLogicTest {
 
     @Test fun listHidesTorboxAndStripsSuffix() {
         val rows = buildProviderRows(listOf(p("maxvod_provider.py", cfg = true), p("torbox_provider.py"), p("a_provider.py", false)), false, AccountView())
-        assertEquals(listOf("a", "maxvod"), rows.map { it.name })
+        assertEquals(listOf("maxvod", "a"), rows.map { it.name }) // login providers first
         assertEquals(1, enabledCount(rows)); assertEquals("1 z 2 włączonych", enabledOfTotal(rows))
         assertTrue(rows.first { it.name == "maxvod" }.requiresConfig)
     }

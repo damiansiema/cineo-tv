@@ -66,7 +66,15 @@ data class ProviderRow(
     val name: String,
     val enabled: Boolean,
     val requiresConfig: Boolean,
+    /** Needs a login to the service and this device has none saved (badge "wymaga zalogowania"). */
+    val needsLogin: Boolean = false,
 )
+
+/** Providers that ask for a login in their own row (tb7 and TorBox have their own panels and hints). */
+internal fun loginProvider(filename: String, requiresConfig: Boolean): Boolean {
+    val id = filename.removeSuffix(".py")
+    return requiresConfig && id != TORBOX_PLUGIN_ID && id != TB7_PLUGIN_ID
+}
 
 internal fun isTorBoxPlugin(filename: String) = filename.removeSuffix(".py") == TORBOX_PLUGIN_ID
 
@@ -77,7 +85,7 @@ private fun displayName(filename: String) = filename.removeSuffix(".py").removeS
  * or the account). Signed in: what is on this device, plus the account's switched-off providers that were never
  * downloaded; the account's `disabled` list wins over a stale local "on". Sorted by name.
  */
-fun buildProviderRows(local: List<ProviderInfo>, signedIn: Boolean, view: AccountView): List<ProviderRow> {
+fun buildProviderRows(local: List<ProviderInfo>, signedIn: Boolean, view: AccountView, withLogin: Set<String> = emptySet()): List<ProviderRow> {
     val offOnAccount = if (signedIn) view.disabled.filter { !isTorBoxPlugin(it.filename) }.associateBy { it.filename } else emptyMap()
     val rows = local.filter { !isTorBoxPlugin(it.filename) }.map { p ->
         ProviderRow(
@@ -87,14 +95,28 @@ fun buildProviderRows(local: List<ProviderInfo>, signedIn: Boolean, view: Accoun
             name = displayName(p.filename).ifBlank { p.name.removeSuffix("_provider") },
             enabled = p.enabled && p.filename !in offOnAccount,
             requiresConfig = p.requiresConfig,
+            needsLogin = loginProvider(p.filename, p.requiresConfig) && p.filename !in withLogin,
         )
     }.toMutableList()
     val have = rows.map { it.filename }.toSet()
     for (d in offOnAccount.values) if (d.filename !in have) {
         rows += ProviderRow(d.filename, null, d.id, displayName(d.filename), enabled = false, requiresConfig = false)
     }
-    return rows.sortedBy { it.name.lowercase() }
+    // fixed order (never by the switch): providers that need a login first, then the rest, each by name
+    return rows.sortedWith(compareBy({ !loginProvider(it.filename, it.requiresConfig) }, { it.name.lowercase() }))
 }
+
+/**
+ * Settings → Aplikacja → "Dostawcy z uwagami": one note per switched-on provider, by name. Priority: the last search
+ * error, then a missing login, then the note from repo.json ([repoNotes] by file name; an older server sends none).
+ */
+fun providerNoteList(rows: List<ProviderRow>, searchNotes: Map<String, String>, repoNotes: Map<String, String>): List<Pair<String, String>> =
+    rows.filter { it.enabled }.mapNotNull { r ->
+        val note = searchNotes[r.name]
+            ?: (if (r.needsLogin) "wymaga zalogowania do serwisu" else null)
+            ?: repoNotes[r.filename]
+        note?.let { r.name to it }
+    }.sortedBy { it.first.lowercase() }
 
 fun enabledCount(rows: List<ProviderRow>) = rows.count { it.enabled }
 

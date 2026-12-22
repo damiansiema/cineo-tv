@@ -100,6 +100,7 @@ fun DetailsScreen(
     onBack: () -> Unit,
     onItem: (Movie) -> Unit = {},
     onPerson: (CastMember) -> Unit = {},
+    memory: DetailsMemory = DetailsMemory(),
 ) {
     BackHandler(onBack = onBack)
     LaunchedEffect(Unit) { PythonRuntime.prewarm() } // the user is likely heading for the sources: start Python quietly now
@@ -123,7 +124,8 @@ fun DetailsScreen(
             .getOrNull()
     }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // back from the player on a series: the episode card takes the focus (SeriesDetails), not the Play button
+    LaunchedEffect(Unit) { if (!(movie.isTv && memory.played != null)) runCatching { focus.requestFocus() } }
     val actions: @Composable () -> Unit = { DetailActions(movie, extras?.trailerKey) }
 
     // entry: the background fades in and the content glides in from the left (about 0.4 s)
@@ -161,7 +163,7 @@ fun DetailsScreen(
                     Modifier.fillMaxWidth().height(screen).onFocusChanged { topFocused = it.hasFocus }
                         .graphicsLayer { alpha = enter.value; translationX = (1f - enter.value) * -40.dp.toPx() },
                 ) {
-                    if (movie.isTv) SeriesDetails(movie, full, focus, onPlay, actions) else MovieDetails(movie, full, focus, onPlay, actions)
+                    if (movie.isTv) SeriesDetails(movie, full, focus, onPlay, actions, memory) else MovieDetails(movie, full, focus, onPlay, actions)
                 }
                 extras?.let { Box(Modifier.onFocusChanged { f -> extrasFocused = f.hasFocus }) { DetailExtras(it, onItem, onPerson) } }
             }
@@ -381,15 +383,26 @@ private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPla
 
 /** Series: Season chips -> episode cards (Apple TV style) -> sources for the chosen episode. */
 @Composable
-private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPlay: (Movie, Int?, Int?) -> Unit, actions: @Composable () -> Unit) {
+private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPlay: (Movie, Int?, Int?) -> Unit, actions: @Composable () -> Unit, memory: DetailsMemory) {
     // start where the user is in this series ("Kontynuuj oglądanie"), otherwise at S1E1
     val resume = remember(movie.id) { WatchHistory.entries.firstOrNull { it.isTv && it.tmdbId == movie.id } }
     var season by remember { mutableIntStateOf(resume?.season ?: 1) }
     var episode by remember { mutableIntStateOf(resume?.episode ?: 1) }
     // pick the first real season once TMDb told us which exist
+    // back from the player: the season / episode that played (or the next one when it was watched to the end)
+    var returnTo by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     LaunchedEffect(full.seasons) {
+        if (memory.played != null && returnTo == null && full.seasons.isNotEmpty()) {
+            val latest = WatchHistory.entries.firstOrNull { it.isTv && it.tmdbId == movie.id }
+            returnTo = returnTarget(memory, latest, { s, e -> WatchHistory.episodes[WatchHistory.episodeKey(movie.id, s, e)] }, full.seasons)
+            returnTo?.let { (s, e) -> season = s; episode = e }
+        }
         if (full.seasons.isNotEmpty() && full.seasons.none { it.number == season }) { season = full.seasons.first().number; episode = 1 }
     }
+    val returnFocus = remember { FocusRequester() }
+    var returnPending by remember { mutableStateOf(memory.played != null) }
+    // nothing to land on (episodes failed / no such episode): the Play button, as before
+    LaunchedEffect(returnPending) { if (returnPending) { delay(4000); if (returnPending) { returnPending = false; focus.tryFocus() } } }
     var episodes by remember { mutableStateOf<List<Episode>?>(null) }
     var epError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(movie.id, season) {
@@ -473,9 +486,23 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
                 val episodeWidth = (maxWidth - RowInset * 2 - gap * (EPISODES_VISIBLE - 1)) / EPISODES_VISIBLE
                 // remembered inside this branch: a new season (list reloaded) starts again at windowStart = 0
                 val episodeRow = rememberWindowRow(EPISODES_VISIBLE)
+                LaunchedEffect(eps, season, returnTo) {
+                    val target = returnTo
+                    if (!returnPending || target == null || target.first != season) return@LaunchedEffect
+                    val idx = eps.indexOfFirst { it.number == episode }
+                    if (idx >= 0) {
+                        episodeRow.start = idx.coerceAtMost((eps.size - EPISODES_VISIBLE).coerceAtLeast(0))
+                        episodeRow.list.scrollToItem(episodeRow.start)
+                        var ok = false
+                        for (n in 0 until 6) { withFrameNanos { }; if (returnFocus.tryFocus()) { ok = true; break } }
+                        if (!ok) Log.d(PythonBridge.TAG, "DetailsScreen: return focus S${season}E$episode not restored")
+                        if (!ok) focus.tryFocus()
+                    } else focus.tryFocus()
+                    returnPending = false // last: this effect must not be cancelled by its own flag
+                }
                 HorizontalRow(overscrollEffect = null, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(gap), state = episodeRow.list) {
                     itemsIndexed(eps, key = { _, e -> "$season:${e.number}" }, contentType = { _, _ -> "episode" }) { i, e ->
-                        Box(Modifier.width(episodeWidth).windowFocus(episodeRow, i)) {
+                        Box(Modifier.width(episodeWidth).windowFocus(episodeRow, i).let { m -> if (e.number == episode && returnTo != null) m.focusRequester(returnFocus) else m }) {
                             EpisodeCard(
                                 e, selected = e.number == episode, seriesOngoing = Release.seriesOngoing(full.status), width = episodeWidth,
                                 progress = WatchHistory.episodes[WatchHistory.episodeKey(movie.id, season, e.number)],

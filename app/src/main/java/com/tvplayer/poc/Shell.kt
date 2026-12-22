@@ -1,5 +1,7 @@
 package com.tvplayer.poc
 
+import android.util.Log
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -94,6 +96,9 @@ val ContentStart = RailMargin + RailCollapsed + 22.dp
 @Stable
 class FocusMemory { var key by mutableStateOf<String?>(null) }
 
+/** How many frames [rememberFocus] keeps trying to put the focus back on the remembered element. */
+private const val RESTORE_FRAMES = 8
+
 /**
  * Everything that must survive opening Details/Sources/Player and coming back: the selected tab, each tab's data,
  * scroll positions and last focused element.
@@ -156,11 +161,19 @@ fun Modifier.rememberFocus(
             }
         }
         if (shell.restoreFocus && (mem.key == key || (mem.key == null && default))) {
-            withFrameNanos { }
-            if (runCatching { fr.requestFocus() }.isSuccess) {
-                mem.key = key
-                shell.restoreFocus = false
+            // coming back (Details, "Podobne", player...): the element may need a few frames to be laid out again
+            // (lazy grid / row restoring its scroll); try for several frames instead of giving up after one
+            for (attempt in 1..RESTORE_FRAMES) {
+                withFrameNanos { }
+                if (!shell.restoreFocus) return@LaunchedEffect // someone else took the focus meanwhile
+                if (fr.tryFocus()) {
+                    mem.key = key
+                    shell.restoreFocus = false
+                    if (attempt > 1) Log.d(PythonBridge.TAG, "Focus restore: $key after $attempt frames")
+                    return@LaunchedEffect
+                }
             }
+            Log.w(PythonBridge.TAG, "Focus restore failed: $key")
         }
     }
     return this.focusRequester(fr).onFocusChanged { if (it.isFocused || it.hasFocus) mem.key = key }
