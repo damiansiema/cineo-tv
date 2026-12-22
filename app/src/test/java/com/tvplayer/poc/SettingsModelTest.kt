@@ -25,4 +25,25 @@ class SettingsModelTest {
             SettingsCategory.entries.map { it.title },
         )
     }
+
+    @Test fun providerNotesFromErrors() {
+        val notes = mergeProviderNotes(
+            mapOf("kinara" to "zgłosił problem przy wyszukiwaniu"),
+            listOf(ProviderError("ext:maxvod_provider", "Brak danych logowania"), ProviderError("TorBox", "401")),
+            succeeded = setOf("ext:kinara_provider"),
+        )
+        assertEquals(mapOf("maxvod" to "wymaga zalogowania do serwisu"), notes)
+        assertEquals("chwilowo niedostępny w Twojej sieci", providerNote("ConnectTimeout: timed out"))
+    }
+
+    @Test fun torBoxSourcesCanBeHidden() {
+        val r = StreamsResult(
+            listOf(StreamSource(title = "", url = "a", quality = "", headers = emptyMap(), providerId = "torbox"), StreamSource(title = "", url = "b", quality = "", headers = emptyMap(), providerId = "ext:torbox_provider"), StreamSource(title = "", url = "c", quality = "", headers = emptyMap(), providerId = "ext:x")),
+            listOf(ProviderError("TorBox", "x"), ProviderError("ext:x", "y")),
+        )
+        val hidden = withoutTorBox(r, hide = true)
+        assertEquals(listOf("c"), hidden.streams.map { it.url })
+        assertEquals(listOf("ext:x"), hidden.errors.map { it.provider })
+        assertEquals(r, withoutTorBox(r, hide = false))
+    }
 }

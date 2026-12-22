@@ -264,7 +264,7 @@ internal fun SwitchVisual(on: Boolean, enabled: Boolean = true) {
 
 /** A whole-row switch: OK / tap anywhere on the row toggles it. Disabled = greyed out and not focusable. */
 @Composable
-internal fun ToggleRow(title: String, caption: String?, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun ToggleRow(title: String, caption: String?, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, showSwitch: Boolean = true) {
     val content: @Composable (Boolean) -> Unit = { _ ->
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).background(RowFill, SRowShape).border(1.dp, Ink.Border, SRowShape).padding(horizontal = 16.dp, vertical = 9.dp),
@@ -275,7 +275,7 @@ internal fun ToggleRow(title: String, caption: String?, on: Boolean, onChange: (
                 if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = 12.5.sp, lineHeight = 16.sp), color = Ink.TextSecondary.copy(alpha = if (enabled) 1f else 0.5f))
             }
             Spacer(Modifier.width(12.dp))
-            SwitchVisual(on, enabled)
+            if (showSwitch) SwitchVisual(on, enabled) else SIconView(SIcon.Chevron, Ink.TextTertiary, 16.dp)
         }
     }
     if (enabled) Focusable({ onChange(!on) }, modifier.fillMaxWidth(), radius = 12.dp) { content(it) }
