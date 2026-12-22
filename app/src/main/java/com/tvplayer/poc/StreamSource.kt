@@ -80,7 +80,8 @@ fun parseStreamsResult(json: String): StreamsResult {
     return StreamsResult(sortSources(streams), errors)
 }
 
-private val PL_REGEX = Regex("(^|[^a-z])pl([^a-z]|$)|polish|polski", RegexOption.IGNORE_CASE)
+// Polish words count as Polish too ("Lektor AI", "Dubbing", "Napisy" without "PL", e.g. from TorBox)
+private val PL_REGEX = Regex("(^|[^a-z])pl([^a-z]|$)|polish|polski|lektor|dubbing|napisy", RegexOption.IGNORE_CASE)
 private val EN_REGEX = Regex("(^|[^a-z])(eng?|english)([^a-z]|$)", RegexOption.IGNORE_CASE)
 
 /** 0 = Polish (anything containing PL), 1 = English, 2 = other. */
