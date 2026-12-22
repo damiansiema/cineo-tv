@@ -63,14 +63,14 @@ internal fun CategoryPanel(cat: SettingsCategory, s: SettingsState) {
 private val D: SettingsDimens @Composable get() = LocalSettingsDimens.current
 
 /**
- * Header + sections. TV: the panel's whole height is used - spare height goes between the sections ([PanelArrangement]); with
- * [pinLast] the last section (the main buttons) sits at the bottom. Touch: sections simply follow one another.
+ * Header + sections, all [SettingsDimens.gap] apart. TV: with [pinLast] the last section (the main buttons) sits at the bottom
+ * of the panel ([PanelArrangement]). Touch: sections simply follow one another.
  */
 @Composable
 private fun PanelBody(cat: SettingsCategory, text: String, s: SettingsState, pinLast: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().heightIn(min = LocalPanelHeight.current),
-        verticalArrangement = PanelArrangement(D.gap, D.gapMax, pinLast && !s.compact),
+        verticalArrangement = PanelArrangement(D.gap, pinLast && !s.compact),
     ) {
         PanelHeader(cat, text, s.compact)
         content()
@@ -94,15 +94,18 @@ private fun AccountPanel(s: SettingsState) {
     PanelBody(SettingsCategory.ACCOUNT, "Twoi dostawcy, klucz TorBox i ustawienia na każdym urządzeniu.", s, pinLast = true) {
         if (!s.signedIn) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Border))
-            listOf(
-                "Dostawców włączasz raz na stronie, aplikacja pobiera je sama",
-                "Klucz TorBox przekazywany bez wpisywania pilotem",
-                "Te same ustawienia na każdym urządzeniu",
-            ).forEach { t ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SIconView(SIcon.Check, Ink.Accent, D.icon)
-                    Spacer(Modifier.width(12.dp))
-                    Text(t, style = Typo.Body.copy(fontSize = D.body, lineHeight = D.body * 1.3f))
+            // the ticked points read as one list: tighter than the gap between sections
+            Column(verticalArrangement = Arrangement.spacedBy(D.listGap)) {
+                listOf(
+                    "Dostawców włączasz raz na stronie, aplikacja pobiera je sama",
+                    "Klucz TorBox przekazywany bez wpisywania pilotem",
+                    "Te same ustawienia na każdym urządzeniu",
+                ).forEach { t ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SIconView(SIcon.Check, Ink.Accent, D.icon)
+                        Spacer(Modifier.width(12.dp))
+                        Text(t, style = Typo.Body.copy(fontSize = D.body, lineHeight = D.body * 1.3f))
+                    }
                 }
             }
             Cells(s.compact) { m ->
@@ -172,7 +175,7 @@ private fun SyncLine(syncing: Boolean, now: Long) {
 
 @Composable
 private fun StepCard(number: String, text: String, modifier: Modifier) {
-    Column(modifier.heightIn(min = D.stepMinHeight).background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(D.stepPad), verticalArrangement = Arrangement.spacedBy(D.gap * 0.5f)) {
+    Column(modifier.background(RowFill, SCardShape).border(1.dp, Ink.Border, SCardShape).padding(D.stepPad), verticalArrangement = Arrangement.spacedBy(D.gap * 0.5f)) {
         Text(number, style = Typo.Title.copy(fontSize = D.stepNumber, lineHeight = D.stepNumber * 1.3f, color = Ink.Accent))
         Text(text, style = Typo.Body.copy(fontSize = D.rowText, lineHeight = D.rowText * 1.3f))
     }
@@ -315,7 +318,7 @@ private fun StatusCard(ok: Boolean, title: String, text: String, compact: Boolea
 
 @Composable
 private fun ThemesPanel(s: SettingsState) {
-    PanelBody(SettingsCategory.THEMES, "Jak wygląda Cineo na Twoim ekranie. Zmiana działa od razu.", s, pinLast = true) {
+    PanelBody(SettingsCategory.THEMES, "Jak wygląda Cineo na Twoim ekranie. Zmiana działa od razu.", s) {
         Cells(s.compact) { m ->
             AppTheme.entries.forEachIndexed { i, t ->
                 ThemeCard(t, t == ThemeState.theme, { AppSettings.setTheme(t) }, if (i == 0) m.focusRequester(s.panelEntry) else m)
@@ -396,7 +399,7 @@ private fun SubtitlePreview(size: SubSize, background: SubBackground) {
 
 @Composable
 private fun PlayerPanel(s: SettingsState) {
-    PanelBody(SettingsCategory.PLAYER, "Dźwięk i odtwarzanie kolejnych odcinków.", s, pinLast = true) {
+    PanelBody(SettingsCategory.PLAYER, "Dźwięk i odtwarzanie kolejnych odcinków.", s) {
         ChoiceRow(
             "Język dźwięku w plikach MULTi",
             "Dotyczy plików z kilkoma ścieżkami dźwięku (np. z TorBox lub xt7). Źródła z lektorem lub dubbingiem zostają bez zmian",

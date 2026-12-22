@@ -38,9 +38,10 @@ class SettingsDimens(private val k: Float, val tv: Boolean) {
     // panel
     val panelPadH = d(20f, 20f)
     val panelPadV = d(14f, 20f)
-    val gap = d(11f, 12f)
-    /** TV: free height in a panel is shared between its sections, each gap at most this. */
-    val gapMax = d(28f, 12f)
+    /** The one vertical gap between rows / sections of a panel (the same in every category). */
+    val gap = d(12f, 12f)
+    /** Between the items of one list (the account's ticked points). */
+    val listGap = d(7f, 12f)
     val headerIconBox = d(40f, 44f)
     val headerIcon = d(20f, 22f)
     val headerTitle = s(23f, 22f)
@@ -68,8 +69,7 @@ class SettingsDimens(private val k: Float, val tv: Boolean) {
     val statusDot = d(7f, 8f)
 
     // panel-specific
-    val stepMinHeight = d(84f, 0f)
-    val stepPad = d(16f, 16f)
+    val stepPad = d(14f, 14f)
     val stepNumber = s(18f, 22f)
     val statValue = s(22f, 26f)
     val previewHeight = d(84f, 120f)
@@ -94,24 +94,18 @@ val LocalSettingsDimens = staticCompositionLocalOf { SettingsDimens.Touch }
 val LocalPanelHeight = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 /**
- * The panel's sections: at least [minGap] apart; spare height is shared between the gaps (each at most [maxGap]). With [pinLast]
- * the last section (the main buttons) sits at the bottom and takes whatever is left above it.
+ * The panel's sections, [gap] apart from the top; spare height stays at the bottom. With [pinLast] the last section (the main
+ * buttons) sits at the bottom of the panel instead (never closer than [gap] to the section above).
  */
-class PanelArrangement(private val minGap: Dp, private val maxGap: Dp, private val pinLast: Boolean) : androidx.compose.foundation.layout.Arrangement.Vertical {
-    override val spacing: Dp = minGap
+class PanelArrangement(private val gap: Dp, private val pinLast: Boolean) : androidx.compose.foundation.layout.Arrangement.Vertical {
+    override val spacing: Dp = gap
     override fun androidx.compose.ui.unit.Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
         val n = sizes.size
-        if (n == 0) return
-        val min = minGap.roundToPx()
-        val max = maxGap.roundToPx().coerceAtLeast(min)
-        val pin = pinLast && n > 1
-        val spread = if (pin) n - 2 else n - 1          // gaps that share the spare height
-        val free = totalSize - sizes.sum() - (if (pin) min else 0)
-        val gap = if (spread <= 0) min else (free / spread).coerceIn(min, max)
+        val g = gap.roundToPx()
         var y = 0
         for (i in 0 until n) {
-            outPositions[i] = if (pin && i == n - 1) maxOf(y, totalSize - sizes[i]) else y
-            y = outPositions[i] + sizes[i] + (if (pin && i == n - 2) min else gap)
+            outPositions[i] = if (pinLast && n > 1 && i == n - 1) maxOf(y, totalSize - sizes[i]) else y
+            y = outPositions[i] + sizes[i] + g
         }
     }
 }
