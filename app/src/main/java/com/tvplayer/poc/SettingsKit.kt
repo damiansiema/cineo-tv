@@ -40,6 +40,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.tv.material3.Text
 import com.tvplayer.poc.ui.Ink
 import com.tvplayer.poc.ui.Typo
@@ -140,8 +145,8 @@ internal fun SettingRow(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     onFocus: (Boolean) -> Unit = {},
-    /** A tag under the caption (e.g. "wymaga zalogowania"): never squeezes the title, on TV and phone alike. */
-    tag: String? = null,
+    /** A quiet accent note after " · " ("wymaga zalogowania"): on the title line on TV, on the caption line on a phone. */
+    note: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val d = D
@@ -151,10 +156,34 @@ internal fun SettingRow(
             m.fillMaxWidth().heightIn(min = d.rowHeight).kitTile().padding(horizontal = d.rowPadH, vertical = d.rowPadV),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = Typo.Label.copy(fontSize = d.rowText, lineHeight = d.rowText * 1.25f, fontWeight = FontWeight.SemiBold), color = Ink.TextPrimary.copy(alpha = alpha), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = d.rowCaption, lineHeight = d.rowCaption * 1.3f), color = Ink.TextSecondary.copy(alpha = alpha))
-                if (tag != null) { Spacer(Modifier.height(6.dp)); com.tvplayer.poc.ui.Pill(tag, Ink.Accent) }
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val titleStyle = Typo.Label.copy(fontSize = d.rowText, lineHeight = d.rowText * 1.25f, fontWeight = FontWeight.SemiBold)
+                val captionStyle = Typo.Caption.copy(fontSize = d.rowCaption, lineHeight = d.rowCaption * 1.3f)
+                val noteSpan = SpanStyle(color = Ink.Accent.copy(alpha = alpha), fontWeight = FontWeight.Normal)
+                val noteTitle = noteSpan.copy(fontSize = d.rowText * 0.94f)
+                fun withNote(base: String, span: SpanStyle) = buildAnnotatedString { append(base); withStyle(span) { append(" · $note") } }
+                // where the note goes: on the title line if it fits in one line, else on the caption line, else the caption
+                // shows the note alone (the row never grows and nothing is cut in the middle of a word)
+                val measurer = rememberTextMeasurer()
+                val widthPx = constraints.maxWidth
+                fun fits(t: androidx.compose.ui.text.AnnotatedString, st: androidx.compose.ui.text.TextStyle) =
+                    !measurer.measure(t, st, maxLines = 1, constraints = androidx.compose.ui.unit.Constraints(maxWidth = widthPx)).hasVisualOverflow
+                val place = when {
+                    note == null -> 0
+                    !com.tvplayer.poc.LocalMobile.current || caption == null -> 1
+                    fits(withNote(title, noteTitle), titleStyle) -> 1
+                    fits(withNote(caption, noteSpan), captionStyle) -> 2
+                    else -> 3
+                }
+                Column {
+                    Text(if (place == 1) withNote(title, noteTitle) else androidx.compose.ui.text.AnnotatedString(title), style = titleStyle, color = Ink.TextPrimary.copy(alpha = alpha), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val cap = when (place) {
+                        2 -> withNote(caption!!, noteSpan)
+                        3 -> buildAnnotatedString { withStyle(noteSpan) { append(note!!) } }
+                        else -> caption?.let { androidx.compose.ui.text.AnnotatedString(it) }
+                    }
+                    if (cap != null) Text(cap, style = captionStyle, color = Ink.TextSecondary.copy(alpha = alpha))
+                }
             }
             if (trailing != null) {
                 Spacer(Modifier.width(d.gap))

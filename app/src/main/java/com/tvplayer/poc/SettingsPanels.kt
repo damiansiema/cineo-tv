@@ -190,7 +190,7 @@ private fun ProviderRowItem(row: ProviderRow, onToggle: (Boolean) -> Unit, onCon
     val scope = rememberCoroutineScope()
     val onChildFocus: (Boolean) -> Unit = { if (it) scope.launch { bring.bringIntoView() } }
     val d = D
-    SettingRow(row.name, row.filename, Modifier.bringIntoViewRequester(bring), tag = if (row.needsLogin) "wymaga zalogowania" else null) {
+    SettingRow(row.name, row.filename, Modifier.bringIntoViewRequester(bring), note = if (row.needsLogin) "wymaga zalogowania" else null) {
         val entryMod = if (entry != null) Modifier.focusRequester(entry) else Modifier
         if (row.requiresConfig) {
             Focusable(onConfig, entryMod.size(width = d.switchW, height = d.segmentHeight), radius = 9.dp, onFocus = onChildFocus) {
