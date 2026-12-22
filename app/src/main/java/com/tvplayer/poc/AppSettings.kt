@@ -16,6 +16,9 @@ object AppSettings {
     /** TorBox files listed next to the providers' sources. */
     var showTorBoxSources by mutableStateOf(true)
         private set
+    /** TorBox sources in 4K: the user's choice, or - never changed - on when the screen can show 4K (local only, not synced). */
+    var showTorBox4k by mutableStateOf(true)
+        private set
     var autoSubtitles by mutableStateOf(true)
         private set
     var subLang by mutableStateOf(SubLang.PL)
@@ -36,6 +39,7 @@ object AppSettings {
         if (prefs != null) return
         val p = context.getSharedPreferences("cineo_settings", Context.MODE_PRIVATE).also { prefs = it }
         showTorBoxSources = p.getBoolean("torbox_sources", true)
+        showTorBox4k = torBox4kSetting(if (p.contains("torbox_4k")) p.getBoolean("torbox_4k", true) else null, displaySupports4k(context))
         autoSubtitles = p.getBoolean("auto_subtitles", true)
         subLang = enumOr(p.getString("sub_lang", null), SubLang.PL)
         subSize = enumOr(p.getString("sub_size", null), SubSize.MEDIUM)
@@ -59,6 +63,7 @@ object AppSettings {
     }
 
     fun setShowTorBox(on: Boolean) { showTorBoxSources = on; put("torbox_sources", on) }
+    fun changeShowTorBox4k(on: Boolean) { showTorBox4k = on; put("torbox_4k", on) }
     fun setAutoSubs(on: Boolean) { autoSubtitles = on; put("auto_subtitles", on) }
     fun setSubLanguage(v: SubLang) { subLang = v; put("sub_lang", v.name) }
     fun setSubtitleSize(v: SubSize) { subSize = v; put("sub_size", v.name) }
@@ -76,3 +81,15 @@ object AppSettings {
         put("provider_notes", JSONObject(next as Map<*, *>).toString())
     }
 }
+
+/** "Pokazuj źródła 4K": the user's own choice wins; never changed -> on only when the screen can show 4K. */
+internal fun torBox4kSetting(stored: Boolean?, screen4k: Boolean): Boolean = stored ?: screen4k
+
+/** A display mode at least 2160 lines high (the shorter side, so a phone held upright counts the same). */
+internal fun supports4k(modes: List<Pair<Int, Int>>): Boolean = modes.any { (w, h) -> minOf(w, h) >= 2160 }
+
+private fun displaySupports4k(context: Context): Boolean = runCatching {
+    val dm = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+    val d = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: return@runCatching false
+    supports4k(d.supportedModes.map { it.physicalWidth to it.physicalHeight })
+}.getOrDefault(false)
