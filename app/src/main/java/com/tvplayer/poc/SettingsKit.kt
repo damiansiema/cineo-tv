@@ -140,6 +140,8 @@ internal fun SettingRow(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     onFocus: (Boolean) -> Unit = {},
+    /** A tag under the caption (e.g. "wymaga zalogowania"): never squeezes the title, on TV and phone alike. */
+    tag: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val d = D
@@ -152,6 +154,7 @@ internal fun SettingRow(
             Column(Modifier.weight(1f)) {
                 Text(title, style = Typo.Label.copy(fontSize = d.rowText, lineHeight = d.rowText * 1.25f, fontWeight = FontWeight.SemiBold), color = Ink.TextPrimary.copy(alpha = alpha), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = d.rowCaption, lineHeight = d.rowCaption * 1.3f), color = Ink.TextSecondary.copy(alpha = alpha))
+                if (tag != null) { Spacer(Modifier.height(6.dp)); com.tvplayer.poc.ui.Pill(tag, Ink.Accent) }
             }
             if (trailing != null) {
                 Spacer(Modifier.width(d.gap))

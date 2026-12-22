@@ -111,6 +111,7 @@ fun SettingsScreen(
     var appNote by remember { mutableStateOf<String?>(null) }
     var listNote by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var credsFor by remember { mutableStateOf<ProviderRow?>(null) }
+    var withLogin by remember { mutableStateOf<Set<String>>(emptySet()) }
     var login by remember { mutableStateOf(false) }
     val overrides = remember { mutableStateMapOf<String, Boolean>() } // file name -> switch position while a change is in flight
     val inFlight = remember { mutableStateMapOf<String, Boolean>() }
@@ -120,18 +121,27 @@ fun SettingsScreen(
 
     suspend fun refresh() {
         // tb7 without a login on this device is never listed (it is removed at the next sync / update)
-        try { providers = ProviderManager.list(paths).filter { it.filename != "$TB7_PLUGIN_ID.py" || tb7Allowed(Tb7.configured()) } }
+        try {
+            val list = ProviderManager.list(paths).filter { it.filename != "$TB7_PLUGIN_ID.py" || tb7Allowed(Tb7.configured()) }
+            // which login providers have a login saved here (only "is it set", never the values)
+            withLogin = list.filter { loginProvider(it.filename, it.requiresConfig) }.filter { p ->
+                runCatching { ProviderManager.getCredentials(paths, p.id).let { it.login.isNotBlank() && it.passwordSet } }.getOrDefault(false)
+            }.map { it.filename }.toSet()
+            providers = list
+        }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (t: Throwable) { listNote = true to ("Błąd listy dostawców: " + t.safeMessage()) }
     }
     LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) { ProviderUpdates.checkNotesIfDue() } // "Dostawcy z uwagami": notes from repo.json
     LaunchedEffect(Unit) { ProviderUpdates.checkIfDue(paths) } // the "!" badge: at most once per TTL, signed out only
     LaunchedEffect(CineoAccount.syncTick) { if (CineoAccount.syncTick > 0) refresh() }
     LaunchedEffect(Unit) { CineoAccount.syncIfStale(appContext) }
     LaunchedEffect(listNote) { if (listNote != null) { delay(6000); listNote = null } }
     LaunchedEffect(Unit) { if (autoFocus) { if (!mobile) runCatching { firstFocus.requestFocus() }; onAutoFocused() } }
 
-    val rows: List<ProviderRow>? = remember(providers, signedIn, view, overrides.toMap()) {
-        providers?.let { l -> buildProviderRows(l, signedIn, view).map { r -> overrides[r.filename]?.let { r.copy(enabled = it) } ?: r } }
+    val rows: List<ProviderRow>? = remember(providers, signedIn, view, overrides.toMap(), withLogin) {
+        providers?.let { l -> buildProviderRows(l, signedIn, view, withLogin).map { r -> overrides[r.filename]?.let { r.copy(enabled = it) } ?: r } }
     }
 
     fun toggle(row: ProviderRow, on: Boolean) {
@@ -233,7 +243,7 @@ fun SettingsScreen(
             provider = info,
             paths = paths,
             onDismiss = { credsFor = null },
-            onSaved = { msg -> listNote = false to msg; credsFor = null },
+            onSaved = { msg -> listNote = false to msg; credsFor = null; scope.launch { refresh() } },
             onError = { msg -> listNote = true to msg },
         ) else credsFor = null
     }

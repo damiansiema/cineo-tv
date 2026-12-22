@@ -91,10 +91,15 @@ fun preferredTextLanguages(language: String, autoEnabled: Boolean, subLang: SubL
 // ---------------------------------------------------------------------------------------------------------------
 
 /** A short note for the list in Settings, from a provider's error text. */
+private val POLISH_NOTES = listOf("chwilowo niedostępny w Twojej sieci")
+
 fun providerNote(raw: String): String {
     val e = raw.lowercase()
+    // a provider that already says it in Polish (e.g. "chwilowo niedostępny w Twojej sieci") is shown as it is
+    POLISH_NOTES.firstOrNull { it.lowercase() in e }?.let { return it }
     return when {
-        listOf("login", "logowan", "zalog", "hasł", "haslo", "password", "credential", "unauthor", "401", "403", "brak danych").any { it in e } ->
+        "403" in e -> "chwilowo niedostępny w Twojej sieci" // a block in front of the site, not a missing login
+        listOf("login", "logowan", "zalog", "hasł", "haslo", "password", "credential", "unauthor", "401", "brak danych").any { it in e } ->
             "wymaga zalogowania do serwisu"
         listOf("timeout", "timed out", "connect", "unreachable", "resolve host", "ssl", "network").any { it in e } ->
             "chwilowo niedostępny w Twojej sieci"

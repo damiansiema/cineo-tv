@@ -190,7 +190,7 @@ private fun ProviderRowItem(row: ProviderRow, onToggle: (Boolean) -> Unit, onCon
     val scope = rememberCoroutineScope()
     val onChildFocus: (Boolean) -> Unit = { if (it) scope.launch { bring.bringIntoView() } }
     val d = D
-    SettingRow(row.name, row.filename, Modifier.bringIntoViewRequester(bring)) {
+    SettingRow(row.name, row.filename, Modifier.bringIntoViewRequester(bring), tag = if (row.needsLogin) "wymaga zalogowania" else null) {
         val entryMod = if (entry != null) Modifier.focusRequester(entry) else Modifier
         if (row.requiresConfig) {
             Focusable(onConfig, entryMod.size(width = d.switchW, height = d.segmentHeight), radius = 9.dp, onFocus = onChildFocus) {
@@ -372,9 +372,12 @@ private fun AppPanel(s: SettingsState) {
         },
     ) {
         SectionLabel("Dostawcy z uwagami")
-        val notes = AppSettings.providerNotes
-        if (notes.isEmpty()) SettingRow("Brak uwag")
-        else notes.entries.sortedBy { it.key }.forEach { (name, note) -> SettingRow(name, note) }
+        val notes = providerNoteList(s.rows.orEmpty(), AppSettings.providerNotes, ProviderUpdates.notes)
+        when {
+            s.rows == null -> SettingRow("Ładowanie…")
+            notes.isEmpty() -> SettingRow("Brak uwag")
+            else -> notes.forEach { (name, note) -> SettingRow(name, note) }
+        }
     }
 }
 
