@@ -126,7 +126,7 @@ class Tb7SourcesTest {
     @Test fun memoryDoesNotStoreOrMatchOnSize() {
         val picked = src("ext:tb7_provider", host = "POBIERAJ", size = "9,74 GB", owned = false)
         val pick = SourceMemory.pickOf(picked)
-        assertEquals(SourceMemory.Pick("ext:tb7_provider", "POBIERAJ", "PL", "1080p"), pick) // no size in the pick
+        assertEquals(SourceMemory.Pick("ext:tb7_provider", "POBIERAJ", "PL", "1080p"), pick.copy(title = "")) // no size in the pick (the file name is kept for "the same source")
         val small = src("ext:tb7_provider", host = "POBIERAJ", size = "1 GB")
         val big = src("ext:tb7_provider", host = "POBIERAJ", size = "90 GB")
         assertEquals(small, SourceMemory.choose(pick, listOf(small, big))) // equal score: the first, whatever the size
