@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -80,6 +81,8 @@ class SourcesHolder {
     var loadedToken: Int = -1
     /** The movie as searched (with imdb id) and how many automatic repeats for partial results were made since the last search. */
     var searched: Movie? = null
+    /** Episode title / air date sent to providers with the search (null = movie or unknown). */
+    var episodeInfo: EpisodeInfo? = null
     var partialRetries = 0
     /** The remembered source was tried once already (going back from the player shows the list, no second try). */
     var autoTried = false
@@ -142,11 +145,16 @@ fun SourcesScreen(
             // the user's own TorBox files (when a key is set) next to the providers' sources, at the top
             val found = m
             holder.searched = m
+            // episode title (PL + EN) and air date for providers: one cached TMDb request, at most 3 s, null on failure
+            val info = if (m.isTv && season != null && episode != null) {
+                withTimeoutOrNull(3_000) { Tmdb.episodeInfo(m.id, season, episode) }?.takeIf { !it.isEmpty }
+            } else null
+            holder.episodeInfo = info
             val (res, own) = kotlinx.coroutines.coroutineScope {
                 // TorBox files can be hidden in Settings ("Pokazuj pliki TorBox jako źródła")
                 val showTorBox = AppSettings.showTorBoxSources
                 val tb = async { if (showTorBox) runCatching { TorBox.sourcesFor(found, season, episode) } else Result.success(emptyList()) }
-                PythonBridge.findStreams(found, paths, season, episode) to tb.await()
+                PythonBridge.findStreams(found, paths, season, episode, info = info) to tb.await()
             }
             val merged = withoutTorBox(StreamsResult(
                 own.getOrDefault(emptyList()) + res.streams,
@@ -173,7 +181,7 @@ fun SourcesScreen(
             val ids = nextRetry(before.streams, holder.partialRetries) ?: return@LaunchedEffect
             delay(PARTIAL_RETRY_DELAY_MS)
             holder.partialRetries++
-            val fresh = try { PythonBridge.findStreams(m, paths, season, episode, only = ids) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { continue }
+            val fresh = try { PythonBridge.findStreams(m, paths, season, episode, only = ids, info = holder.episodeInfo) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { continue }
             val cur = holder.result
             if (cur == null || holder.searchToken != token) return@LaunchedEffect
             val merged = mergeProviderResults(cur.streams, fresh.streams, ids)
