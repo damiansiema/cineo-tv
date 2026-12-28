@@ -78,8 +78,11 @@ fun MobileShell(
         StartupSound.fadeOut()
         PythonRuntime.startNow()
     }
-    // Back on another tab goes to Główna first; on Główna it leaves the app (system)
+    // Back on another tab goes to Główna first; on Główna it asks before leaving the app
     BackHandler(enabled = shell.tab != Tab.HOME) { shell.tab = Tab.HOME }
+    var askExit by remember { mutableStateOf(false) }
+    BackHandler(enabled = shell.tab == Tab.HOME && !askExit) { askExit = true }
+    if (askExit) ExitConfirmDialog(onStay = { askExit = false })
     Column(Modifier.fillMaxSize().background(Ink.Base)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (shell.tab) {

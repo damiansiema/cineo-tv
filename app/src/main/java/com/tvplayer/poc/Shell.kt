@@ -207,10 +207,13 @@ fun MainShell(
     val focusManager = LocalFocusManager.current
     val railRequesters = remember { Tab.entries.associateWith { FocusRequester() } }
 
-    // Back on a tab: first go to the rail; Back on the rail falls through to the system (leaves the app).
+    // Back on a tab: first go to the rail; Back on the rail would leave the app: ask first ("Wyjść z Cineo?")
     BackHandler(enabled = !shell.railFocused) {
         runCatching { railRequesters.getValue(shell.tab).requestFocus() }
     }
+    var askExit by remember { mutableStateOf(false) }
+    BackHandler(enabled = shell.railFocused && !askExit) { askExit = true }
+    if (askExit) ExitConfirmDialog(onStay = { askExit = false })
     val enterScope = rememberCoroutineScope()
     /** RIGHT / OK-right on a dock item: move focus into the tab's content and collapse the dock - reliably. */
     fun enterContent(switchedTab: Boolean, direction: FocusDirection = FocusDirection.Right) {
