@@ -307,8 +307,22 @@ fun MainShell(
         // ---- left-edge vignette under the island: faint at rest, stronger and wider while it is expanded.
         //      The content below is full-bleed (hero / posters run under the island) and is never resized. ----
         if (top) {
+            // ---- a band of the page background behind the island: content scrolled up (Home with the banner) hides under
+            //      it instead of showing through; at the very top (banner) the island stays see-through on the picture ----
+            val band = islandBandVisible(shell)
+            val bandAlpha by animateFloatAsState(if (band) 1f else 0f, tween(180), label = "islandBand")
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                    .height(IslandTopInset + IslandCollapsedHeight + TopNavDimens.bandFade)
+                    .graphicsLayer { this.alpha = bandAlpha }
+                    .background(Brush.verticalGradient(
+                        0f to Ink.Base,
+                        TopNavDimens.bandSolidFraction to Ink.Base,
+                        1f to Color.Transparent,
+                    )),
+            )
             // ---- top island (overlays the content when expanded; the content is inset below the collapsed island) ----
-            TopIsland(shell, railRequesters, onDown = { downFromIsland(it) }, modifier = Modifier.align(Alignment.TopCenter))
+            TopIsland(shell, railRequesters, onDown = { downFromIsland(it) }, opaque = band, modifier = Modifier.align(Alignment.TopCenter))
             IslandClock(Modifier.align(Alignment.TopEnd).padding(top = IslandTopInset, end = 48.dp).height(IslandCollapsedHeight))
         } else {
         val scrimStrength by animateFloatAsState(if (shell.railFocused) 1f else 0.62f, tween(220), label = "railScrim")
@@ -534,6 +548,8 @@ private fun TopIsland(
     shell: ShellState,
     requesters: Map<Tab, FocusRequester>,
     onDown: (Tab) -> Unit,
+    /** The background band is behind it: no see-through fill. */
+    opaque: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val expanded = shell.railFocused
@@ -544,7 +560,7 @@ private fun TopIsland(
         if (t != shell.tab) { delay(280); shell.restoreFocus = false; shell.tab = t }
     }
     fun focusCb(t: Tab): (Boolean) -> Unit = { f -> focusedTab = if (f) t else if (focusedTab == t) null else focusedTab }
-    val overHero = shell.tab == Tab.HOME
+    val overHero = shell.tab == Tab.HOME && !opaque
     val fill by androidx.compose.animation.animateColorAsState(
         if (overHero) Ink.Surface.copy(alpha = 0.72f) else Ink.Surface, tween(ISLAND_ANIM_MS), label = "islandFill",
     )
@@ -668,4 +684,14 @@ private fun IslandClock(modifier: Modifier = Modifier) {
             shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.7f), blurRadius = 6f),
         ))
     }
+}
+
+/** Only where content can scroll up under the island: Home with the banner, once the list has left its top. */
+@Composable
+private fun islandBandVisible(shell: ShellState): Boolean {
+    val home = shell.home
+    val scrolled by remember(home) {
+        androidx.compose.runtime.derivedStateOf { home.listState.firstVisibleItemIndex > 0 || home.listState.firstVisibleItemScrollOffset > 0 }
+    }
+    return shell.tab == Tab.HOME && home.hero != null && Prefs.showHero && scrolled
 }

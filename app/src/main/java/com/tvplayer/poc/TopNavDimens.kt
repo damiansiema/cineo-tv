@@ -24,6 +24,9 @@ object TopNavDimens {
     // ---- content below the island ----
     val contentStart = 48.dp         // full width, TV safe margin only
     val contentTop = islandTop + islandHeight + 10.dp
+    /** Background band behind the island (Home scrolled with the banner): solid down to the island's bottom, then fades. */
+    val bandFade = 36.dp
+    val bandSolidFraction = 0.75f    // solid to 10 dp below the island: (27 + 42 + 10) / (27 + 42 + 36)
     /** Where the texts of the preview strip / banner start (the picture runs under the island). */
     val textTop = islandTop + islandHeight + 8.dp
 
@@ -42,7 +45,12 @@ object TopNavDimens {
     val homeRowSpacing = 10.dp
     val homeRowPadV = 8.dp           // above and below the cards of a row
     val homeRowCardTop = 46.dp       // the focused card's distance from the top of the rows (its title above it)
-    val homePosterWidth = 112.dp     // 128 with the side dock (-12.5 %)
+    val homePosterWidth = 112.dp     // 128 with the side dock (-12.5 %); skeleton only, the rows compute it:
+    /** Home rows: whole tiles between the 48 dp margins (864 dp): 7 posters ≈ 111 dp, 3 "Kontynuuj" cards = 276 dp. */
+    val homeRowVisible = 7
+    val homeRowGap = 14.dp
+    val homeContinueVisible = 3
+    val homeContinueGap = 18.dp
 
     // ---- Movies / Series ----
     val chipsPadV = 4.dp

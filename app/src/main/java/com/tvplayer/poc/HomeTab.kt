@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import com.tvplayer.poc.ui.TvDialog
 import androidx.compose.ui.focus.focusRequester
@@ -260,19 +261,14 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                     val firstCard = remember { FocusRequester() }
                     Column {
                         Text("Kontynuuj oglądanie", style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
-                        RowBringIntoView(ContentStart) { LazyRow(
-                            modifier = Modifier.enterAtStart(state.rowState("continue"), firstCard),
-                            state = state.rowState("continue"),
-                            overscrollEffect = null,
-                            contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = rowPadV, bottom = rowPadV),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                        ) {
-                            items(history, key = { "${it.mediaType}:${it.tmdbId}" }, contentType = { "continue" }) { e ->
+                        HomeRow(state.rowState("continue"), firstCard, TopNavDimens.homeContinueVisible, TopNavDimens.homeContinueGap) { w, tile ->
+                            itemsIndexed(history, key = { _, it -> "${it.mediaType}:${it.tmdbId}" }, contentType = { _, _ -> "continue" }) { i, e ->
                                 ContinueCard(
                                     e,
                                     onClick = { onContinue(e) },
                                     onLongClick = { menuFor = e },
-                                    modifier = Modifier.atStart(e == history.first(), firstCard)
+                                    width = w ?: 280.dp,
+                                    modifier = Modifier.then(tile(i)).atStart(e == history.first(), firstCard)
                                         .onFocusChanged { if (it.hasFocus) state.preview = e.toMovie() }.rememberFocus(
                                         shell, state.focus, "c:${e.mediaType}:${e.tmdbId}",
                                         default = firstKey == "c:${e.mediaType}:${e.tmdbId}",
@@ -280,7 +276,7 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                     ),
                                 )
                             }
-                        } }
+                        }
                     }
                 }
             }
@@ -290,29 +286,23 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                     val firstCard = remember { FocusRequester() }
                     Column {
                         Text("Moja lista", style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
-                        RowBringIntoView(ContentStart) { LazyRow(
-                            modifier = Modifier.enterAtStart(state.rowState("mylist"), firstCard),
-                            state = state.rowState("mylist"),
-                            overscrollEffect = null,
-                            contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = rowPadV, bottom = rowPadV),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                        ) {
-                            items(myList, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { item ->
+                        HomeRow(state.rowState("mylist"), firstCard, TopNavDimens.homeRowVisible, TopNavDimens.homeRowGap) { w, tile ->
+                            itemsIndexed(myList, key = { _, it -> "${it.mediaType}:${it.id}" }, contentType = { _, _ -> "poster" }) { i, item ->
                                 PosterCard(
                                     item,
                                     onClick = { onItem(item) },
                                     onLongClick = { posterMenuFor = item },
-                                    modifier = Modifier.atStart(item == myList.first(), firstCard)
+                                    modifier = Modifier.then(tile(i)).atStart(item == myList.first(), firstCard)
                                         .onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
                                         shell, state.focus, "l:${item.mediaType}:${item.id}",
                                         default = firstKey == "l:${item.mediaType}:${item.id}",
                                         requester = if (firstKey == "l:${item.mediaType}:${item.id}") shell.entry else null,
                                     ),
-                                    width = homePosterWidth,
+                                    width = w ?: homePosterWidth,
                                     typeBadge = true,
                                 )
                             }
-                        } }
+                        }
                     }
                 }
             }
@@ -329,14 +319,8 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                 val firstCard = remember(row.id) { FocusRequester() }
                 Column {
                     Text(row.title, style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
-                    RowBringIntoView(ContentStart) { LazyRow(
-                        modifier = Modifier.enterAtStart(state.rowState(row.id), firstCard),
-                        state = state.rowState(row.id),
-                        overscrollEffect = null,
-                        contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = rowPadV, bottom = rowPadV),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        items(rowItems, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { item ->
+                    HomeRow(state.rowState(row.id), firstCard, TopNavDimens.homeRowVisible, TopNavDimens.homeRowGap) { w, tile ->
+                        itemsIndexed(rowItems, key = { _, it -> "${it.mediaType}:${it.id}" }, contentType = { _, _ -> "poster" }) { i, item ->
                             val itemKey = "${item.mediaType}:${item.id}"
                             val jump = remember { FocusRequester() }
                             if (jumpTo == itemKey) LaunchedEffect(itemKey) {
@@ -348,21 +332,21 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                 item,
                                 onClick = { onItem(item) },
                                 onLongClick = { posterMenuFor = item },
-                                modifier = Modifier.focusRequester(jump).atStart(item == rowItems.first(), firstCard)
+                                modifier = Modifier.then(tile(i)).focusRequester(jump).atStart(item == rowItems.first(), firstCard)
                                     .onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
                                     shell, state.focus, "p:${row.id}:${item.mediaType}:${item.id}",
                                     // no banner, nothing to continue and an empty list: the very first poster is the default element
                                     default = firstKey == null && row == allRows.first() && item == rowItems.first(),
                                     requester = if (firstKey == null && row == allRows.first() && item == rowItems.first()) shell.entry else null,
                                 ),
-                                width = homePosterWidth,
+                                width = w ?: homePosterWidth,
                                 typeBadge = row.id == "trending" || row.id.startsWith("foryou") || row.id.startsWith("because"),
                             )
                         }
                         if (!row.list.endReached) {
                             item(key = "more", contentType = "more") {
                                 LoadMoreTile(
-                                    width = homePosterWidth,
+                                    width = w ?: homePosterWidth,
                                     loading = row.list.loading,
                                     failed = row.list.error != null,
                                     onClick = {
@@ -375,11 +359,11 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                             }
                                         }
                                     },
-                                    modifier = Modifier.rememberFocus(shell, state.focus, "more:${row.id}"),
+                                    modifier = Modifier.then(tile(rowItems.size)).rememberFocus(shell, state.focus, "more:${row.id}"),
                                 )
                             }
                         }
-                    } }
+                    }
                 }
             }
             item(key = "genres", contentType = "button") {
@@ -444,6 +428,37 @@ private fun Modifier.enterAtStart(row: LazyListState, first: FocusRequester): Mo
 /** Marks the first card of a row (see [enterAtStart]). */
 private fun Modifier.atStart(isFirst: Boolean, first: FocusRequester): Modifier =
     if (isFirst) this.focusRequester(first) else this
+
+/**
+ * One horizontal Home row. Side dock: the framework brings the focused tile in (its left edge lies under the dock).
+ * Top island: exactly [topVisible] whole tiles between the safe margins, moved a whole tile at a time
+ * ([WindowedTileRow], "first out, new in"); [content] then gets the tile width (null = the tile's own width).
+ */
+@Composable
+private fun HomeRow(
+    listState: LazyListState,
+    firstCard: FocusRequester,
+    topVisible: Int,
+    topGap: androidx.compose.ui.unit.Dp,
+    content: androidx.compose.foundation.lazy.LazyListScope.(width: androidx.compose.ui.unit.Dp?, tile: @Composable (Int) -> Modifier) -> Unit,
+) {
+    if (navTop) {
+        com.tvplayer.poc.ui.WindowedTileRow(
+            listState, topVisible, topGap, start = ContentStart, end = ContentStart, padV = rowPadV,
+            modifier = Modifier.enterAtStart(listState, firstCard),
+        ) { w, tile -> content(w, tile) }
+    } else {
+        RowBringIntoView(ContentStart) {
+            LazyRow(
+                modifier = Modifier.enterAtStart(listState, firstCard),
+                state = listState,
+                overscrollEffect = null,
+                contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = rowPadV, bottom = rowPadV),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) { content(null) { Modifier } }
+        }
+    }
+}
 
 /** Long OK / Menu on a "Kontynuuj oglądanie" card. */
 @Composable
