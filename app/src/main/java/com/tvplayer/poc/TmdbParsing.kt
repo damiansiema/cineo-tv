@@ -124,14 +124,66 @@ internal object TmdbParse {
             .firstOrNull()?.optString("key")
     }
 
-    /** An actor's movies and series from `person/{id}/combined_credits`, most popular first, without duplicates. */
+    /**
+     * A person's movies and series from `combined_credits`: roles (cast) and, for directors / writers, their crew work.
+     * Each title once (several roles / jobs = one entry), talk shows and news (appearances as themselves) left out,
+     * most popular first; titles without a poster go to the end.
+     */
     fun personCredits(combined: JSONObject): List<Movie> {
-        val arr = combined.optJSONArray("cast") ?: return emptyList()
+        val all = JSONArray()
         val pop = HashMap<String, Double>()
-        for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { pop["${it.optString("media_type")}:${it.optInt("id")}"] = it.optDouble("popularity", 0.0) }
-        return items(arr, null)
+        fun take(arr: JSONArray?, accept: (JSONObject) -> Boolean) {
+            if (arr == null) return
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (!accept(o)) continue
+                val genres = o.optJSONArray("genre_ids")
+                if (genres != null && (0 until genres.length()).any { genres.optInt(it) in TALK_AND_NEWS }) continue
+                if (isSelf(o.optString("character"))) continue // appearances as themselves (galas, documentaries)
+                val k = "${o.optString("media_type")}:${o.optInt("id")}"
+                pop[k] = maxOf(pop[k] ?: 0.0, o.optDouble("popularity", 0.0))
+                all.put(o)
+            }
+        }
+        take(combined.optJSONArray("cast")) { true }
+        take(combined.optJSONArray("crew")) { it.optString("department") in CREW_DEPARTMENTS }
+        return items(all, null)
             .distinctBy { it.mediaType to it.id }
-            .sortedByDescending { pop["${it.mediaType}:${it.id}"] ?: 0.0 }
+            .sortedWith(compareBy<Movie> { it.posterPath == null }.thenByDescending { pop["${it.mediaType}:${it.id}"] ?: 0.0 })
+    }
+
+    /** Talk, news and reality / game shows: guest appearances, not roles. */
+    private val TALK_AND_NEWS = setOf(10767, 10763, 10764)
+    /** "Self", "Herself - Guest", "Himself (archive footage)"… ("Sam" is a name, so no Polish forms). */
+    private val SELF = Regex("""^\s*(self|himself|herself|themselves)\b""", RegexOption.IGNORE_CASE)
+    internal fun isSelf(character: String) = SELF.containsMatchIn(character)
+    private val CREW_DEPARTMENTS = setOf("Directing", "Writing", "Creator")
+
+    /**
+     * `person/{id}?language=pl-PL&append_to_response=combined_credits,translations`: the Polish biography, else the
+     * English one from the translations, else none.
+     */
+    fun person(o: JSONObject): PersonDetails {
+        var bio = o.optString("biography").clean().orEmpty().trim()
+        if (bio.isEmpty()) {
+            val tr = o.optJSONObject("translations")?.optJSONArray("translations")
+            val english = (0 until (tr?.length() ?: 0)).mapNotNull { tr?.optJSONObject(it) }
+                .filter { it.optString("iso_639_1") == "en" }
+                .sortedBy { if (it.optString("iso_3166_1") == "US") 0 else 1 } // en-US first
+                .mapNotNull { it.optJSONObject("data")?.optString("biography").clean()?.trim()?.takeIf { b -> b.isNotEmpty() } }
+            bio = english.firstOrNull().orEmpty()
+        }
+        return PersonDetails(
+            id = o.optInt("id"),
+            name = o.optString("name"),
+            gender = o.optInt("gender"),
+            birthday = o.optString("birthday").clean().orEmpty(),
+            deathday = o.optString("deathday").clean().orEmpty(),
+            placeOfBirth = o.optString("place_of_birth").clean().orEmpty(),
+            biography = bio,
+            profilePath = o.optString("profile_path").clean(),
+            credits = o.optJSONObject("combined_credits")?.let { personCredits(it) }.orEmpty(),
+        )
     }
 
     /** A catalog item as saved in "Moja lista" (seasons are not stored). */

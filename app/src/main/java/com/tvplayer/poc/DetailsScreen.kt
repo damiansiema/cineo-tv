@@ -125,6 +125,8 @@ fun DetailsScreen(
     }
     val focus = remember { FocusRequester() }
     // back from the player on a series: the episode card takes the focus (SeriesDetails), not the Play button
+    // back from a person's page: the focus goes to that cast member once the cast is there (Play until then)
+    val backToPerson = remember { memory.person }
     LaunchedEffect(Unit) { if (!(movie.isTv && memory.played != null)) runCatching { focus.requestFocus() } }
     val actions: @Composable () -> Unit = { DetailActions(movie, extras?.trailerKey) }
 
@@ -165,7 +167,7 @@ fun DetailsScreen(
                 ) {
                     if (movie.isTv) SeriesDetails(movie, full, focus, onPlay, actions, memory) else MovieDetails(movie, full, focus, onPlay, actions)
                 }
-                extras?.let { Box(Modifier.onFocusChanged { f -> extrasFocused = f.hasFocus }) { DetailExtras(it, onItem, onPerson) } }
+                extras?.let { Box(Modifier.onFocusChanged { f -> extrasFocused = f.hasFocus }) { DetailExtras(it, onItem, onPerson, backToPerson, memory) { memory.person = null } } }
             }
             }
         }
@@ -301,13 +303,24 @@ internal fun openTrailer(context: Context, key: String) {
 }
 
 @Composable
-private fun DetailExtras(extras: Tmdb.Extras, onItem: (Movie) -> Unit, onPerson: (CastMember) -> Unit) {
+private fun DetailExtras(
+    extras: Tmdb.Extras,
+    onItem: (Movie) -> Unit,
+    onPerson: (CastMember) -> Unit,
+    backToPerson: Int? = null,
+    memory: DetailsMemory? = null,
+    onBackFocused: () -> Unit = {},
+) {
     Column(Modifier.fillMaxWidth().background(Ink.Base).padding(bottom = 48.dp)) {
         if (extras.cast.isNotEmpty()) {
             Text("OBSADA", style = Typo.Overline, modifier = Modifier.padding(start = 56.dp, top = 8.dp))
             WindowedRow(
                 extras.cast, visible = CAST_VISIBLE, gap = 16.dp, key = { it.id }, contentType = "person",
                 modifier = Modifier.padding(horizontal = 52.dp),
+                focusIndex = backToPerson?.let { id -> extras.cast.indexOfFirst { it.id == id }.takeIf { it >= 0 } },
+                firstVisible = if (backToPerson != null) memory?.personRowStart else null,
+                onFocusRestored = onBackFocused,
+                onWindowMoved = { memory?.personRowStart = it },
             ) { p, w -> PersonCard(p, w, onClick = { onPerson(p) }) }
         }
         if (extras.similar.isNotEmpty()) {
@@ -643,9 +656,9 @@ private class WindowRow(val list: LazyListState, val visible: Int) {
 }
 
 @Composable
-private fun rememberWindowRow(visible: Int): WindowRow {
-    val list = rememberLazyListState()
-    return remember(list, visible) { WindowRow(list, visible) }
+private fun rememberWindowRow(visible: Int, first: Int = 0): WindowRow {
+    val list = rememberLazyListState(first)
+    return remember(list, visible) { WindowRow(list, visible).also { it.start = first } }
 }
 
 @Composable
@@ -666,14 +679,30 @@ private fun <T> WindowedRow(
     key: (T) -> Any,
     contentType: String,
     modifier: Modifier = Modifier,
+    /** Coming back: this tile takes the focus (the window opens on it), then [onFocusRestored]. */
+    focusIndex: Int? = null,
+    /** The window's first tile coming back (default: so that [focusIndex] is in it). */
+    firstVisible: Int? = null,
+    onFocusRestored: () -> Unit = {},
+    /** The first visible tile, whenever the window moves. */
+    onWindowMoved: (Int) -> Unit = {},
     tile: @Composable (item: T, width: androidx.compose.ui.unit.Dp) -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val width = (maxWidth - RowInset * 2 - gap * (visible - 1)) / visible
-        val row = rememberWindowRow(visible)
+        val start = focusIndex?.let { i ->
+            firstVisible?.takeIf { i in it until it + visible } ?: minOf(i, items.size - visible)
+        }?.coerceAtLeast(0) ?: 0
+        val row = rememberWindowRow(visible, start)
+        LaunchedEffect(row) { androidx.compose.runtime.snapshotFlow { row.start }.collect { onWindowMoved(it) } }
+        val back = remember { FocusRequester() }
+        if (focusIndex != null) LaunchedEffect(Unit) {
+            withFrameNanos { }
+            if (back.tryFocus()) onFocusRestored()
+        }
         HorizontalRow(overscrollEffect = null, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(gap), state = row.list) {
             itemsIndexed(items, key = { _, it -> key(it) }, contentType = { _, _ -> contentType }) { i, item ->
-                Box(Modifier.width(width).windowFocus(row, i)) { tile(item, width) }
+                Box(Modifier.width(width).windowFocus(row, i).then(if (i == focusIndex) Modifier.focusRequester(back) else Modifier)) { tile(item, width) }
             }
         }
     }

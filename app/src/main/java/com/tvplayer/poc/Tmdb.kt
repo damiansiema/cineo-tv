@@ -234,9 +234,18 @@ object Tmdb {
         return known.ifEmpty { null }?.let { "https://image.tmdb.org/t/p/w500$it" }
     }
 
-    /** Movies and series an actor played in, most popular first. */
-    suspend fun personCredits(personId: Int): List<Movie> =
-        TmdbParse.personCredits(get("person/$personId/combined_credits?language=pl-PL"))
+    /** The last few person pages (going back and forth between a title and its cast costs no request). */
+    private val personCache = object : LinkedHashMap<Int, PersonDetails>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, PersonDetails>?) = size > 20
+    }
+
+    /** A person's page in ONE request: details, biography (Polish, else English) and filmography. */
+    suspend fun person(personId: Int): PersonDetails {
+        synchronized(personCache) { personCache[personId] }?.let { return it }
+        val p = TmdbParse.person(get("person/$personId?language=pl-PL&append_to_response=combined_credits,translations"))
+        synchronized(personCache) { personCache[personId] = p }
+        return p
+    }
 
     suspend fun episodes(tvId: Int, season: Int): List<Episode> {
         val arr = get("tv/$tvId/season/$season?language=pl-PL").optJSONArray("episodes") ?: return emptyList()
