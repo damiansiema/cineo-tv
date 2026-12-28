@@ -165,7 +165,10 @@ fun PlayerScreen(
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { Spinner(size = 44.dp) }
         return
     }
-    PlayerContent(source.copy(subtitles = source.subtitles + ready), ready.mapNotNull { Uri.parse(it.url).host }.toSet(), info, onBack, onNextEpisode, onPlayTitle, onOpenTitle)
+    // the player keeps its own (orange) focus look
+    androidx.compose.runtime.CompositionLocalProvider(com.tvplayer.poc.ui.LocalAccentFocus provides true) {
+        PlayerContent(source.copy(subtitles = source.subtitles + ready), ready.mapNotNull { Uri.parse(it.url).host }.toSet(), info, onBack, onNextEpisode, onPlayTitle, onOpenTitle)
+    }
 }
 
 @OptIn(UnstableApi::class)

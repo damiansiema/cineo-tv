@@ -90,10 +90,10 @@ fun LiquidPill(
     selected: Boolean = false,
     restFill: Color = GlassBase.copy(alpha = 0.88f),
     selectedFill: Color = Color.White.copy(alpha = 0.08f),
-    focusedFill: Color = Ink.Accent,
+    focusedFill: Color = focusFill(),
     restContent: Color = Ink.TextSecondary,
     selectedContent: Color = Color.White,
-    focusedContent: Color = Ink.OnAccent,
+    focusedContent: Color = onFocusFill(),
     restRim: Float = 0.08f,
     selectedRim: Float = 0f,
     focusedRim: Float = 1f,
@@ -106,6 +106,7 @@ fun LiquidPill(
     content: @Composable RowScope.(Color) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val rimFocused = focusRim()
     val colorSpec = FocusColorTween
     val fill by animateColorAsState(
         when { focused -> focusedFill; selected -> selectedFill; else -> restFill }, colorSpec, label = "pillFill",
@@ -128,7 +129,7 @@ fun LiquidPill(
                 if (f != focused) { focused = f; onFocusChange(f) }
             }
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .glassSurface(shape, fill, rimAlpha = rim, rimWidth = if (focused) focusedRimWidth else 1.dp, rimColor = if (focused) Ink.Accent else Color.White) // constant width: focus never changes geometry
+            .glassSurface(shape, fill, rimAlpha = rim, rimWidth = if (focused) focusedRimWidth else 1.dp, rimColor = if (focused) rimFocused else Color.White) // constant width: focus never changes geometry
             .clickable(interactionSource = interaction, indication = null) { if (enabled) onClick() },
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
@@ -178,7 +179,8 @@ fun GlassButton(
         modifier = modifier,
         restFill = if (active) Ink.Accent else Color.White.copy(alpha = 0.07f),
         restContent = if (active) Ink.OnAccent else Color.White,
-        focusedFill = if (active) Ink.TextPrimary else Ink.Accent,
+        focusedFill = if (active) Ink.TextPrimary else focusFill(),
+        focusedContent = if (active) Ink.OnFocus else onFocusFill(),
         focusedScale = 1.04f,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
     ) { c ->

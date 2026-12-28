@@ -95,6 +95,22 @@ fun SettingsScreen(
     /** Opens TorBox management (files, delete). */
     onTorBox: () -> Unit = {},
 ) {
+    // Settings keep the orange focus and selection look (buttons, pills, fields, dialogs opened from here)
+    androidx.compose.runtime.CompositionLocalProvider(com.tvplayer.poc.ui.LocalAccentFocus provides true) {
+        SettingsScreenContent(onBack, entryRequester, startPadding, topPadding, autoFocus, onAutoFocused, onTorBox)
+    }
+}
+
+@Composable
+private fun SettingsScreenContent(
+    onBack: (() -> Unit)?,
+    entryRequester: FocusRequester?,
+    startPadding: Dp,
+    topPadding: Dp?,
+    autoFocus: Boolean,
+    onAutoFocused: () -> Unit,
+    onTorBox: () -> Unit,
+) {
     val context = LocalContext.current
     val appContext = context.applicationContext
     val paths = remember { ProviderPaths(appContext.filesDir) }

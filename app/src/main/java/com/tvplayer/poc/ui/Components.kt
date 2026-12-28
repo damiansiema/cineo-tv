@@ -104,6 +104,7 @@ fun TvButton(
     iconFilled: Boolean = false,
 ) {
     val shape = RoundedCornerShape(50)
+    val accentFocus = LocalAccentFocus.current
     val bg = when (kind) {
         ButtonKind.Primary -> Color.White.copy(alpha = 0.14f)
         ButtonKind.Secondary -> Color.White.copy(alpha = 0.07f)
@@ -124,8 +125,12 @@ fun TvButton(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = bg,
             contentColor = fg,
-            focusedContainerColor = when (kind) { ButtonKind.Danger -> Ink.Danger; ButtonKind.Active -> Ink.AccentSoft; else -> Ink.Accent },
-            focusedContentColor = when (kind) { ButtonKind.Danger -> Color.White; else -> Ink.OnAccent },
+            focusedContainerColor = when (kind) {
+                ButtonKind.Danger -> Ink.Danger
+                ButtonKind.Active -> if (accentFocus) Ink.AccentSoft else Ink.FocusFill
+                else -> focusFill()
+            },
+            focusedContentColor = when (kind) { ButtonKind.Danger -> Color.White; else -> onFocusFill() },
             pressedContainerColor = Ink.TextSecondary,
             pressedContentColor = Ink.OnAccent,
             disabledContainerColor = Color.White.copy(alpha = 0.04f),
@@ -133,7 +138,7 @@ fun TvButton(
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, Color.White.copy(alpha = if (kind == ButtonKind.Active) 0f else 0.08f)), shape = shape),
-            focusedBorder = Border(BorderStroke(3.dp, Ink.Accent), shape = shape),
+            focusedBorder = Border(BorderStroke(3.dp, if (kind == ButtonKind.Danger) Ink.Danger else focusRim()), shape = shape),
         ),
     ) {
         Row(
@@ -296,7 +301,7 @@ fun TvToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
         Box(
             Modifier
                 .padding(2.dp)
-                .border(BorderStroke(3.dp, if (focused) Ink.Accent else Color.Transparent), shape)
+                .border(BorderStroke(3.dp, if (focused) focusRim() else Color.Transparent), shape)
                 .padding(5.dp),
         ) {
             Box(Modifier.size(width = 56.dp, height = 32.dp).background(track, shape).padding(3.dp)) {
@@ -358,7 +363,7 @@ fun AppTextField(
             .onFocusChanged { focused = it.isFocused }
             .background(Ink.Surface, shape)
             .border(
-                BorderStroke(if (focused) 3.dp else 1.dp, if (focused) Ink.Accent else Ink.BorderStrong),
+                BorderStroke(if (focused) 3.dp else 1.dp, if (focused) focusRim() else Ink.BorderStrong),
                 shape,
             )
             .padding(horizontal = 18.dp, vertical = 14.dp),
@@ -470,19 +475,23 @@ fun CategoryChip(
 ) {
     val touch = com.tvplayer.poc.LocalMobile.current
     val h = if (touch) ChipDimens.touchHeight else ChipDimens.tvHeight
-    val textStyle = if (compact) Typo.Label.copy(fontSize = ChipDimens.fontSize, lineHeight = ChipDimens.lineHeight) else Typo.Label
+    val accentFocus = LocalAccentFocus.current
+    val base = if (compact) Typo.Label.copy(fontSize = ChipDimens.fontSize, lineHeight = ChipDimens.lineHeight) else Typo.Label
+    // the chosen pill is bold outside Settings (there the orange fill marks it)
+    val textStyle = if (selected && !accentFocus) base.copy(fontWeight = FontWeight.SemiBold) else base
     LiquidPill(
         onClick = onClick,
         modifier = if (compact) modifier.height(h) else modifier,
         selected = selected,
         restFill = GlassBase.copy(alpha = 0.88f),
-        selectedFill = Ink.Accent,
-        selectedContent = Ink.OnAccent,
-        selectedRim = 0f,
-        // focused: the active chip is pure white; an inactive one a lighter matte grey with a clear rim
-        focusedFill = if (selected) Ink.Accent else Ink.SurfaceHigh,
-        focusedContent = if (selected) Ink.OnAccent else Ink.TextPrimary,
-        focusedRim = if (selected) 0f else 1f,
+        // selected: orange in Settings; elsewhere a lighter matte fill, bold light text and a thin light rim
+        selectedFill = if (accentFocus) Ink.Accent else Ink.SelectedFill,
+        selectedContent = if (accentFocus) Ink.OnAccent else Ink.SelectedContent,
+        selectedRim = if (accentFocus) 0f else Ink.SelectedRimAlpha,
+        // focused: Settings keep the orange active chip / grey inactive one; elsewhere every focused chip is light
+        focusedFill = if (accentFocus) (if (selected) Ink.Accent else Ink.SurfaceHigh) else Ink.FocusFill,
+        focusedContent = if (accentFocus) (if (selected) Ink.OnAccent else Ink.TextPrimary) else Ink.OnFocus,
+        focusedRim = if (accentFocus && selected) 0f else 1f,
         focusedScale = 1.02f,
         // compact: the fixed height minus one text line, split above and below (the pill stays fully round)
         contentPadding = if (compact) PaddingValues(horizontal = ChipDimens.padH, vertical = (h - ChipDimens.lineHeightDp) / 2)
