@@ -525,6 +525,7 @@ private fun SourceRow(
                     if (audio.isNotBlank()) GlassTag(audio, accent = if (isAiLector(src)) Ink.Warning else if (audioRank(src) == 0) Ink.Success else null)
                     subsLabel?.let { GlassTag(it, accent = if ("PL" in subs) Ink.Accent else null) }
                     streamType(src)?.let { GlassTag(it) }
+                    if (src.unencrypted) GlassTag("bez szyfrowania")
                     if (seriesNote && !src.episodeAware) GlassTag("bez odcinka")
                 }
             }
@@ -553,6 +554,10 @@ private fun SourceRow(
             Spacer(Modifier.width(8.dp))
         }
         streamType(src)?.let { GlassTag(it) }
+        if (src.unencrypted) {
+            Spacer(Modifier.width(8.dp))
+            GlassTag("bez szyfrowania")
+        }
         }
     }
 }

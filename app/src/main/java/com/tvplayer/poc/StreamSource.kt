@@ -174,3 +174,6 @@ internal fun humanizeProviderError(raw: String): String {
         else -> raw.lines().first().take(140)
     }
 }
+
+/** A direct source served over plain http (shown as "bez szyfrowania"). Resolve-first sources are known only after resolving. */
+val StreamSource.unencrypted: Boolean get() = !needsResolve && url.trim().startsWith("http://", ignoreCase = true)
