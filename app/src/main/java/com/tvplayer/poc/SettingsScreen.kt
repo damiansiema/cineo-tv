@@ -255,7 +255,7 @@ private fun categorySubtitle(cat: SettingsCategory, s: SettingsState): String = 
     SettingsCategory.ACCOUNT -> if (!s.signedIn) "Nie zalogowano" else CineoAccount.view.email?.takeIf { it.length <= 26 } ?: "Zalogowano" // longer: would not fit the tile's one line
     SettingsCategory.PROVIDERS -> s.rows?.let { enabledOfTotal(it) } ?: "Ładowanie…"
     SettingsCategory.TORBOX -> if (TorBox.apiKey.isNotBlank()) "Połączony" else "Niepołączony"
-    SettingsCategory.THEMES -> com.tvplayer.poc.ui.ThemeState.theme.label
+    SettingsCategory.APPEARANCE -> appearanceSubtitle(com.tvplayer.poc.ui.ThemeState.theme, AppSettings.navPosition, tv = !s.compact)
     SettingsCategory.SUBTITLES -> if (AppSettings.autoSubtitles) "Automatycznie dla ENG" else "Bez automatycznych"
     SettingsCategory.PLAYER -> "Dźwięk: " + AppSettings.audioPref.label.lowercase()
     SettingsCategory.APP -> "Wersja ${BuildConfig.VERSION_NAME}"

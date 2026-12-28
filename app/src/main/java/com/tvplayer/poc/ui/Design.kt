@@ -25,7 +25,7 @@ class Palette(
     val scrim: Color,
 )
 
-/** Settings → Motywy. CINEMA is the original warm palette (default). */
+/** Settings → Wygląd (themes). CINEMA is the original warm palette (default). */
 enum class AppTheme(val label: String, val caption: String, val palette: Palette) {
     CINEMA("Kinowy", "Ciepły ciemny, domyślny", Palette(
         Color(0xFF14110F), Color(0xFF1C1815), Color(0xFF26211D), Color(0xFF221C17), Color(0xFF2E2823), Color(0xFF3A332C), Color(0xFF0E0C0A), Color(0xCC0C0A08),

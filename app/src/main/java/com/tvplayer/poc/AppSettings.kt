@@ -31,6 +31,9 @@ object AppSettings {
         private set
     var autoNextEpisode by mutableStateOf(true)
         private set
+    /** Where the TV navigation sits (Settings → Wygląd); local to this device. */
+    var navPosition by mutableStateOf(NavPosition.SIDE)
+        private set
     /** Provider name -> short note, from the last searches (see [mergeProviderNotes]). */
     var providerNotes by mutableStateOf<Map<String, String>>(emptyMap())
         private set
@@ -46,7 +49,8 @@ object AppSettings {
         subBackground = enumOr(p.getString("sub_bg", null), SubBackground.SEMI)
         audioPref = enumOr(p.getString("audio_pref", null), AudioPref.POLISH)
         autoNextEpisode = p.getBoolean("auto_next", true)
-        ThemeState.theme = enumOr(p.getString("theme", null), AppTheme.CINEMA)
+        ThemeState.theme = storedTheme(p.getString(THEME_KEY, null))
+        navPosition = storedNavPosition(p.getString(NAV_POSITION_KEY, null))
         providerNotes = runCatching {
             val o = JSONObject(p.getString("provider_notes", null) ?: "{}")
             o.keys().asSequence().associateWith { o.getString(it) }
@@ -70,7 +74,8 @@ object AppSettings {
     fun setSubtitleBackground(v: SubBackground) { subBackground = v; put("sub_bg", v.name) }
     fun setAudio(v: AudioPref) { audioPref = v; put("audio_pref", v.name) }
     fun setAutoNext(on: Boolean) { autoNextEpisode = on; put("auto_next", on) }
-    fun setTheme(t: AppTheme) { ThemeState.theme = t; put("theme", t.name) }
+    fun setTheme(t: AppTheme) { ThemeState.theme = t; put(THEME_KEY, t.name) }
+    fun setNav(v: NavPosition) { navPosition = v; put(NAV_POSITION_KEY, v.name) }
 
     /** After a search: remember which providers reported a problem (see [mergeProviderNotes]). */
     fun noteSearch(result: StreamsResult) {

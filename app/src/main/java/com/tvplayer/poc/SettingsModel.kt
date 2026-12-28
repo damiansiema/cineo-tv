@@ -24,12 +24,30 @@ enum class SettingsCategory(val title: String) {
     ACCOUNT("Konto Cineo"),
     PROVIDERS("Dostawcy"),
     TORBOX("TorBox"),
-    THEMES("Motywy"),
+    APPEARANCE("Wygląd"),
     SUBTITLES("Napisy"),
     PLAYER("Odtwarzacz"),
     APP("Aplikacja"),
     SUPPORT("Wesprzyj projekt"),
 }
+
+/** Settings → Wygląd → "Położenie nawigacji" (TV only): the side dock (default) or the top island. */
+enum class NavPosition(val label: String) { SIDE("Boczna"), TOP("Górna") }
+
+/** Saved values of Settings → Wygląd (SharedPreferences keys stay as they were before the tab was renamed). */
+const val THEME_KEY = "theme"
+const val NAV_POSITION_KEY = "nav_position"
+
+/** A saved theme name -> the theme; unknown or missing -> the default (Kinowy). */
+fun storedTheme(name: String?): com.tvplayer.poc.ui.AppTheme =
+    com.tvplayer.poc.ui.AppTheme.entries.firstOrNull { it.name == name } ?: com.tvplayer.poc.ui.AppTheme.CINEMA
+
+/** A saved navigation position -> the position; unknown or missing -> the side dock. */
+fun storedNavPosition(name: String?): NavPosition = NavPosition.entries.firstOrNull { it.name == name } ?: NavPosition.SIDE
+
+/** The second line of the "Wygląd" tile: "Kinowy · nawigacja boczna" on TV, the theme alone on a phone. */
+fun appearanceSubtitle(theme: com.tvplayer.poc.ui.AppTheme, nav: NavPosition, tv: Boolean): String =
+    if (tv) "${theme.label} · nawigacja ${nav.label.lowercase()}" else theme.label
 
 /** "przed chwilą" / "5 min temu" / "3 godz. temu" / "2 dni temu"; null when never synced. */
 fun syncAgo(nowMs: Long, lastMs: Long): String? {

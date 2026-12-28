@@ -128,7 +128,7 @@ fun SettingsCategory.icon(): SIcon = when (this) {
     SettingsCategory.ACCOUNT -> SIcon.User
     SettingsCategory.PROVIDERS -> SIcon.Layers
     SettingsCategory.TORBOX -> SIcon.Download
-    SettingsCategory.THEMES -> SIcon.Palette
+    SettingsCategory.APPEARANCE -> SIcon.Palette
     SettingsCategory.SUBTITLES -> SIcon.Subtitles
     SettingsCategory.PLAYER -> SIcon.PlayCircle
     SettingsCategory.APP -> SIcon.Info
