@@ -214,6 +214,7 @@ private fun PlayerContent(
                 val resumeMs = info?.let { WatchHistory.resumePosition(it.movie, it.season, it.episode) }
                 if (resumeMs != null) Log.d(PythonBridge.TAG, "Player: resuming ${info.heading} at ${resumeMs}ms")
                 val item = MediaItem.Builder().setUri(source.url)
+                    .apply { StreamMime.of(source.url, source.streamType)?.let { setMimeType(it) } }
                     .setSubtitleConfigurations(source.subtitles.map { t ->
                         MediaItem.SubtitleConfiguration.Builder(Uri.parse(t.url))
                             .setMimeType(subtitleMime(t.url))

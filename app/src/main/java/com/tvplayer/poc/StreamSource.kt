@@ -14,6 +14,8 @@ data class StreamSource(
     val host: String = "",
     val provider: String = "",
     val needsResolve: Boolean = false,
+    /** Optional stream type from the provider ("hls", "dash", "progressive" or a MIME type); "" = guess from the URL. */
+    val streamType: String = "",
     /** Raw JSON of the provider's resolve_data payload (opaque to Kotlin). */
     val resolveData: String = "{}",
     /** Module id of the provider (builtin name or "ext:<file>"), used by resolve_stream(). */
@@ -48,6 +50,7 @@ fun parseSource(o: JSONObject): StreamSource {
         host = o.optString("host"),
         provider = o.optString("provider"),
         needsResolve = o.optBoolean("needs_resolve", false),
+        streamType = o.optString("stream_type").ifBlank { o.optString("mime_type") }.trim(),
         resolveData = (o.optJSONObject("resolve_data") ?: JSONObject()).toString(),
         providerId = o.optString("provider_id"),
         rawJson = o.toString(),
