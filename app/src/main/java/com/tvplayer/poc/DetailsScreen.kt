@@ -369,7 +369,11 @@ private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPla
             }
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MetaLine(movie.year, movie.rating, "Film")
+                // the IMDb / Metacritic ratings keep their room: the line gives way (one genre) first
+                MetaLine(
+                    movie.year, movie.rating, "Film", Modifier.weight(1f, fill = false),
+                    genres = full.genres, date = Release.fullDate(full.premiere),
+                )
                 ExternalRatingsText(full.imdbId, Modifier.padding(start = 18.dp))
             }
             Spacer(Modifier.height(20.dp))
@@ -447,8 +451,9 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             MetaLine(
-                movie.year, movie.rating, "Serial",
-                extra = if (full.seasons.isNotEmpty()) "${full.seasons.size} ${if (full.seasons.size == 1) "sezon" else "sezonów"}" else null,
+                movie.year, movie.rating, "Serial", Modifier.weight(1f, fill = false),
+                extra = if (full.seasons.isNotEmpty()) Release.seasonsLabel(full.seasons.size) else null,
+                genres = full.genres, date = Release.fullDate(full.premiere),
             )
             ExternalRatingsText(full.imdbId, Modifier.padding(start = 18.dp))
         }

@@ -154,7 +154,8 @@ fun MobileDetailsScreen(
                 Spacer(Modifier.height(10.dp))
                 MetaLine(
                     movie.year, movie.rating, if (movie.isTv) "Serial" else "Film",
-                    extra = if (movie.isTv && full.seasons.isNotEmpty()) "${full.seasons.size} ${if (full.seasons.size == 1) "sezon" else "sezonów"}" else null,
+                    extra = if (movie.isTv && full.seasons.isNotEmpty()) Release.seasonsLabel(full.seasons.size) else null,
+                    genres = full.genres, date = Release.fullDate(full.premiere), maxLines = 2,
                 )
                 Spacer(Modifier.height(8.dp))
                 ExternalRatingsText(full.imdbId)

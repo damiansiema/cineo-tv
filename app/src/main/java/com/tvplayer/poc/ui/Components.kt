@@ -47,6 +47,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -514,10 +515,23 @@ fun SkeletonBox(modifier: Modifier = Modifier, radius: Dp = 14.dp) {
 
 /** Apple-style metadata line: `2026  ·  ★ 6.4  ·  Film` - calm light-grey text, only the star is warm gold (no boxed badge). */
 @Composable
-fun MetaLine(year: String, rating: Double, kind: String, modifier: Modifier = Modifier, extra: String? = null) {
+fun MetaLine(
+    year: String,
+    rating: Double,
+    kind: String,
+    modifier: Modifier = Modifier,
+    extra: String? = null,
+    /** Details: genres (up to two, "Dramat/Fantasy"; one when the line does not fit) and the premiere ("19 grudnia 2026"). */
+    genres: List<String> = emptyList(),
+    date: String? = null,
+    /** The line never wraps on TV; a phone may allow 2. */
+    maxLines: Int = 1,
+) {
     val grey = Ink.TextSecondary
     val gold = Color(0xFFFFC857)
     val sep = "  ·  "
+    var genreCount by remember(genres) { mutableIntStateOf(2) }
+    val genreText = com.tvplayer.poc.Release.genreLabel(genres, genreCount)
     val text = androidx.compose.ui.text.buildAnnotatedString {
         var first = true
         fun gap() { if (!first) append(sep); first = false }
@@ -528,9 +542,16 @@ fun MetaLine(year: String, rating: Double, kind: String, modifier: Modifier = Mo
             append(" %.1f".format(rating))
         }
         if (kind.isNotBlank()) { gap(); append(kind) }
+        if (genreText != null) { gap(); append(genreText) }
+        if (!date.isNullOrBlank()) { gap(); append(date) }
         if (!extra.isNullOrBlank()) { gap(); append(extra) }
     }
-    Text(text, style = Typo.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = grey, maxLines = 1, modifier = modifier)
+    Text(
+        text, style = Typo.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = grey,
+        maxLines = maxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier,
+        // too long for the line(s): one genre instead of two (never a wrap on TV)
+        onTextLayout = { if (it.hasVisualOverflow && genreCount > 1 && genres.size > 1) genreCount = 1 },
+    )
 }
 
 /**

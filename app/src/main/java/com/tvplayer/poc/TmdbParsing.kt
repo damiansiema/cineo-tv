@@ -154,6 +154,30 @@ internal object TmdbParse {
 
     /** Talk, news and reality / game shows: guest appearances, not roles. */
     private val TALK_AND_NEWS = setOf(10767, 10763, 10764)
+    /** Genre names of a `movie/{id}` / `tv/{id}` answer (in its language, TMDb order). */
+    fun genres(o: JSONObject): List<String> {
+        val arr = o.optJSONArray("genres") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("name")?.clean()?.trim() }.filter { it.isNotEmpty() }
+    }
+
+    /**
+     * The premiere shown on the details line: a movie's Polish cinema release (release_dates, PL, theatrical, else limited),
+     * else TMDb's release_date; a series' first_air_date. "" when unknown.
+     */
+    fun premiere(o: JSONObject, tv: Boolean): String {
+        if (tv) return o.optString("first_air_date").clean().orEmpty()
+        val countries = o.optJSONObject("release_dates")?.optJSONArray("results")
+        val pl = (0 until (countries?.length() ?: 0)).mapNotNull { countries?.optJSONObject(it) }.firstOrNull { it.optString("iso_3166_1") == "PL" }
+        val dates = pl?.optJSONArray("release_dates")
+        if (dates != null) {
+            val list = (0 until dates.length()).mapNotNull { dates.optJSONObject(it) }
+            for (type in listOf(3, 2)) { // 3 = theatrical, 2 = limited theatrical
+                list.filter { it.optInt("type") == type }.mapNotNull { it.optString("release_date").clean()?.take(10) }.minOrNull()?.let { return it }
+            }
+        }
+        return o.optString("release_date").clean().orEmpty()
+    }
+
     /** "Self", "Herself - Guest", "Himself (archive footage)"… ("Sam" is a name, so no Polish forms). */
     private val SELF = Regex("""^\s*(self|himself|herself|themselves)\b""", RegexOption.IGNORE_CASE)
     internal fun isSelf(character: String) = SELF.containsMatchIn(character)

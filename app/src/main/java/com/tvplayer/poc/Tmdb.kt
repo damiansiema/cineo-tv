@@ -45,6 +45,10 @@ data class Movie(
     val releaseDate: String = "",
     /** TMDb status ("Released", "In Production", "Returning Series"…); only known after Tmdb.details. */
     val status: String = "",
+    /** Genre names in Polish (TMDb order); only known after Tmdb.details. */
+    val genres: List<String> = emptyList(),
+    /** Movie: the Polish cinema premiere, else TMDb's main date; series: the first episode ("" = unknown). After Tmdb.details. */
+    val premiere: String = "",
 ) {
     val isUpcoming get() = Release.isUpcoming(releaseDate, status)
     val isTv get() = mediaType == "tv"
@@ -132,7 +136,7 @@ object Tmdb {
         // already fetched by the details screen (one combined request): no second trip to TMDb
         cachedFull(item)?.let { return parseDetails(item, it) }
         val type = if (item.isTv) "tv" else "movie"
-        return parseDetails(item, get("$type/${item.id}?language=pl-PL&append_to_response=external_ids"))
+        return parseDetails(item, get("$type/${item.id}?language=pl-PL&append_to_response=external_ids${if (item.isTv) "" else ",release_dates"}"))
     }
 
     private fun parseDetails(item: Movie, o: JSONObject): Movie {
@@ -149,6 +153,8 @@ object Tmdb {
                 seasons = seasons,
                 releaseDate = o.optString("first_air_date").ifBlank { item.releaseDate },
                 status = o.optString("status"),
+                genres = TmdbParse.genres(o),
+                premiere = TmdbParse.premiere(o, tv = true),
             )
         }
         val imdb = o.optString("imdb_id").clean()
@@ -157,6 +163,7 @@ object Tmdb {
         return item.copy(
             originalTitle = o.optString("original_title", item.title), imdbId = imdb,
             releaseDate = o.optString("release_date").ifBlank { item.releaseDate }, status = o.optString("status"),
+            genres = TmdbParse.genres(o), premiere = TmdbParse.premiere(o, tv = false),
         )
     }
 
@@ -172,7 +179,9 @@ object Tmdb {
     /** The details screen's data in ONE request (before: two). [details] reuses it afterwards. */
     suspend fun detailsAndExtras(item: Movie): Pair<Movie, Extras> {
         val type = if (item.isTv) "tv" else "movie"
-        val o = get("$type/${item.id}?language=pl-PL&append_to_response=external_ids,credits,videos,recommendations&include_video_language=pl,en")
+        // movies: + release_dates (the Polish cinema premiere on the info line)
+        val dates = if (item.isTv) "" else ",release_dates"
+        val o = get("$type/${item.id}?language=pl-PL&append_to_response=external_ids,credits,videos,recommendations$dates&include_video_language=pl,en")
         synchronized(fullCache) { fullCache[fullKey(item)] = o }
         return parseDetails(item, o) to parseExtras(item, o)
     }
