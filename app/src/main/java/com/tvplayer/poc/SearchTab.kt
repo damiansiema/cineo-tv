@@ -105,6 +105,7 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
                 CategoryChip(
                     label, selected = state.filter == i, onClick = { state.filter = i },
                     modifier = Modifier.rememberFocus(shell, state.focus, "filter:$i", requester = filterRequesters[i]),
+                    compact = true,
                 )
             }
             if (suggestions.isNotEmpty()) {
@@ -119,6 +120,7 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
                             text, selected = false,
                             onClick = { state.query = text; Prefs.addSearch(text) },
                             modifier = Modifier.rememberFocus(shell, state.focus, "sug:${text.lowercase()}"),
+                            compact = true,
                         )
                     }
                 }
@@ -157,12 +159,14 @@ internal fun RecentSearchesRow(shell: ShellState, state: SearchState) {
                     CategoryChip(
                         text, selected = false, onClick = { state.query = text },
                         modifier = Modifier.rememberFocus(shell, state.focus, "recent:$text"),
+                        compact = true,
                     )
                 }
                 item(key = "recent-clear") {
                     CategoryChip(
                         "✕  Wyczyść", selected = false, onClick = { Prefs.clearSearches() },
                         modifier = Modifier.rememberFocus(shell, state.focus, "recent-clear"),
+                        compact = true,
                     )
                 }
             }

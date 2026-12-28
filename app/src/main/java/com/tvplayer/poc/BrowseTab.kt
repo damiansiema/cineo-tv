@@ -113,7 +113,8 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
         ) {
             item(key = "filters", contentType = "chip") {
                 CategoryChip(
-                    if (state.filters.active) "Filtry · ${state.filters.count}" else "Filtry",
+                    compact = true,
+                    label = if (state.filters.active) "Filtry · ${state.filters.count}" else "Filtry",
                     selected = state.filters.active,
                     onClick = { filtersOpen = true },
                     modifier = Modifier.rememberFocus(shell, state.focus, "chip:filters"),
@@ -121,7 +122,8 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
             }
             itemsIndexed(state.categories, key = { _, c -> c.id }, contentType = { _, _ -> "chip" }) { i, c ->
                 CategoryChip(
-                    c.label,
+                    compact = true,
+                    label = c.label,
                     selected = i == state.selected,
                     onClick = { state.selected = i },
                     onFocusChange = { f -> if (f) focusedChip = i else if (focusedChip == i) focusedChip = -1 },

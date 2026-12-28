@@ -465,10 +465,15 @@ fun CategoryChip(
     onFocusChange: (Boolean) -> Unit = {},
     /** The label fills the (externally fixed) pill width and is centred. */
     fillWidth: Boolean = false,
+    /** The smaller category pill of Movies / Series / Search (sizes in [ChipDimens]). */
+    compact: Boolean = false,
 ) {
+    val touch = com.tvplayer.poc.LocalMobile.current
+    val h = if (touch) ChipDimens.touchHeight else ChipDimens.tvHeight
+    val textStyle = if (compact) Typo.Label.copy(fontSize = ChipDimens.fontSize, lineHeight = ChipDimens.lineHeight) else Typo.Label
     LiquidPill(
         onClick = onClick,
-        modifier = modifier,
+        modifier = if (compact) modifier.height(h) else modifier,
         selected = selected,
         restFill = GlassBase.copy(alpha = 0.88f),
         selectedFill = Ink.Accent,
@@ -479,11 +484,13 @@ fun CategoryChip(
         focusedContent = if (selected) Ink.OnAccent else Ink.TextPrimary,
         focusedRim = if (selected) 0f else 1f,
         focusedScale = 1.02f,
-        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+        // compact: the fixed height minus one text line, split above and below (the pill stays fully round)
+        contentPadding = if (compact) PaddingValues(horizontal = ChipDimens.padH, vertical = (h - ChipDimens.lineHeightDp) / 2)
+        else PaddingValues(horizontal = 22.dp, vertical = 10.dp),
         onFocusChange = onFocusChange,
     ) { c ->
-        if (fillWidth) Text(label, color = c, style = Typo.Label, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        else Text(label, color = c, style = Typo.Label, maxLines = 1)
+        if (fillWidth) Text(label, color = c, style = textStyle, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        else Text(label, color = c, style = textStyle, maxLines = 1)
     }
 }
 
@@ -529,4 +536,14 @@ fun Modifier.reportFocus(): Modifier {
     val report = LocalFocusReport.current ?: return this
     val fr = remember { androidx.compose.ui.focus.FocusRequester() }
     return this.then(Modifier.focusRequester(fr).onFocusChanged { if (it.isFocused) report(fr) })
+}
+
+/** The category pills of Movies / Series / Search ([CategoryChip] with compact = true): one place for their size. */
+object ChipDimens {
+    val tvHeight = 34.dp          // was ~40 dp
+    val touchHeight = 40.dp       // phone / tablet: a comfortable touch target
+    val fontSize = 14.sp          // was 15 sp
+    val lineHeight = 18.sp
+    val lineHeightDp = 18.dp      // the same line in dp (font scale 1 on TV), for the vertical padding
+    val padH = 16.dp              // was 22 dp
 }

@@ -311,10 +311,11 @@ private fun MobileBrowse(shell: ShellState, state: BrowseState, title: String, o
                     if (state.filters.active) "Filtry · ${state.filters.count}" else "Filtry",
                     selected = state.filters.active,
                     onClick = { filtersOpen = true },
+                    compact = true,
                 )
             }
             itemsIndexed(state.categories, key = { _, c -> c.id }, contentType = { _, _ -> "chip" }) { i, c ->
-                CategoryChip(c.label, selected = i == state.selected, onClick = { state.selected = i })
+                CategoryChip(c.label, selected = i == state.selected, onClick = { state.selected = i }, compact = true)
             }
         }
         val list = state.current
@@ -361,7 +362,7 @@ private fun MobileSearch(shell: ShellState, state: SearchState, onItem: (Movie) 
             modifier = Modifier.padding(vertical = 10.dp),
         ) {
             FILTERS.forEachIndexed { i, label ->
-                CategoryChip(label, selected = state.filter == i, onClick = { state.filter = i })
+                CategoryChip(label, selected = state.filter == i, onClick = { state.filter = i }, compact = true)
             }
         }
         val suggestions = RecentSearches.suggestions(Prefs.recentSearches, state.results.orEmpty().map { it.title }, state.query)
@@ -371,7 +372,7 @@ private fun MobileSearch(shell: ShellState, state: SearchState, onItem: (Movie) 
                 contentPadding = PaddingValues(bottom = 8.dp),
             ) {
                 items(suggestions, key = { "sug:${it.lowercase()}" }) { text ->
-                    CategoryChip(text, selected = false, onClick = { state.query = text; Prefs.addSearch(text) })
+                    CategoryChip(text, selected = false, onClick = { state.query = text; Prefs.addSearch(text) }, compact = true)
                 }
             }
         }
