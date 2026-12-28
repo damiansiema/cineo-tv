@@ -159,6 +159,7 @@ fun MobileDetailsScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 ExternalRatingsText(full.imdbId)
+                StreamingRow(full.streaming, Modifier.padding(top = 10.dp), attributionBelow = true)
                 Spacer(Modifier.height(16.dp))
                 LiquidButton(
                     if (movie.isTv) "Odtwórz  S%d · O%d".format(season, episode) else "Odtwórz",

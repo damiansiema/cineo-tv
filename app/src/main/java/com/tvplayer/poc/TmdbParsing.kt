@@ -154,6 +154,23 @@ internal object TmdbParse {
 
     /** Talk, news and reality / game shows: guest appearances, not roles. */
     private val TALK_AND_NEWS = setOf(10767, 10763, 10764)
+    /**
+     * Services that stream the title in their subscription ("flatrate") in [region], from the appended
+     * `watch/providers`, in TMDb's display order, each once. Rent / buy are left out; nothing for the region = empty.
+     */
+    fun streaming(o: JSONObject, region: String = "PL", max: Int = 6): List<WatchProvider> {
+        val arr = o.optJSONObject("watch/providers")?.optJSONObject("results")?.optJSONObject(region)?.optJSONArray("flatrate")
+            ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .sortedBy { it.optInt("display_priority", Int.MAX_VALUE) }
+            .mapNotNull { p ->
+                val logo = p.optString("logo_path").clean() ?: return@mapNotNull null
+                WatchProvider(p.optInt("provider_id"), p.optString("provider_name"), logo)
+            }
+            .distinctBy { it.id }
+            .take(max)
+    }
+
     /** Genre names of a `movie/{id}` / `tv/{id}` answer (in its language, TMDb order). */
     fun genres(o: JSONObject): List<String> {
         val arr = o.optJSONArray("genres") ?: return emptyList()

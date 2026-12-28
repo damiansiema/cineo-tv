@@ -199,6 +199,47 @@ private fun DetailActions(movie: Movie, trailerKey: String?) {
 }
 
 /** "IMDb 7.8 · 🍅 93% · Metacritic 74" next to TMDb's score (only with an OMDb key and a known imdb_id). */
+/** Sizes of the "Dostępne w:" row (streaming services in Poland). */
+internal object StreamingDimens {
+    val logo = 28.dp
+    val corner = 7.dp
+    val gap = 8.dp
+}
+
+/**
+ * "Dostępne w:" + the logos of the services that have the title in their subscription in Poland (not focusable, they
+ * open nothing) and the source TMDb requires to be named: "Dane o dostępności: JustWatch". Nothing when the list is empty.
+ * [attributionBelow]: the source on its own line (a phone's narrow screen).
+ */
+@Composable
+internal fun StreamingRow(providers: List<WatchProvider>, modifier: Modifier = Modifier, attributionBelow: Boolean = false) {
+    if (providers.isEmpty()) return
+    val attribution: @Composable () -> Unit = {
+        Text("Dane o dostępności: JustWatch", style = Typo.Caption.copy(fontSize = 11.sp, color = Ink.TextTertiary), maxLines = 1)
+    }
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Dostępne w:", style = Typo.Caption.copy(fontSize = 13.sp, color = Ink.TextSecondary))
+            Spacer(Modifier.width(10.dp))
+            providers.forEach { p ->
+                com.tvplayer.poc.ui.TileImage(
+                    p.logoUrl, p.name, StreamingDimens.logo, StreamingDimens.logo,
+                    Modifier.size(StreamingDimens.logo).clip(RoundedCornerShape(StreamingDimens.corner)),
+                )
+                Spacer(Modifier.width(StreamingDimens.gap))
+            }
+            if (!attributionBelow) {
+                Spacer(Modifier.width(6.dp))
+                attribution()
+            }
+        }
+        if (attributionBelow) {
+            Spacer(Modifier.height(4.dp))
+            attribution()
+        }
+    }
+}
+
 @Composable
 internal fun ExternalRatingsText(imdbId: String, modifier: Modifier = Modifier) {
     var r by remember(imdbId) { mutableStateOf<ExternalRatings?>(null) }
@@ -376,7 +417,8 @@ private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPla
                 )
                 ExternalRatingsText(full.imdbId, Modifier.padding(start = 18.dp))
             }
-            Spacer(Modifier.height(20.dp))
+            StreamingRow(full.streaming, Modifier.padding(top = 12.dp))
+            Spacer(Modifier.height(if (full.streaming.isEmpty()) 20.dp else 16.dp))
             Text(movie.overview.ifBlank { "Brak opisu w języku polskim." }, style = Typo.BodySecondary, maxLines = 6, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(32.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -457,7 +499,8 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
             )
             ExternalRatingsText(full.imdbId, Modifier.padding(start = 18.dp))
         }
-        Spacer(Modifier.height(8.dp))
+        StreamingRow(full.streaming, Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(if (full.streaming.isEmpty()) 8.dp else 6.dp))
         Text(
             movie.overview.ifBlank { "Brak opisu w języku polskim." },
             style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp),

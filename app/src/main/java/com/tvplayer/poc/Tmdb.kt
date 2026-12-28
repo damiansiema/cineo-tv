@@ -27,6 +27,11 @@ data class Episode(
 
 /** A catalog item: a movie or a TV series (`mediaType` = "movie" | "tv"). */
 @androidx.compose.runtime.Immutable
+/** A streaming service (TMDb watch/providers, data from JustWatch). */
+data class WatchProvider(val id: Int, val name: String, val logoPath: String) {
+    val logoUrl get() = "https://image.tmdb.org/t/p/w92$logoPath"
+}
+
 data class Movie(
     val id: Int,
     val title: String,
@@ -49,6 +54,8 @@ data class Movie(
     val genres: List<String> = emptyList(),
     /** Movie: the Polish cinema premiere, else TMDb's main date; series: the first episode ("" = unknown). After Tmdb.details. */
     val premiere: String = "",
+    /** Streaming services with the title in their subscription in Poland (TMDb / JustWatch). After Tmdb.details. */
+    val streaming: List<WatchProvider> = emptyList(),
 ) {
     val isUpcoming get() = Release.isUpcoming(releaseDate, status)
     val isTv get() = mediaType == "tv"
@@ -136,7 +143,7 @@ object Tmdb {
         // already fetched by the details screen (one combined request): no second trip to TMDb
         cachedFull(item)?.let { return parseDetails(item, it) }
         val type = if (item.isTv) "tv" else "movie"
-        return parseDetails(item, get("$type/${item.id}?language=pl-PL&append_to_response=external_ids${if (item.isTv) "" else ",release_dates"}"))
+        return parseDetails(item, get("$type/${item.id}?language=pl-PL&append_to_response=external_ids,watch/providers${if (item.isTv) "" else ",release_dates"}"))
     }
 
     private fun parseDetails(item: Movie, o: JSONObject): Movie {
@@ -155,6 +162,7 @@ object Tmdb {
                 status = o.optString("status"),
                 genres = TmdbParse.genres(o),
                 premiere = TmdbParse.premiere(o, tv = true),
+                streaming = TmdbParse.streaming(o),
             )
         }
         val imdb = o.optString("imdb_id").clean()
@@ -163,7 +171,7 @@ object Tmdb {
         return item.copy(
             originalTitle = o.optString("original_title", item.title), imdbId = imdb,
             releaseDate = o.optString("release_date").ifBlank { item.releaseDate }, status = o.optString("status"),
-            genres = TmdbParse.genres(o), premiere = TmdbParse.premiere(o, tv = false),
+            genres = TmdbParse.genres(o), premiere = TmdbParse.premiere(o, tv = false), streaming = TmdbParse.streaming(o),
         )
     }
 
@@ -181,7 +189,7 @@ object Tmdb {
         val type = if (item.isTv) "tv" else "movie"
         // movies: + release_dates (the Polish cinema premiere on the info line)
         val dates = if (item.isTv) "" else ",release_dates"
-        val o = get("$type/${item.id}?language=pl-PL&append_to_response=external_ids,credits,videos,recommendations$dates&include_video_language=pl,en")
+        val o = get("$type/${item.id}?language=pl-PL&append_to_response=external_ids,credits,videos,recommendations,watch/providers$dates&include_video_language=pl,en")
         synchronized(fullCache) { fullCache[fullKey(item)] = o }
         return parseDetails(item, o) to parseExtras(item, o)
     }
