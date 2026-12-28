@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(Unit) { StartupGate.homeReady.await(); delay(5000); ProviderUpdates.checkIfDue(ProviderPaths(filesDir)); ProviderUpdates.checkNotesIfDue() } // "!" on Settings → Dostawcy
                     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
                     /** Leaving the shell: when we come back, put focus on the element that was focused. */
-                    fun push(screen: Screen) { shell.restoreFocus = true; stack.add(screen) }
+                    fun push(screen: Screen) { shell.savePositions(); shell.restoreFocus = true; stack.add(screen) }
 
                     // keep the launcher's "Play Next" row in step with "Kontynuuj oglądanie"
                     LaunchedEffect(Unit) {

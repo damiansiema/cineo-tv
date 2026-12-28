@@ -56,7 +56,7 @@ class BrowseState(val kind: MediaKind) {
     private val lists = HashMap<String, PagedList>()
     val gridState = LazyGridState()
     val chipsState = androidx.compose.foundation.lazy.LazyListState()
-    val focus = FocusMemory()
+    val focus = FocusMemory().also { it.track("grid", gridState); it.track("chips", chipsState) }
 
     fun list(index: Int = selected): PagedList {
         val endpoint = Catalog.endpoint(kind, categories[index], filters, java.time.LocalDate.now())

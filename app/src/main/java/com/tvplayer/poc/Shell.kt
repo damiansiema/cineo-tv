@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
@@ -104,9 +105,47 @@ val ContentStart: Dp get() = if (navTop) TopNavDimens.contentStart else RailMarg
 /** Top inset of the content: below the collapsed top island; 0 with the side dock (each tab keeps its own top spacing). */
 val ContentTop: Dp get() = if (navTop) TopNavDimens.contentTop else 0.dp
 
-/** Last focused element key of one tab. */
+/**
+ * Where one tab was left: the key of the element focused last and the scroll positions (index + offset) of its lists,
+ * rows and grids. Saved when the tab is left (a title opened, focus to the navigation), put back once the element
+ * has the focus again ([rememberFocus]), so the screen looks exactly as it was.
+ */
 @Stable
-class FocusMemory { var key by mutableStateOf<String?>(null) }
+class FocusMemory {
+    var key by mutableStateOf<String?>(null)
+    private val lists = LinkedHashMap<String, androidx.compose.foundation.lazy.LazyListState>()
+    private val grids = LinkedHashMap<String, androidx.compose.foundation.lazy.grid.LazyGridState>()
+    private val saved = HashMap<String, Pair<Int, Int>>()
+
+    fun track(name: String, state: androidx.compose.foundation.lazy.LazyListState) { lists[name] = state }
+    fun track(name: String, state: androidx.compose.foundation.lazy.grid.LazyGridState) { grids[name] = state }
+
+    fun savePositions() {
+        saved.clear()
+        lists.forEach { (n, s) -> saved["l:$n"] = s.firstVisibleItemIndex to s.firstVisibleItemScrollOffset }
+        grids.forEach { (n, s) -> saved["g:$n"] = s.firstVisibleItemIndex to s.firstVisibleItemScrollOffset }
+    }
+
+    /** Undoes what bringing the restored element into view moved (one-shot). */
+    suspend fun restorePositions() {
+        if (saved.isEmpty()) return
+        val copy = HashMap(saved).also { saved.clear() }
+        // bringing the focused element into view starts a frame or two later: let it start and finish first
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        repeat(30) {
+            if (lists.values.none { it.isScrollInProgress } && grids.values.none { it.isScrollInProgress }) return@repeat
+            androidx.compose.runtime.withFrameNanos { }
+        }
+        lists.forEach { (n, s) ->
+            val (i, o) = copy["l:$n"] ?: return@forEach
+            if (s.firstVisibleItemIndex != i || s.firstVisibleItemScrollOffset != o) s.scrollToItem(i, o)
+        }
+        grids.forEach { (n, s) ->
+            val (i, o) = copy["g:$n"] ?: return@forEach
+            if (s.firstVisibleItemIndex != i || s.firstVisibleItemScrollOffset != o) s.scrollToItem(i, o)
+        }
+    }
+}
 
 /** How many frames [rememberFocus] keeps trying to put the focus back on the remembered element. */
 private const val RESTORE_FRAMES = 8
@@ -137,10 +176,25 @@ class ShellState {
     /** Top island: the tab whose content had the focus last. */
     var contentTab: Tab? = null
 
+    /** Entering a tab from the navigation: its last focused element takes the focus back (see [rememberFocus]). */
+    var restoreTick by mutableIntStateOf(0)
+    var restoreOnEnter = false
+
     val home = HomeTabState()
     val movies = BrowseState(MediaKind.MOVIE)
     val series = BrowseState(MediaKind.TV)
     val search = SearchState()
+
+    fun memoryOf(t: Tab): FocusMemory? = when (t) {
+        Tab.HOME -> home.focus
+        Tab.MOVIES -> movies.focus
+        Tab.SERIES -> series.focus
+        Tab.SEARCH -> search.focus
+        else -> null
+    }
+
+    /** The current tab is left (a title opened, focus to the navigation): remember its scroll positions. */
+    fun savePositions() { memoryOf(tab)?.savePositions() }
 }
 
 /** requestFocus() that reports failure instead of throwing when the requester is not attached (item not composed). */
@@ -186,10 +240,27 @@ fun Modifier.rememberFocus(
                     mem.key = key
                     shell.restoreFocus = false
                     if (attempt > 1) Log.d(PythonBridge.TAG, "Focus restore: $key after $attempt frames")
+                    withFrameNanos { }
+                    mem.restorePositions()
                     return@LaunchedEffect
                 }
             }
             Log.w(PythonBridge.TAG, "Focus restore failed: $key")
+        }
+    }
+    // entering the tab from the navigation (dock / island): back to this element when it was the last one focused
+    val tick = shell.restoreTick
+    LaunchedEffect(tick) {
+        if (tick == 0 || !shell.restoreOnEnter || mem.key != key) return@LaunchedEffect
+        for (attempt in 1..RESTORE_FRAMES) {
+            withFrameNanos { }
+            if (!shell.restoreOnEnter) return@LaunchedEffect
+            if (fr.tryFocus()) {
+                shell.restoreOnEnter = false
+                withFrameNanos { }
+                mem.restorePositions()
+                return@LaunchedEffect
+            }
         }
     }
     return this.focusRequester(fr).onFocusChanged {
@@ -213,6 +284,8 @@ fun MainShell(
     }
     var askExit by remember { mutableStateOf(false) }
     BackHandler(enabled = shell.railFocused && !askExit) { askExit = true }
+    // focus went to the navigation: remember where the tab was (it may be switched next)
+    LaunchedEffect(shell.railFocused) { if (shell.railFocused) shell.savePositions() }
     if (askExit) ExitConfirmDialog(onStay = { askExit = false })
     val enterScope = rememberCoroutineScope()
     /** RIGHT / OK-right on a dock item: move focus into the tab's content and collapse the dock - reliably. */
@@ -222,6 +295,16 @@ fun MainShell(
             suspend fun left(): Boolean { withFrameNanos { }; return !shell.railFocused }
             if (switchedTab) { withFrameNanos { }; withFrameNanos { } } // let the new tab compose (and grab focus by itself)
             if (left()) { shell.pendingEnter = false; return@launch }
+            // 0) the element focused last in this tab (with its scroll positions), when there is one
+            if (shell.memoryOf(shell.tab)?.key != null) {
+                shell.restoreOnEnter = true
+                shell.restoreTick++
+                repeat(RESTORE_FRAMES + 2) {
+                    withFrameNanos { }
+                    if (!shell.railFocused) { shell.restoreOnEnter = false; shell.pendingEnter = false; return@launch }
+                }
+                shell.restoreOnEnter = false
+            }
             // 1) the tab's entry element (hero CTA / selected chip / search field / "Zainstaluj")
             shell.entry.tryFocus()
             if (left()) { shell.pendingEnter = false; return@launch }

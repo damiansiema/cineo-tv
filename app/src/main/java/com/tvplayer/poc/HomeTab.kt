@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import com.tvplayer.poc.ui.TvDialog
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -86,10 +87,10 @@ class HomeTabState {
     var error by mutableStateOf<String?>(null)
     val listState = LazyListState()
     private val rowStates = HashMap<String, LazyListState>()
-    fun rowState(id: String): LazyListState = rowStates.getOrPut(id) { LazyListState() }
+    fun rowState(id: String): LazyListState = rowStates.getOrPut(id) { LazyListState().also { focus.track("row:$id", it) } }
     /** Every row back at its first card (the dock's entry element is the first card of the first row). */
     suspend fun rowsToStart() { rowStates.values.forEach { if (it.firstVisibleItemIndex != 0 || it.firstVisibleItemScrollOffset != 0) it.scrollToItem(0) } }
-    val focus = FocusMemory()
+    val focus = FocusMemory().also { it.track("column", listState) }
 
     /** "Polecane dla Ciebie" and "Bo obejrzałeś…" (shown after the first row) and the genre rows (at the end). */
     var personalRows by mutableStateOf<List<HomeRow>>(emptyList())
@@ -410,8 +411,12 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
 private fun Modifier.enterAtStart(row: LazyListState, first: FocusRequester): Modifier {
     val scope = rememberCoroutineScope()
     return this.focusProperties {
-        enter = {
-            if (row.firstVisibleItemIndex == 0) {
+        enter = { direction ->
+            if (direction == FocusDirection.Enter) {
+                // a card asked for the focus itself (coming back from a title, "Załaduj więcej"): this enter rule runs
+                // for it too, and must not send it to the first card or scroll the row away from it
+                FocusRequester.Default
+            } else if (row.firstVisibleItemIndex == 0) {
                 first
             } else {
                 // the first card is scrolled away (not composed): bring the row back, then focus it

@@ -42,7 +42,7 @@ class SearchState {
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     val gridState = LazyGridState()
-    val focus = FocusMemory()
+    val focus = FocusMemory().also { it.track("grid", gridState) }
     var lastSearched: Pair<String, Int>? = null
 }
 

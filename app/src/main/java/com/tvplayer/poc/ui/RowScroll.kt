@@ -81,6 +81,8 @@ class TileWindow(private val list: androidx.compose.foundation.lazy.LazyListStat
     private var start = list.firstVisibleItemIndex + if (list.firstVisibleItemScrollOffset > 0) 1 else 0
 
     suspend fun onFocus(index: Int) {
+        // the list may have been moved from outside (a position put back): follow it while it is at rest
+        if (!list.isScrollInProgress) start = list.firstVisibleItemIndex + if (list.firstVisibleItemScrollOffset > 0) 1 else 0
         val target = windowStart(start, index, visible) ?: return
         start = target
         list.animateScrollToItem(target, 0)
