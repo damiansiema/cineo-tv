@@ -17,6 +17,7 @@ class NavLayoutTest {
     @Test fun topIslandUsesFullWidthAndStartsBelowIt() {
         AppSettings.setNav(NavPosition.TOP)
         assertEquals(48.dp, ContentStart)
-        assertEquals(IslandTopInset + IslandCollapsedHeight + 10.dp, ContentTop)
+        assertEquals(TopNavDimens.contentTop, ContentTop)
+        assertEquals(TopNavDimens.islandHeight, IslandCollapsedHeight)
     }
 }

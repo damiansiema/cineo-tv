@@ -94,15 +94,15 @@ val RailMargin = 28.dp // TV overscan safe margin
 /** Settings → Wygląd → "Górna": the navigation is an island on top of the screen instead of the side dock. */
 val navTop: Boolean get() = AppSettings.navPosition == NavPosition.TOP
 /** Top island: its gap from the top edge (TV safe area) and its height when collapsed (focus on the content). */
-val IslandTopInset = 27.dp
-val IslandCollapsedHeight = 42.dp
+val IslandTopInset = TopNavDimens.islandTop
+val IslandCollapsedHeight = TopNavDimens.islandHeight
 /**
  * Left inset every tab uses so that its content starts right of the (collapsed) side island; with the top island the
  * content takes the full width (only the TV safe margin). The expanded island floats OVER the content.
  */
-val ContentStart: Dp get() = if (navTop) 48.dp else RailMargin + RailCollapsed + 22.dp
+val ContentStart: Dp get() = if (navTop) TopNavDimens.contentStart else RailMargin + RailCollapsed + 22.dp
 /** Top inset of the content: below the collapsed top island; 0 with the side dock (each tab keeps its own top spacing). */
-val ContentTop: Dp get() = if (navTop) IslandTopInset + IslandCollapsedHeight + 10.dp else 0.dp
+val ContentTop: Dp get() = if (navTop) TopNavDimens.contentTop else 0.dp
 
 /** Last focused element key of one tab. */
 @Stable
@@ -555,15 +555,15 @@ private fun TopIsland(
             .clip(TopIslandShape)
             .background(fill)
             .border(1.dp, Ink.Border, TopIslandShape)
-            .padding(4.dp)
+            .padding(TopNavDimens.islandPadding)
             .onFocusChanged { shell.railFocused = it.hasFocus }
             .focusProperties { enter = { requesters.getValue(shell.tab) } } // always land on the active tab
             .focusGroup(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
-        val logo by animateDpAsState(if (expanded) 26.dp else 22.dp, tween(ISLAND_ANIM_MS), label = "islandLogo")
-        Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        val logo = TopNavDimens.logoSize // fixed: expanding changes only the width
+        Box(Modifier.height(TopNavDimens.itemHeight).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(com.tvplayer.poc.R.drawable.ic_cineo_logo),
                 contentDescription = "Cineo",
@@ -604,12 +604,14 @@ private fun IslandItem(
         when { active -> Ink.Base; focused -> Ink.TextPrimary; else -> Ink.TextSecondary }, spec, label = "islandContent",
     )
     val ring by androidx.compose.animation.animateColorAsState(if (focused) Ink.TextPrimary else Color.Transparent, spec, label = "islandRing")
-    val height by animateDpAsState(if (expanded) 40.dp else 34.dp, tween(ISLAND_ANIM_MS), label = "islandItemH")
-    val icon by animateDpAsState(if (expanded) 20.dp else 18.dp, tween(ISLAND_ANIM_MS), label = "islandIcon")
+    // one height and icon size in both states: only the width animates (horizontal padding + the label)
+    val padH by animateDpAsState(
+        if (expanded) TopNavDimens.itemPadExpanded else TopNavDimens.itemPadCollapsed, tween(ISLAND_ANIM_MS), label = "islandItemPad",
+    )
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Row(
         Modifier
-            .height(height)
+            .height(TopNavDimens.itemHeight)
             .focusRequester(requester)
             .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }
             .onPreviewKeyEvent { e ->
@@ -626,10 +628,10 @@ private fun IslandItem(
             .padding(3.dp)
             .background(pill, TopIslandShape)
             .clickable(interactionSource = interaction, indication = null) { shell.tab = tab; shell.restoreFocus = false }
-            .padding(horizontal = if (expanded) 12.dp else 8.dp),
+            .padding(horizontal = padH),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NavIconView(tab.icon, content, size = icon)
+        NavIconView(tab.icon, content, size = TopNavDimens.iconSize)
         androidx.compose.animation.AnimatedVisibility(
             visible = expanded,
             // the label grows out of its icon (revealed from its first letter) and fades with it
@@ -660,6 +662,10 @@ private fun IslandClock(modifier: Modifier = Modifier) {
     }
     val text = remember(now / 60_000) { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now)) }
     Box(modifier, contentAlignment = Alignment.Center) {
-        Text(text, style = Typo.Label.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink.TextTertiary))
+        // a soft shadow keeps it readable over a bright backdrop
+        Text(text, style = Typo.Label.copy(
+            fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink.TextTertiary,
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.7f), blurRadius = 6f),
+        ))
     }
 }

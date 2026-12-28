@@ -75,8 +75,13 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
     SearchRunner(state)
 
     Column(Modifier.fillMaxSize().padding(start = ContentStart, end = 40.dp, top = maxOf(28.dp, ContentTop))) {
-        Text("Wyszukiwanie", style = Typo.Title)
-        Spacer(Modifier.height(14.dp))
+        val top = navTop
+        val T = TopNavDimens
+        // top island: it already shows "Wyszukiwanie" (TopNavDimens.searchShowTitle), tighter gaps
+        if (!top || T.searchShowTitle) {
+            Text("Wyszukiwanie", style = Typo.Title)
+            Spacer(Modifier.height(if (top) T.searchFieldGap else 14.dp))
+        }
         AppTextField(
             value = state.query,
             onValueChange = { state.query = it },
@@ -88,13 +93,13 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
                 runCatching { filterRequesters[state.filter].requestFocus() }
             },
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (top) T.searchFieldGap else 12.dp))
         // filters, and to their right suggestions while typing (same row: the results never jump down)
         val suggestions = RecentSearches.suggestions(Prefs.recentSearches, state.results.orEmpty().map { it.title }, state.query)
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = if (top) T.searchFiltersPadV else 6.dp),
         ) {
             FILTERS.forEachIndexed { i, label ->
                 CategoryChip(
@@ -119,7 +124,7 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(if (top) T.searchResultsGap else 10.dp))
 
         val results = state.results
         when {
