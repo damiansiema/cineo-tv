@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -63,6 +64,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -89,8 +91,18 @@ enum class Tab(val label: String, val icon: NavIcon) {
 val RailCollapsed = 62.dp
 val RailExpanded = 196.dp
 val RailMargin = 28.dp // TV overscan safe margin
-/** Left inset every tab uses so that its content starts right of the (collapsed) island. The expanded island floats OVER the content. */
-val ContentStart = RailMargin + RailCollapsed + 22.dp
+/** Settings → Wygląd → "Górna": the navigation is an island on top of the screen instead of the side dock. */
+val navTop: Boolean get() = AppSettings.navPosition == NavPosition.TOP
+/** Top island: its gap from the top edge (TV safe area) and its height when collapsed (focus on the content). */
+val IslandTopInset = 27.dp
+val IslandCollapsedHeight = 42.dp
+/**
+ * Left inset every tab uses so that its content starts right of the (collapsed) side island; with the top island the
+ * content takes the full width (only the TV safe margin). The expanded island floats OVER the content.
+ */
+val ContentStart: Dp get() = if (navTop) 48.dp else RailMargin + RailCollapsed + 22.dp
+/** Top inset of the content: below the collapsed top island; 0 with the side dock (each tab keeps its own top spacing). */
+val ContentTop: Dp get() = if (navTop) IslandTopInset + IslandCollapsedHeight + 10.dp else 0.dp
 
 /** Last focused element key of one tab. */
 @Stable
@@ -120,6 +132,10 @@ class ShellState {
     var pendingEnter = false
     /** Registered by the active tab: brings its entry element back into composition (e.g. scrolls the list to the top). */
     var enterFallback: (suspend () -> Unit)? = null
+    /** Top island: the element focused last in the content (and its tab), for ▼ from the island. */
+    var lastFocus: Pair<Tab, FocusRequester>? = null
+    /** Top island: the tab whose content had the focus last. */
+    var contentTab: Tab? = null
 
     val home = HomeTabState()
     val movies = BrowseState(MediaKind.MOVIE)
@@ -176,7 +192,9 @@ fun Modifier.rememberFocus(
             Log.w(PythonBridge.TAG, "Focus restore failed: $key")
         }
     }
-    return this.focusRequester(fr).onFocusChanged { if (it.isFocused || it.hasFocus) mem.key = key }
+    return this.focusRequester(fr).onFocusChanged {
+        if (it.isFocused || it.hasFocus) mem.key = key
+    }
 }
 
 @Composable
@@ -195,7 +213,7 @@ fun MainShell(
     }
     val enterScope = rememberCoroutineScope()
     /** RIGHT / OK-right on a dock item: move focus into the tab's content and collapse the dock - reliably. */
-    fun enterContent(switchedTab: Boolean) {
+    fun enterContent(switchedTab: Boolean, direction: FocusDirection = FocusDirection.Right) {
         shell.pendingEnter = true // covers an entry element that is composed later (tab switch, loading)
         enterScope.launch {
             suspend fun left(): Boolean { withFrameNanos { }; return !shell.railFocused }
@@ -214,8 +232,8 @@ fun MainShell(
                 shell.entry.tryFocus()
             }
             if (left()) { shell.pendingEnter = false; return@launch }
-            // 3) anything focusable to the right
-            focusManager.moveFocus(FocusDirection.Right)
+            // 3) anything focusable to the right (below the top island)
+            focusManager.moveFocus(direction)
             if (left()) { shell.pendingEnter = false; return@launch }
             // 4) nothing yet (still loading): the entry element takes focus when it appears
             delay(4000)
@@ -243,11 +261,32 @@ fun MainShell(
         repeat(3) { withFrameNanos { } } // let Home compose and draw its first frames under the start screen
         shell.splash = false
     }
+    /** ▼ on the top island: back to the element focused last in this tab; the tab's entry element after a tab switch. */
+    fun downFromIsland(t: Tab) {
+        val switched = shell.tab != t
+        shell.tab = t; shell.restoreFocus = false
+        val last = shell.lastFocus
+        if (switched || shell.contentTab != t || last == null || last.first != t) { enterContent(true, FocusDirection.Down); return }
+        enterScope.launch {
+            withFrameNanos { } // not inside the key event
+            if (last.second.tryFocus()) { withFrameNanos { }; if (!shell.railFocused) return@launch }
+            enterContent(false, FocusDirection.Down) // the element is gone (scrolled away, panel changed): the tab's entry
+        }
+    }
+    /** Top island: the content's focusable elements report themselves (see [com.tvplayer.poc.ui.reportFocus]). */
+    val reportFocus: (FocusRequester) -> Unit = remember { { fr -> shell.lastFocus = shell.tab to fr } }
+    val top = navTop
     Box(Modifier.fillMaxSize().background(Ink.Base)) {
-        // ---- tab content (full width; each tab insets itself by ContentStart) ----
+        // ---- tab content (full width; each tab insets itself by ContentStart / ContentTop) ----
         val alpha = remember(shell.tab) { Animatable(0f) }
         LaunchedEffect(shell.tab) { alpha.animateTo(1f, tween(220)) }
-        if (contentReady) Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }) {
+        if (contentReady) Box(
+            Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }
+                .onFocusChanged { if (it.hasFocus) shell.contentTab = shell.tab },
+        ) {
+          androidx.compose.runtime.CompositionLocalProvider(
+              com.tvplayer.poc.ui.LocalFocusReport provides if (top) reportFocus else null,
+          ) {
             when (shell.tab) {
                 Tab.HOME -> HomeTab(shell, shell.home, onItem, onContinue)
                 Tab.MOVIES -> BrowseTab(shell, shell.movies, "Filmy", onItem)
@@ -257,14 +296,21 @@ fun MainShell(
                     onBack = null,
                     entryRequester = shell.entry,
                     startPadding = ContentStart,
+                    topPadding = if (top) ContentTop else null,
                     autoFocus = shell.restoreFocus, // e.g. coming back from Details / Sources / Player
                     onAutoFocused = { shell.restoreFocus = false },
                     onTorBox = onTorBox,
                 )
             }
+          }
         }
         // ---- left-edge vignette under the island: faint at rest, stronger and wider while it is expanded.
         //      The content below is full-bleed (hero / posters run under the island) and is never resized. ----
+        if (top) {
+            // ---- top island (overlays the content when expanded; the content is inset below the collapsed island) ----
+            TopIsland(shell, railRequesters, onDown = { downFromIsland(it) }, modifier = Modifier.align(Alignment.TopCenter))
+            IslandClock(Modifier.align(Alignment.TopEnd).padding(top = IslandTopInset, end = 48.dp).height(IslandCollapsedHeight))
+        } else {
         val scrimStrength by animateFloatAsState(if (shell.railFocused) 1f else 0.62f, tween(220), label = "railScrim")
         val scrimWidth by animateDpAsState(if (shell.railFocused) 360.dp else 150.dp, tween(220), label = "railScrimW")
         Box(
@@ -274,6 +320,7 @@ fun MainShell(
         )
         // ---- floating navigation island (overlays the content when expanded) ----
         NavRail(shell, railRequesters, onEnterContent = { enterContent(it) }, modifier = Modifier.align(Alignment.CenterStart))
+        }
         // ---- start screen: flat #0D0F14 + the "C" mark, no text, no spinner; fades out once the catalogue is ready ----
         // ---- start screen ----
         // The animation must not compete with building Home: the catalogue loads (network, background threads) while
@@ -466,5 +513,153 @@ private fun RailItem(
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// top island (Settings → Wygląd → "Górna")
+// ---------------------------------------------------------------------------------------------------------------
+
+private val TopIslandShape = RoundedCornerShape(50)
+private const val ISLAND_ANIM_MS = 220
+
+/**
+ * The navigation as a pill centred on top of the screen. Expanded (focus inside): icon + label for every item.
+ * Collapsed (focus in the content): icons only, smaller. ◀ ▶ move along it (the tab follows like on the side dock,
+ * OK selects at once), ▼ goes back to the content. On Home it lies over the banner, so it is a little see-through.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun TopIsland(
+    shell: ShellState,
+    requesters: Map<Tab, FocusRequester>,
+    onDown: (Tab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val expanded = shell.railFocused
+    var focusedTab by remember { mutableStateOf<Tab?>(null) }
+    // the same debounced selection as the side dock
+    LaunchedEffect(focusedTab) {
+        val t = focusedTab ?: return@LaunchedEffect
+        if (t != shell.tab) { delay(280); shell.restoreFocus = false; shell.tab = t }
+    }
+    fun focusCb(t: Tab): (Boolean) -> Unit = { f -> focusedTab = if (f) t else if (focusedTab == t) null else focusedTab }
+    val overHero = shell.tab == Tab.HOME
+    val fill by androidx.compose.animation.animateColorAsState(
+        if (overHero) Ink.Surface.copy(alpha = 0.72f) else Ink.Surface, tween(ISLAND_ANIM_MS), label = "islandFill",
+    )
+    val gap by animateDpAsState(if (expanded) 4.dp else 2.dp, tween(ISLAND_ANIM_MS), label = "islandGap")
+    Row(
+        modifier
+            .padding(top = IslandTopInset)
+            .clip(TopIslandShape)
+            .background(fill)
+            .border(1.dp, Ink.Border, TopIslandShape)
+            .padding(4.dp)
+            .onFocusChanged { shell.railFocused = it.hasFocus }
+            .focusProperties { enter = { requesters.getValue(shell.tab) } } // always land on the active tab
+            .focusGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(gap),
+    ) {
+        val logo by animateDpAsState(if (expanded) 26.dp else 22.dp, tween(ISLAND_ANIM_MS), label = "islandLogo")
+        Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(com.tvplayer.poc.R.drawable.ic_cineo_logo),
+                contentDescription = "Cineo",
+                modifier = Modifier.size(logo),
+            )
+        }
+        IslandDivider()
+        for (t in listOf(Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.SEARCH)) {
+            IslandItem(t, shell, expanded, requesters.getValue(t), focusCb(t), onDown)
+        }
+        IslandDivider()
+        IslandItem(Tab.SETTINGS, shell, expanded, requesters.getValue(Tab.SETTINGS), focusCb(Tab.SETTINGS), onDown)
+    }
+}
+
+@Composable
+private fun IslandDivider() {
+    Box(Modifier.padding(horizontal = 2.dp).width(1.dp).height(18.dp).background(Ink.Border))
+}
+
+@Composable
+private fun IslandItem(
+    tab: Tab,
+    shell: ShellState,
+    expanded: Boolean,
+    requester: FocusRequester,
+    onFocus: (Boolean) -> Unit,
+    onDown: (Tab) -> Unit,
+) {
+    val active = shell.tab == tab
+    var focused by remember { mutableStateOf(false) }
+    val spec = tween<Color>(150)
+    // active: a light pill with dark content; focus: our thin light ring (a 1 dp gap from the pill)
+    val pill by androidx.compose.animation.animateColorAsState(
+        when { active -> Ink.TextPrimary; focused -> Color.White.copy(alpha = 0.08f); else -> Color.Transparent }, spec, label = "islandPill",
+    )
+    val content by androidx.compose.animation.animateColorAsState(
+        when { active -> Ink.Base; focused -> Ink.TextPrimary; else -> Ink.TextSecondary }, spec, label = "islandContent",
+    )
+    val ring by androidx.compose.animation.animateColorAsState(if (focused) Ink.TextPrimary else Color.Transparent, spec, label = "islandRing")
+    val height by animateDpAsState(if (expanded) 40.dp else 34.dp, tween(ISLAND_ANIM_MS), label = "islandItemH")
+    val icon by animateDpAsState(if (expanded) 20.dp else 18.dp, tween(ISLAND_ANIM_MS), label = "islandIcon")
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Row(
+        Modifier
+            .height(height)
+            .focusRequester(requester)
+            .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key) {
+                    Key.DirectionDown -> { onDown(tab); true }
+                    Key.DirectionUp -> true // nothing above the island
+                    Key.DirectionLeft -> tab == Tab.HOME // the ends keep the focus (never into the content)
+                    Key.DirectionRight -> tab == Tab.SETTINGS
+                    else -> false
+                }
+            }
+            .border(2.dp, ring, TopIslandShape)
+            .padding(3.dp)
+            .background(pill, TopIslandShape)
+            .clickable(interactionSource = interaction, indication = null) { shell.tab = tab; shell.restoreFocus = false }
+            .padding(horizontal = if (expanded) 12.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NavIconView(tab.icon, content, size = icon)
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            // the label grows out of its icon (revealed from its first letter) and fades with it
+            enter = fadeIn(tween(ISLAND_ANIM_MS)) + androidx.compose.animation.expandHorizontally(tween(ISLAND_ANIM_MS), expandFrom = Alignment.Start),
+            exit = fadeOut(tween(ISLAND_ANIM_MS)) + androidx.compose.animation.shrinkHorizontally(tween(ISLAND_ANIM_MS), shrinkTowards = Alignment.Start),
+        ) {
+            Text(
+                tab.label,
+                color = content,
+                style = Typo.Label.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
+
+/** HH:mm on the right of the top island's line, small and grey; ticks on the minute. */
+@Composable
+private fun IslandClock(modifier: Modifier = Modifier) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000 - System.currentTimeMillis() % 60_000 + 50)
+            now = System.currentTimeMillis()
+        }
+    }
+    val text = remember(now / 60_000) { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now)) }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Text(text, style = Typo.Label.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink.TextTertiary))
     }
 }

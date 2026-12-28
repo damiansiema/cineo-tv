@@ -122,6 +122,7 @@ fun LiquidPill(
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier
+            .reportFocus()
             .onFocusChanged {
                 val f = it.isFocused || it.hasFocus
                 if (f != focused) { focused = f; onFocusChange(f) }

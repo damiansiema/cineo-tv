@@ -74,7 +74,7 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
 
     SearchRunner(state)
 
-    Column(Modifier.fillMaxSize().padding(start = ContentStart, end = 40.dp, top = 28.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = ContentStart, end = 40.dp, top = maxOf(28.dp, ContentTop))) {
         Text("Wyszukiwanie", style = Typo.Title)
         Spacer(Modifier.height(14.dp))
         AppTextField(

@@ -225,7 +225,7 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
         else -> null // the first poster of the first row
     }
     when {
-        state.error != null -> Column(Modifier.fillMaxSize().padding(start = ContentStart, top = 48.dp, end = 48.dp)) {
+        state.error != null -> Column(Modifier.fillMaxSize().padding(start = ContentStart, top = 48.dp + ContentTop, end = 48.dp)) {
             Text("Nie udało się pobrać katalogu z TMDb", style = Typo.Headline)
             Spacer(Modifier.height(8.dp))
             Text(state.error!!.lines().take(4).joinToString("\n"), style = Typo.Caption, maxLines = 6)
@@ -479,7 +479,9 @@ internal fun ContinueMenu(e: WatchEntry, onDismiss: () -> Unit) {
 
 @Composable
 private fun HeroBanner(item: Movie, shell: ShellState, mem: FocusMemory, onItem: (Movie) -> Unit, onFocused: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(300.dp)) {
+    // top island: the banner grows by the island's band and its texts start below it (the picture runs under the island)
+    val islandBand = if (navTop) ContentTop - 25.dp else 0.dp
+    Box(Modifier.fillMaxWidth().height(300.dp + islandBand)) {
         AsyncImage(
             model = item.backdropUrl ?: item.posterUrl,
             contentDescription = null,
@@ -513,7 +515,7 @@ private fun HeroBanner(item: Movie, shell: ShellState, mem: FocusMemory, onItem:
         // 3) a whisper from the top so the first text row and the island sit on a calm area
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to HeroInk.copy(alpha = 0.40f), 0.22f to Color.Transparent)))
         Column(
-            Modifier.align(Alignment.CenterStart).padding(start = ContentStart).width(430.dp),
+            Modifier.align(Alignment.CenterStart).padding(start = ContentStart, top = islandBand).width(430.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("POLECANE", style = Typo.Overline)
@@ -552,7 +554,9 @@ internal fun HomePreview(
     LaunchedEffect(target) {
         if (shown == null) shown = target else { delay(PREVIEW_DELAY_MS); shown = target }
     }
-    Box(Modifier.fillMaxWidth().height(height)) {
+    // top island: the strip grows by the island's band and its texts move below it (the still runs under the island)
+    val islandBand = if (navTop) ContentTop - 30.dp else 0.dp
+    Box(Modifier.fillMaxWidth().height(height + islandBand)) {
         androidx.compose.animation.Crossfade(shown, animationSpec = androidx.compose.animation.core.tween(260), label = "preview") { m ->
             if (m == null) return@Crossfade
             Box(Modifier.fillMaxSize()) {
@@ -569,7 +573,7 @@ internal fun HomePreview(
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Ink.Base)))
                 }
                 // centred in the strip, pushed down a little: the label stays clear of the TV's safe area (27 dp)
-                Column(Modifier.align(Alignment.CenterStart).padding(start = ContentStart, top = 12.dp).width(560.dp)) {
+                Column(Modifier.align(Alignment.CenterStart).padding(start = ContentStart, top = 12.dp + islandBand).width(560.dp)) {
                     if (label != null) {
                         Text(label, style = Typo.Overline.copy(color = Ink.Accent))
                         Spacer(Modifier.height(8.dp))

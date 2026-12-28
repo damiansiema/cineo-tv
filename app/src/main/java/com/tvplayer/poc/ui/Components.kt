@@ -1,6 +1,7 @@
 package com.tvplayer.poc.ui
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -117,7 +118,7 @@ fun TvButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.touchClick(enabled, onClick),
+        modifier = modifier.reportFocus().touchClick(enabled, onClick),
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         colors = ClickableSurfaceDefaults.colors(
@@ -178,6 +179,7 @@ fun TvCard(
     val touch = com.tvplayer.poc.LocalMobile.current
     Box(
         modifier
+            .reportFocus()
             .onFocusChanged { focused = it.hasFocus || it.isFocused }
             .shadow((14 * rim).dp, shape, clip = false)
             .clip(shape)
@@ -285,7 +287,7 @@ fun TvToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
     val thumbX by animateDpAsState(if (checked) 24.dp else 0.dp, tween(180), label = "thumb")
     Surface(
         onClick = { onCheckedChange(!checked) },
-        modifier = modifier.onFocusChanged { focused = it.hasFocus || it.isFocused }.touchClick(true) { onCheckedChange(!checked) },
+        modifier = modifier.reportFocus().onFocusChanged { focused = it.hasFocus || it.isFocused }.touchClick(true) { onCheckedChange(!checked) },
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
         colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
@@ -341,6 +343,7 @@ fun AppTextField(
             onDone = { onDone?.invoke() ?: focusManager.moveFocus(FocusDirection.Down) },
         ),
         modifier = modifier
+            .reportFocus()
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown) {
                     val dir = when (e.key) {
@@ -512,4 +515,18 @@ fun MetaLine(year: String, rating: Double, kind: String, modifier: Modifier = Mo
         if (!extra.isNullOrBlank()) { gap(); append(extra) }
     }
     Text(text, style = Typo.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = grey, maxLines = 1, modifier = modifier)
+}
+
+/**
+ * Set by the top navigation island only: every focusable element reports itself when it gets the focus, so ▼ on the
+ * island can go back to it. Null (side dock, other screens): [reportFocus] adds nothing.
+ */
+val LocalFocusReport = androidx.compose.runtime.staticCompositionLocalOf<((androidx.compose.ui.focus.FocusRequester) -> Unit)?> { null }
+
+/** Put before the element's own focus target (clickable / Surface / text field). */
+@Composable
+fun Modifier.reportFocus(): Modifier {
+    val report = LocalFocusReport.current ?: return this
+    val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+    return this.then(Modifier.focusRequester(fr).onFocusChanged { if (it.isFocused) report(fr) })
 }
