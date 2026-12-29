@@ -36,6 +36,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.sp
+import org.json.JSONObject
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -518,6 +520,7 @@ private fun SourceRow(
             Column(Modifier.weight(1f)) {
                 Text(headline, style = Typo.Label.copy(fontWeight = FontWeight.Bold, color = Ink.TextPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 SubtitleWithSize(subtitleOverride, src.size)
+                DebugFileName(src)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (quality.isNotBlank()) GlassTag(quality, accent = if (qualityRank(quality) <= 1) Ink.AccentSoft else null)
@@ -542,6 +545,7 @@ private fun SourceRow(
         Column(Modifier.weight(1f)) {
             Text(headline, style = Typo.Label.copy(fontWeight = FontWeight.Bold, color = Ink.TextPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             SubtitleWithSize(subtitleOverride, src.size)
+            DebugFileName(src)
         }
         Spacer(Modifier.width(12.dp))
         if (seriesNote && !src.episodeAware) {
@@ -563,6 +567,29 @@ private fun SourceRow(
 }
 
 /** "tb7 · POBIERAJ" and, after it, " · 9,74 GB" in grey. */
+/**
+ * The source's full file / torrent name, for checking language labels: the provider's `file_name` / `filename` /
+ * `name` (in resolve_data or the source), and for the user's own TorBox files the file name itself. "" = none.
+ */
+internal fun sourceFileName(src: StreamSource): String {
+    fun pick(o: JSONObject?): String =
+        listOf("file_name", "filename", "name").firstNotNullOfOrNull { k -> o?.optString(k)?.trim()?.takeIf { it.isNotEmpty() } }.orEmpty()
+    val rd = runCatching { JSONObject(src.resolveData) }.getOrNull()
+    val raw = runCatching { JSONObject(src.rawJson) }.getOrNull()
+    pick(rd).ifEmpty { pick(raw) }.let { if (it.isNotEmpty()) return it }
+    // own TorBox files ("Moje pliki"): the title is the file name
+    return if (src.providerId == TorBox.PROVIDER_ID && rd?.has("file") == true) src.title else ""
+}
+
+/** DEBUG builds only: the full file name under the row's caption (grey, smaller, up to 2 lines). Release: nothing. */
+@Composable
+private fun DebugFileName(src: StreamSource) {
+    if (!BuildConfig.DEBUG) return
+    val name = remember(src) { sourceFileName(src) }
+    if (name.isEmpty()) return
+    Text(name, style = Typo.Caption.copy(fontSize = 11.sp, color = Ink.TextTertiary), maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
 @Composable
 private fun SubtitleWithSize(subtitle: String, size: String) {
     val (main, extra) = rowSubtitleParts(subtitle, size)
