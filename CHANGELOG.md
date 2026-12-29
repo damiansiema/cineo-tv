@@ -1,5 +1,19 @@
 # Zmiany
 
+## 1.8.0-beta
+
+### Nowości
+- **Nawigacja u góry ekranu:** nowy domyślny układ to wyspa u góry ekranu. Jeśli wcześniej ręcznie wybrałeś układ boczny, zostaje bez zmian. Układ zmieniasz w Ustawienia → Wygląd.
+- **Zakładka Wygląd w Ustawieniach:** motyw kolorów i położenie nawigacji w jednym miejscu.
+- **Czytelniejsze rzędy i siatki:** widać całe kafelki, a podpis zaznaczonego kafelka zawsze jest widoczny. Mniejsze pigułki kategorii i wyraźne białe zaznaczenie przycisków.
+- **Więcej w szczegółach:** gatunki, data premiery i platformy streamingowe, na których film lub serial jest dostępny. Dane o dostępności na platformach pochodzą z JustWatch.
+- **Ekran osoby:** po wybraniu aktora z obsady widać jego zdjęcie, biografię (całą po naciśnięciu OK) i filmografię z podziałem na filmy i seriale.
+- **Powrót na ostatnią pozycję:** po wyjściu ze szczegółów zaznaczenie wraca na kafelek, który oglądałeś.
+- **Okno potwierdzenia wyjścia:** Wstecz na głównym ekranie pyta, czy wyjść z aplikacji. Domyślnie zaznaczone jest „Zostań”.
+- **Dokładniejsze oznaczenia języka:** lektor, dubbing, napisy, lektor AI i „PL Audio”, gdy wiadomo tylko, że dźwięk jest polski. Wersje z kilkoma ścieżkami dźwięku są oznaczone. Polskie filmy bez oznaczeń dostają polski dźwięk, a obcy dubbing nie jest brany za polski. To samo działa dla Twoich plików w TorBox.
+- **Lepszy wybór odcinka:** dostawcy dostają tytuł i datę emisji odcinka, więc rzadziej trafiają na zły plik, gdy numeracja się różni.
+- **Odtwarzanie:** obsługa źródeł bez szyfrowania (np. własne wtyczki) i lepsze rozpoznawanie strumieni HLS/DASH.
+
 ## 1.7.0-beta
 
 ### Nowości
