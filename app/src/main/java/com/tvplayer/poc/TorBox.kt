@@ -45,6 +45,27 @@ data class TorBoxItem(
  * downloads. Nothing is searched or added here: the app only plays what the user has put on the account.
  * The API key stays in the app's private preferences.
  */
+/**
+ * The language rules must never take the whole TorBox list down (1.8.0-beta: a pattern Android's regex rejects ->
+ * ExceptionInInitializerError, then NoClassDefFoundError on every call). On any failure: null (the caller uses "ENG" /
+ * not MULTi) and one log line per process, without file names or addresses.
+ */
+internal fun <T> safeLanguage(
+    log: (String) -> Unit = { android.util.Log.w(PythonBridge.TAG, it) },
+    block: () -> T,
+): T? =
+    try {
+        block()
+    } catch (e: Throwable) {
+        if (!languageFailureLogged) {
+            languageFailureLogged = true
+            log("TorBox: language rules failed (${e.javaClass.simpleName}), label ENG")
+        }
+        null
+    }
+
+@Volatile internal var languageFailureLogged = false
+
 object TorBox {
     private const val API = "https://api.torbox.app/v1/api"
     private var prefs: SharedPreferences? = null
@@ -214,8 +235,8 @@ object TorBox {
                     quality = qualityFromName(f.name).ifBlank { qualityFromName(item.name) },
                     // same rules as the plugins (cineresolvers.language_info): file name + the torrent's name
                     // (+ the Polish / original title and the original language from TMDb, like the plugins get them)
-                    language = SourceLanguage.label(f.name, item.name, m.title, m.originalTitle, m.originalLanguage),
-                    multiAudio = SourceLanguage.multiAudio(f.name, item.name, m.title, m.originalTitle, m.originalLanguage),
+                    language = safeLanguage { SourceLanguage.label(f.name, item.name, m.title, m.originalTitle, m.originalLanguage) } ?: "ENG",
+                    multiAudio = safeLanguage { SourceLanguage.multiAudio(f.name, item.name, m.title, m.originalTitle, m.originalLanguage) } ?: false,
                     headers = emptyMap(),
                     host = "Moje pliki · ${humanSize(f.size)}",
                     provider = "TorBox",

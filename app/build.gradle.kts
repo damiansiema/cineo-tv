@@ -15,6 +15,8 @@ val localProps = Properties().apply {
 val releaseBuild = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) || it.contains("bundle", ignoreCase = true) }
 
 android {
+    // the instrumented test reads the same shared language cases as the JVM test (app/src/test/resources)
+    sourceSets.getByName("androidTest").assets.srcDir("src/test/resources")
     namespace = "com.tvplayer.poc"
     compileSdk {
         version = release(37)
@@ -26,6 +28,7 @@ android {
         targetSdk = 34
         versionCode = 11
         versionName = "1.8.0-beta"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "TMDB_TOKEN", "\"${localProps.getProperty("TMDB_TOKEN", "")}\"")
         // optional: IMDb / Rotten Tomatoes scores on the details screen (free key from omdbapi.com)
@@ -118,6 +121,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.org.json) // android.jar stubs org.json in unit tests
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

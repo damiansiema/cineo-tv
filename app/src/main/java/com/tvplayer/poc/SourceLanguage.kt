@@ -18,8 +18,13 @@ object SourceLanguage {
     private const val DUAL_FLAGS_MAX = 3
     private const val FOLDER = "\uD83D\uDCC1"
 
-    /** Unicode mode, like Python's re (\w and \b also cover Polish letters). */
-    private fun rx(p: String) = Regex("(?U)$p")
+    /**
+     * Unicode mode, like Python's re (\w and \b also cover Polish letters). The JVM (unit tests) needs the (?U) flag
+     * for that; Android's regex (ICU) is Unicode by default and REJECTS (?U) (PatternSyntaxException -> the whole
+     * object fails to load). SourceLanguageDeviceTest runs these patterns on Android.
+     */
+    private val UNICODE_FLAG = if (System.getProperty("java.vm.name").orEmpty().contains("Dalvik", ignoreCase = true)) "" else "(?U)"
+    private fun rx(p: String) = Regex(UNICODE_FLAG + p)
     private val FLAG = Regex("[\\x{1F1E6}-\\x{1F1FF}]{2}")
     private val STATS = Regex("[\\x{1F464}\\x{1F4BE}\\x{2699}]")
     private val SEP = rx("[.\\-_\\[\\]()+,/\\\\~|:;]+")
