@@ -636,9 +636,9 @@
    "title": "Spider-Man: Całkiem nowy dzień",
    "original_title": "Spider-Man: Brand New Day",
    "original_language": "en",
-   "language": "PL Audio",
+   "language": "ENG",
    "multi_audio": true,
-   "note": "polski tytuł + MULTi"
+   "note": "polski tytuł + MULTi - reguła 7 usunięta (fałszywe PL w Parasite / Squid Game)"
   },
   {
    "name": "Szklana pułapka (1988) MULTi.2160p.Bluray.REMUX.HDR.HEVC.DTS-HD.MA.5.1-DENDA.mkv",
@@ -646,9 +646,9 @@
    "title": "Szklana pułapka",
    "original_title": "Die Hard",
    "original_language": "en",
-   "language": "PL Audio",
+   "language": "ENG",
    "multi_audio": true,
-   "note": "polski tytuł + MULTi (DENDA)"
+   "note": "polski tytuł + MULTi (DENDA) - reguła 7 usunięta (fałszywe PL w Parasite / Squid Game)"
   },
   {
    "name": "Frozen 3D (2013) (gixerk9).mkv",
@@ -676,9 +676,9 @@
    "title": "Spider-Man: Całkiem nowy dzień",
    "original_title": "Spider-Man: Brand New Day",
    "original_language": "en",
-   "language": "PL Audio",
+   "language": "ENG",
    "multi_audio": false,
-   "note": "polski tytuł + REMUX"
+   "note": "polski tytuł + REMUX - reguła 7 usunięta (fałszywe PL w Parasite / Squid Game)"
   },
   {
    "name": "[S1.Ep1] Wiedźmin - Początek końca.mp4",
@@ -986,6 +986,1446 @@
    "language": "ENG",
    "multi_audio": true,
    "note": "tytuł polski = oryginalny: nie liczy się"
+  },
+  {
+   "name": "Spider Man Całkiem nowy dzień (2026) [2160p.UHD.BluRay.REMUX.DV.HDR.HEVC]-spajk85-.mkv",
+   "description": "Spider Man Całkiem nowy dzień (2026) [2160p.UHD.BluRay.REMUX.DV.HDR.HEVC]-spajk85\n",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (zmiana)"
+  },
+  {
+   "name": "Spider-Man Brand New Day 2026 [DV-HDR] [10Bit] [2160p.WEB-DL.H265.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia].mkv",
+   "description": "Spider-Man Brand New Day 2026 [DV-HDR] [10Bit] [2160p.WEB-DL.H265.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia]\n🇬🇧 / 🇵🇱",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "Lektor AI",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man Brand New Day 2026 [10Bit SDR] [2160p.WEB-DL.H265.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia].mkv",
+   "description": "Spider-Man Brand New Day 2026 [10Bit SDR] [2160p.WEB-DL.H265.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia]\n🇬🇧 / 🇵🇱",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "Lektor AI",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man.Brand.New.Day.2026.MULTi.2160p.SDR.10bit.WEB-DL.DDP5.1.x265.HEVC-AdL.mkv",
+   "description": "Spider-Man.Brand.New.Day.2026.MULTi.2160p.SDR.10bit.WEB-DL.DDP5.1.x265.HEVC-AdL\nMulti Audio / 🇬🇧 / 🇵🇱",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man Całkiem nowy dzień (2026) MULTi.1080p.AMZN.WEB-DL.x264.AC3-KiT.mkv",
+   "description": "Spider-Man Całkiem nowy dzień (2026) MULTi.1080p.AMZN.WEB-DL.x264.AC3-KiT Multi Audio\n",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (zmiana)"
+  },
+  {
+   "name": "Spider-Man Całkiem nowy dzień - Spider-Man Brand New Day 2026 [1080p.WEB-DL.H264.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia].mkv",
+   "description": "Spider-Man Brand New Day 2026 [1080p.WEB-DL.H264.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia]\n🇬🇧 / 🇵🇱",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "Lektor AI",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man Brand New Day (2026) BDRip 1080p H.265 [2xUkr, Eng][Hurtom].mkv",
+   "description": "Spider-Man Brand New Day (2026) BDRip 1080p H.265 [2xUkr Eng][Hurtom]\n🇬🇧 / 🇺🇦",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man Brand New Day 2026 [HLG HDR SDR] [10Bit] [1080p.WEB-DL.H265.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia].mkv",
+   "description": "Spider-Man Brand New Day 2026 [HLG HDR SDR] [10Bit] [1080p.WEB-DL.H265.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia]\n🇬🇧 / 🇵🇱",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "Lektor AI",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man Brand New Day 2026 [HLG HDR SDR] [1080p.WEB-DL.H264.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia].mkv",
+   "description": "Spider-Man Brand New Day 2026 [HLG HDR SDR] [1080p.WEB-DL.H264.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia]\n🇬🇧 / 🇵🇱",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "Lektor AI",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man Brand New Day 2026 [1080p.WEB-DL.H264.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia].mkv",
+   "description": "Spider-Man Brand New Day 2026 [1080p.WEB-DL.H264.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia]\n🇬🇧 / 🇵🇱",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "Lektor AI",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man Całkiem nowy dzień - Spider-Man Brand New Day 2026 [HLG HDR SDR] [1080p.WEB-DL.H265.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia].mkv",
+   "description": "Spider-Man Całkiem nowy dzień - Spider-Man Brand New Day 2026 [HLG HDR SDR] [1080p.WEB-DL.H265.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia]\n🇬🇧 / 🇵🇱",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "Lektor AI",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man Brand New Day 2026 [10Bit HLG HDR SDR] [1080p.WEB-DL.H265.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia]",
+   "description": "Spider-Man Brand New Day 2026 [10Bit HLG HDR SDR] [1080p.WEB-DL.H265.AC3.5.1.AS76-FT] [ENG-Dubbing PL-Lektor PL AI] [Alusia]\n🇬🇧 / 🇵🇱",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "Lektor AI",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man.Brand.New.Day.2026.MULTi.1080p.10bit.WEB-DL.DDP5.1.x265.HEVC-AdL.mkv",
+   "description": "Spider-Man.Brand.New.Day.2026.MULTi.1080p.10bit.WEB-DL.DDP5.1.x265.HEVC-AdL\nMulti Audio / 🇬🇧",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man.Brand.New.Day.2026.PLSUB.1080p.10bit.WEB-DL.DDP5.1.x265.HEVC-AdL.mkv",
+   "description": "Spider-Man.Brand.New.Day.2026.PLSUB.1080p.10bit.WEB-DL.DDP5.1.x265.HEVC-AdL\n🇬🇧 / 🇵🇱",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Spider-Man Brand New Day 2026 [10Bit] [2160.BluRay.H265-AS76-FT] [ENG-Dubbing PL-Lektor PL] [Alusia].mkv",
+   "description": "Spider-Man Brand New Day 2026 [10Bit] [2160.BluRay.H265-AS76-FT] [ENG-Dubbing PL-Lektor PL] [Alusia]\n🇬🇧 / 🇵🇱",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "PL Dubbing",
+   "multi_audio": true,
+   "note": "test jakości v4: Spider-Man: Całkiem nowy dzień (bez zmian)"
+  },
+  {
+   "name": "Krestyane.2023.AMZN.WEB-DLRip.AVC.mkv",
+   "description": "Крестьяне / Chlopi / The Peasants [2023 WEB-DLRip-AVC] DVO (ViruseProject) + Sub Rus Eng + Original Pol Eng\n🇬🇧 / 🇷🇺 / 🇵🇱",
+   "title": "Chłopi",
+   "original_title": "Chłopi",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Chłopi (zmiana)"
+  },
+  {
+   "name": "Kiler.1997.2160p.UHDTV.Rutracker.mkv",
+   "description": "Киллер / Kiler [1997 UHDTV 2160p] MVO (к/ст. им. Горького) + VO + Sub Eng Pol + Original Pol\n🇬🇧 / 🇷🇺 / 🇵🇱",
+   "title": "Kiler",
+   "original_title": "Kiler",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Kiler (zmiana)"
+  },
+  {
+   "name": "Kiler.1997.1080p.WEB-DL.Rutracker.mkv",
+   "description": "Киллер / Kiler [1997 WEB-DL 1080p] MVO (к/ст. им. Горького) + VO + Sub Eng Pol + Original Pol\n🇬🇧 / 🇷🇺 / 🇵🇱",
+   "title": "Kiler",
+   "original_title": "Kiler",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Kiler (zmiana)"
+  },
+  {
+   "name": "Seksmisja [1983 DVDRemux].mkv",
+   "description": "Сексмиссия / Новые амазонки / Seksmisja [1983 DVDRemux] [FullScreen 4:3] 2x MVO + 3x DVO + VO + Sub Rus Pol Eng + Original Pol\n🇬🇧 / 🇷🇺 / 🇵🇱",
+   "title": "Seksmisja",
+   "original_title": "Seksmisja",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Seksmisja (zmiana)"
+  },
+  {
+   "name": "Новые Амазонки_2.18_rus.avi",
+   "description": "Новые Амазонки / Сексмиссия / Seksmisja / Sexmission [1984 DVDRip] 3 x MVO + Pol + Rus Sub\n🇷🇺 / 🇵🇱",
+   "title": "Seksmisja",
+   "original_title": "Seksmisja",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Seksmisja (zmiana)"
+  },
+  {
+   "name": "Frozen 3D (2013)[BRRip 1080p x264 by alE13 AC3][Dubbing i Napisy PL/Eng][Eng]",
+   "description": "Frozen 3D (2013)[BRRip 1080p x264 by alE13 AC3][Dubbing i Napisy PL/Eng][Eng]\n🇬🇧 / 🇵🇱",
+   "title": "Kraina lodu",
+   "original_title": "Frozen",
+   "original_language": "en",
+   "language": "PL Dubbing",
+   "multi_audio": true,
+   "note": "test jakości v4: Kraina lodu (bez zmian)"
+  },
+  {
+   "name": "Kraina lodu - Frozen 2013 [10Bit] [1080p.BluRay.H265.AC3.5.1-NoNaNo-NitroTeam] [Napisy ENG-PL] [ENG-Dubbing PL].mkv",
+   "description": "Frozen 2013 [10Bit] [1080p.BluRay.H265.AC3.5.1-NoNaNo-NitroTeam] [Napisy ENG-PL] [ENG-Dubbing PL]\n🇬🇧 / 🇵🇱",
+   "title": "Kraina lodu",
+   "original_title": "Frozen",
+   "original_language": "en",
+   "language": "PL Dubbing",
+   "multi_audio": true,
+   "note": "test jakości v4: Kraina lodu (bez zmian)"
+  },
+  {
+   "name": "Szklana pułapka (1988) MULTi.2160p.Bluray.REMUX.HDR.HEVC.DTS-HD.MA.5.1-DENDA.mkv",
+   "description": "Szklana pułapka (1988) MULTi.2160p.Bluray.REMUX.HDR.HEVC.DTS-HD.MA.5.1-DENDA Multi Audio\n",
+   "title": "Szklana pułapka",
+   "original_title": "Die Hard",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Szklana pułapka (zmiana)"
+  },
+  {
+   "name": "Die Hard (1988)-alE13.mkv",
+   "description": "Die Hard + Extras (1988-2013)[BDRemux by alE13 [AC3\\DTS][Audio Eng\\Fre\\PL][Multi Subtitles][Eng] Die Hard 1/Die Hard (1988)-alE13.mkv\nMulti Subs / 🇬🇧 / 🇫🇷 / 🇵🇱",
+   "title": "Szklana pułapka",
+   "original_title": "Die Hard",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Szklana pułapka (bez zmian)"
+  },
+  {
+   "name": "The.Witcher.S01E01.2019.WEBRip.2160p.HDR.[Ukr.Eng].[Hurtom].mkv",
+   "description": "Ведьмак / Відьмак / The Witcher [S01] (2019) WEBRip 2160p | 4K | HDR | P | UKR The.Witcher.S01E01.2019.WEBRip.2160p.HDR.[Ukr.Eng].[Hurtom].mkv\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Wiedźmin",
+   "original_title": "The Witcher",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Wiedźmin (bez zmian)"
+  },
+  {
+   "name": "The Witcher. S01E01 (2019) WEBRip 1080p [Ukr.Eng] [Hurtom].mkv",
+   "description": "Ведьмак / Відьмак / The Witcher [S01] (2019) WEBRip 1080p | P | UKR The Witcher. S01E01 (2019) WEBRip 1080p [Ukr.Eng] [Hurtom].mkv\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Wiedźmin",
+   "original_title": "The Witcher",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Wiedźmin (bez zmian)"
+  },
+  {
+   "name": "The.Witcher.s01e01.WEB-DL.720p_EniaHD.mkv",
+   "description": "Ведьмак / The Witcher / Сезон: 1 / Серии: 1-8 (8) [2019 WEBRip 720p] Dub (Пифагор) + Original + Sub (rus eng pol) The.Witcher.s01e01.WEB-DL.720p_EniaHD.mkv\n🇬🇧 / 🇷🇺 / 🇵🇱",
+   "title": "Wiedźmin",
+   "original_title": "The Witcher",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Wiedźmin (zmiana)"
+  },
+  {
+   "name": "The Witcher. S01E01 (2019) WEBRip-AVC [Ukr.Eng] [Hurtom].mkv",
+   "description": "Ведьмак / Відьмак / The Witcher [S01] (2019) WEBRip-AVC | P | UKR The Witcher. S01E01 (2019) WEBRip-AVC [Ukr.Eng] [Hurtom].mkv\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Wiedźmin",
+   "original_title": "The Witcher",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Wiedźmin (bez zmian)"
+  },
+  {
+   "name": "The.Witcher.S01E01.2019.WEBDLRip.Ukr.Eng.[Hurtom].avi",
+   "description": "Ведьмак / Відьмак / The Witcher [S01] (2019) WEB-DLRip | P | UKR The.Witcher.S01E01.2019.WEBDLRip.Ukr.Eng.[Hurtom].avi\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Wiedźmin",
+   "original_title": "The Witcher",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Wiedźmin (bez zmian)"
+  },
+  {
+   "name": "Mis.1980 REMASTERED.480p.WEB-DL.XviD.AC3-J.Film Polski.avi",
+   "description": "Mis.1980 REMASTERED.480p.WEB-DL.XviD.AC3-J.Film Polski\n🇵🇱",
+   "title": "Miś",
+   "original_title": "Miś",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "test jakości v4: Miś (bez zmian)"
+  },
+  {
+   "name": "Mis.1980.Remast.HDTVRip.avi",
+   "description": "Мишка / Медвежонок / Miś [1980 HDTVRip] Sub Rus (mvf24) + Original Pol\n🇷🇺 / 🇵🇱",
+   "title": "Miś",
+   "original_title": "Miś",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "test jakości v4: Miś (zmiana)"
+  },
+  {
+   "name": "Mis..DVDRip.XviD.AC3-NINE.avi",
+   "description": "Mis..DVDRip.XviD.AC3-NINE\n🇵🇱",
+   "title": "Miś",
+   "original_title": "Miś",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "test jakości v4: Miś (bez zmian)"
+  },
+  {
+   "name": "Psy 1992.avi",
+   "description": "Псы / Psy [1992 DVDRip] MVO + Sub Rus + Original Pol\n🇷🇺 / 🇵🇱",
+   "title": "Psy",
+   "original_title": "Psy",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Psy (zmiana)"
+  },
+  {
+   "name": "Psy 1992 Cały Film Full HD.mp4",
+   "description": "Psy 1992 HD.mp4\n",
+   "title": "Psy",
+   "original_title": "Psy",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "test jakości v4: Psy (bez zmian)"
+  },
+  {
+   "name": "Znachor.(2023).NF.WEB-DL.1080p.Ukr.Eng.Pol.Theseus.mkv",
+   "description": "Знахарь / Знахар / Znachor / Forgotten Love (2023) WEB-DL 1080p от Theseus | D | Netflix | UKR\n🇬🇧 / 🇷🇺 / 🇵🇱 / 🇺🇦",
+   "title": "Znachor",
+   "original_title": "Znachor",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Znachor (zmiana)"
+  },
+  {
+   "name": "Знахарь. 2023г.mkv",
+   "description": "Знахарь / Znachor / Forgotten Love [2023 WEB-DL 1080p] MVO (Синема УС) + Dub Ukr + Sub Rus Eng Ukr Pol + Original Pol\n🇬🇧 / 🇷🇺 / 🇵🇱 / 🇺🇦",
+   "title": "Znachor",
+   "original_title": "Znachor",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Znachor (zmiana)"
+  },
+  {
+   "name": "Znachor.(2023).NF.WEB-DL.1080p.Ukr_Pol.[Hurtom].mkv",
+   "description": "Знахарь / Знахар / Znachor / Forgotten Love (2023) WEB-DL 1080p | D | Netflix | UKR\n🇬🇧 / 🇷🇺 / 🇵🇱 / 🇺🇦",
+   "title": "Znachor",
+   "original_title": "Znachor",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Znachor (zmiana)"
+  },
+  {
+   "name": "Znachor (2023) (1080p WEB-DL x265 10bit HEVC) (Film Polski - Dubbing ENG) [elladajarek].mkv",
+   "description": "Znachor (2023) (1080p WEB-DL x265 10bit HEVC) (Film Polski - Dubbing ENG) [elladajarek]\n🇬🇧 / 🇵🇱",
+   "title": "Znachor",
+   "original_title": "Znachor",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Znachor (zmiana)"
+  },
+  {
+   "name": "Forgotten Love - Mastičkář 2023_CZ-EN dabing_1080p_FHD_AV1_by_PHDTeam.mp4",
+   "description": "NF - Best Movies Vol 2-50 filmov (2015-2026)(CZ\\EN)[1080p] Forgotten Love - Mastičkář 2023_CZ-EN dabing_1080p_FHD_AV1_by_PHDTeam.mp4\n🇬🇧 / 🇨🇿",
+   "title": "Znachor",
+   "original_title": "Znachor",
+   "original_language": "pl",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Znachor (zmiana)"
+  },
+  {
+   "name": "Znachor.2023.NF.WEB-DLRip.AVC.mkv",
+   "description": "Знахарь / Znachor / Forgotten Love [2023 WEB-DLRip-AVC] MVO (Синема УС) + Sub Rus Eng Ukr Deu Fren + Original Pol\n🇬🇧 / 🇷🇺 / 🇩🇪 / 🇵🇱 / 🇺🇦",
+   "title": "Znachor",
+   "original_title": "Znachor",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Znachor (zmiana)"
+  },
+  {
+   "name": "Ojciec Chrzestny I [1972] [720p] [AC3] [LekPl].avi",
+   "description": "Ojciec Chrzestny I: The Godfather I: [PL] 720p Avi\n🇵🇱",
+   "title": "Ojciec chrzestny",
+   "original_title": "The Godfather",
+   "original_language": "en",
+   "language": "PL Lektor",
+   "multi_audio": false,
+   "note": "test jakości v4: Ojciec chrzestny (zmiana)"
+  },
+  {
+   "name": "Home Alone (1990) [ukr.mp3_2.0] DVDRip [Hurtom].avi",
+   "description": "Home Alone (1990) [ukr.mp3_2.0] DVDRip [Hurtom].avi\n🇺🇦",
+   "title": "Kevin sam w domu",
+   "original_title": "Home Alone",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Kevin sam w domu (bez zmian)"
+  },
+  {
+   "name": "Oppenheimer.(2023).BDRemux.2160p.HDR.DV.Ukr.Eng.[Hurtom].mkv",
+   "description": "Оппенгеймер / Oppenheimer (2023) UHD BDRemux 2160p | 4K | HDR | Dolby Vision Profile 8 | D | IMAX | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Oppenheimer",
+   "original_title": "Oppenheimer",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Oppenheimer (bez zmian)"
+  },
+  {
+   "name": "Oppenheimer.(2023).WEB-DL.2160p.SDR.Ukr.Eng.[Hurtom].mkv",
+   "description": "Оппенгеймер / Oppenheimer (2023) WEB-DL-HEVC 2160p | 4K | SDR | D | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Oppenheimer",
+   "original_title": "Oppenheimer",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Oppenheimer (bez zmian)"
+  },
+  {
+   "name": "Оппенгеймер / Oppenheimer [2023 Blu-ray disc 1080p] + Sub Eng Spa Ces Pol Dan Fin Nor Swe Zho Kor + Original Eng Spa Ces Pol",
+   "description": "Оппенгеймер / Oppenheimer [2023 Blu-ray disc 1080p] + Sub Eng Spa Ces Pol Dan Fin Nor Swe Zho Kor + Original Eng Spa Ces Pol\n🇬🇧 / 🇷🇺 / 🇪🇸 / 🇰🇷 / 🇵🇱 / 🇸🇪 / 🇳🇴",
+   "title": "Oppenheimer",
+   "original_title": "Oppenheimer",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Oppenheimer (zmiana)"
+  },
+  {
+   "name": "Oppenheimer (2023)-alE13.mkv",
+   "description": "Oppenheimer (2023) [BDRemux 1080p x264 by alE13 AC3\\DTS][Audio Eng\\PL][Sub Eng\\PL][Eng]\n🇬🇧 / 🇵🇱",
+   "title": "Oppenheimer",
+   "original_title": "Oppenheimer",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Oppenheimer (zmiana)"
+  },
+  {
+   "name": "Oppenheimer.(2023).BDRemux.1080p.Ukr.Eng.[Hurtom].mkv",
+   "description": "Оппенгеймер / Oppenheimer (2023) BDRemux 1080p | D | IMAX | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Oppenheimer",
+   "original_title": "Oppenheimer",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Oppenheimer (bez zmian)"
+  },
+  {
+   "name": "Оппенгеймер (2023) BDRip 1080p.mkv",
+   "description": "Оппенгеймер / Oppenheimer [2023 BDRip 1080p] [IMAX] Dub (Red Head Sound) + MVO (LostFilm) + AVO (Юрий Сербин) + Original Eng + Sub (Rus Eng)\n🇬🇧 / 🇷🇺",
+   "title": "Oppenheimer",
+   "original_title": "Oppenheimer",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Oppenheimer (bez zmian)"
+  },
+  {
+   "name": "Оппенгеймер.Oppenheimer.2023.iMAX.BDRip-HEVC.1080p.mkv",
+   "description": "Оппенгеймер / Oppenheimer (2023) BDRip-HEVC 1080p от RIPS CLUB | D P L P2 A | IMAX\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Oppenheimer",
+   "original_title": "Oppenheimer",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Oppenheimer (bez zmian)"
+  },
+  {
+   "name": "Oppenheimer (2023) BDRip 1080p H.265 [IMAX Edition] [Ukr Eng][Hurtom]",
+   "description": "Oppenheimer (2023) BDRip 1080p H.265 [IMAX Edition] [Ukr Eng][Hurtom]\n🇬🇧 / 🇺🇦",
+   "title": "Oppenheimer",
+   "original_title": "Oppenheimer",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Oppenheimer (bez zmian)"
+  },
+  {
+   "name": "ОППЕНГЕЙМЕР.2023.1080p.mkv",
+   "description": "Оппенгеймер / Oppenheimer (2023) TS 1080p | L\n🇬🇧 / 🇷🇺",
+   "title": "Oppenheimer",
+   "original_title": "Oppenheimer",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Oppenheimer (bez zmian)"
+  },
+  {
+   "name": "Оппенгеймер_2023_BDRip.avi",
+   "description": "Оппенгеймер / Oppenheimer [2023 BDRip] [IMAX] Dub (Bravo Records Georgia)\n🇷🇺",
+   "title": "Oppenheimer",
+   "original_title": "Oppenheimer",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Oppenheimer (bez zmian)"
+  },
+  {
+   "name": "Оппенгеймер_2023_HDRip-AVC.mkv",
+   "description": "Оппенгеймер / Oppenheimer [2023 HDRip-AVC] [IMAX] Dub (Bravo Records Georgia)\n🇷🇺",
+   "title": "Oppenheimer",
+   "original_title": "Oppenheimer",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Oppenheimer (bez zmian)"
+  },
+  {
+   "name": "Gladiator II (2024) WEB-DL 2160p HDR DV P8 2xUkr Eng [Hurtom].mkv",
+   "description": "Гладиатор 2 / Гладіатор 2 / Gladiator II (2024) WEB-DL-HEVC 2160p | 4K | HDR | Dolby Vision Profile 8 | D P | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Gladiator.II.2024.WEB-DL.2160p.DV.HDR10+[Hurtom].mkv",
+   "description": "Гладиатор 2 / Гладіатор 2 / Gladiator II (2024) WEB-DL-HEVC 2160p | 4K | HDR | Dolby Vision Profile 8 | P | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Gladiator II (2024) AMZN WEB-DL 2160p SDR Ukr Eng [Hurtom].mkv",
+   "description": "Гладиатор 2 / Гладіатор 2 / Gladiator II (2024) WEB-DL-HEVC 2160p | 4K | SDR | P | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Gladiator II (2024) AMZN WEB-DL 2160p SDR 2xUkr Eng [Hurtom].mkv",
+   "description": "Гладиатор 2 / Гладіатор 2 / Gladiator II (2024) WEB-DL-HEVC 2160p | 4K | SDR | D P | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Gladiator II (2024) AMZN WEB-DL 2160p SDR 2xUkr Eng v2 [Hurtom].mkv",
+   "description": "Гладиатор 2 / Гладіатор 2 / Gladiator II (2024) WEB-DL-HEVC 2160p | 4K | SDR | D P | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Gladiator II (2024) BDRip 1080p 2xUkr Eng [Hurtom].mkv",
+   "description": "Гладиатор 2 / Гладіатор 2 / Gladiator II (2024) BDRip 1080p | D P | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Gladiator II (2024) AMZN WEB-DL 1080p Ukr Eng [Hurtom].mkv",
+   "description": "Гладиатор 2 / Гладіатор 2 / Gladiator II (2024) WEB-DL 1080p | P | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Gladiator II (2024) AMZN WEB-DL 1080p 2xUkr Eng [Hurtom].mkv",
+   "description": "Гладиатор 2 / Гладіатор 2 / Gladiator II (2024) WEB-DL 1080p | D P | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Gladiator.II.2024.MULTi.1080p.10bit.WEB-DL.DD5.1.x265.HEVC-AdL.mkv",
+   "description": "Gladiator II *2024* [MULTi] [1080p] [10bit] [WEB-DL] [DDP5.1] [x265-AdL] [Lektor PL i Napisy PL]\nMulti Audio / 🇬🇧 / 🇵🇱",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "PL Lektor",
+   "multi_audio": true,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Gladiator.II.MULTi.1080p.10bit.WEB-DL.DD5.1.x265.HEVC-AdL.mkv",
+   "description": "Gladiator II *2024* [MULTi] [1080p] [10bit] [WEB-DL] [DDP5.1] [x265-AdL] [Lektor PL i Napisy PL]\nMulti Audio / 🇬🇧 / 🇵🇱",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "PL Lektor",
+   "multi_audio": true,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Gladiator..2024.1080p.10bit.WEB-DL.DD5.1.x265.HEVC-AdL.mkv",
+   "description": "Gladiator II *2024* [1080p] [10bit] [WEB-DL] [DDP5.1] [x265-AdL] [Lektor PL]\n🇵🇱",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "PL Lektor",
+   "multi_audio": false,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Gladiator.II.2024.1080p.WEB-DL.x264-AdL.mkv",
+   "description": "Gladiator II *2024* [1080p] [WEB-DL] [x264-AdL] [Napisy PL (AI)]\n🇬🇧 / 🇵🇱",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "test jakości v4: Gladiator II (zmiana)"
+  },
+  {
+   "name": "Gladiator II (2024) BDRip 720p 2xUkr Eng [Hurtom].mkv",
+   "description": "Гладиатор 2 / Гладіатор 2 / Gladiator II (2024) BDRip 720p | D P | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Gladiator II",
+   "original_title": "Gladiator II",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Gladiator II (bez zmian)"
+  },
+  {
+   "name": "Dune (2021) WEB-DL 4K 2160p HDR H.265 [UKR_ENG] [Hurtom].mkv",
+   "description": "Дюна / Dune (2021) WEB-DL-HEVC 2160p | 4K | HDR | D P | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Diuna",
+   "original_title": "Dune",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Diuna (bez zmian)"
+  },
+  {
+   "name": "Dune (2021) [2xUkr,Eng sub.Eng] WEB-DL 1080p [Hurtom].mkv",
+   "description": "Дюна / Dune: Part One (2021) WEB-DL 1080p | D P | UKR\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Diuna",
+   "original_title": "Dune",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Diuna (bez zmian)"
+  },
+  {
+   "name": "Dune.Part.One.2021.MULTi.1080p.10bit.BluRay.DD5.1.x265.HEVC-AdL.mkv",
+   "description": "Dune.Part.One.2021.MULTi.1080p.10bit.BluRay.DD5.1.x265.HEVC-AdL\nMulti Audio / 🇬🇧 / 🇵🇱",
+   "title": "Diuna",
+   "original_title": "Dune",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Diuna (bez zmian)"
+  },
+  {
+   "name": "Dune.2021.720p.HDRip.Bengali.Dub.x264-1XBET.mkv",
+   "description": "Dune (2021) 720p WEBRip [Bengali-Dub] x264 - 1XBET Dubbed\n",
+   "title": "Diuna",
+   "original_title": "Dune",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Diuna (bez zmian)"
+  },
+  {
+   "name": "Dune_Part One 3D (2021)-alE13.mkv",
+   "description": "Dune: Part One 3D (2021) [BDRip by alE13 AC3\\DTS][Audio Eng\\PL][Subtitles Eng\\PL][Eng]\n🇬🇧 / 🇵🇱",
+   "title": "Diuna",
+   "original_title": "Dune",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "test jakości v4: Diuna (bez zmian)"
+  },
+  {
+   "name": "Dune.2021.720p.HDCAM.Bengali.Dub.x264-1XBET.mkv",
+   "description": "Dune (2021) 720p CAMRip [Bengali-Dub] x264 - 1XBET Dubbed\n",
+   "title": "Diuna",
+   "original_title": "Dune",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Diuna (bez zmian)"
+  },
+  {
+   "name": "Toy Story 1995 [720p.WEB-DL.H264-EAC3.5.1-NoNaNo-NitroTeam] [Napisy ENG-PL] [ENG-Dubbing PL].mkv",
+   "description": "Toy Story 1995 [720p.WEB-DL.H264-EAC3.5.1-NoNaNo-NitroTeam] [Napisy ENG-PL] [ENG-Dubbing PL]\n🇬🇧 / 🇵🇱",
+   "title": "Toy Story",
+   "original_title": "Toy Story",
+   "original_language": "en",
+   "language": "PL Dubbing",
+   "multi_audio": true,
+   "note": "test jakości v4: Toy Story (bez zmian)"
+  },
+  {
+   "name": "Паразиты / Parasite / Gisaengchung (2019) UHD BDRemux 2160p | HDR | D P L L2 A",
+   "description": "Паразиты / Parasite / Gisaengchung (2019) UHD BDRemux 2160p | HDR | D P L L2 A\n🇷🇺 / 🇰🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (bez zmian)"
+  },
+  {
+   "name": "Parasite.2019.KOREAN.2160p.BluRay.REMUX.HEVC.DTS-HD.MA.TrueHD.7.1.Atmos-FGT.mkv",
+   "description": "Parasite.2019.KOREAN.2160p.BluRay.REMUX.HEVC.DTS-HD.MA.TrueHD.7.1.Atmos-FGT\n🇰🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite.2019.KOREAN.PROPER.2160p.BluRay.REMUX.HEVC.DTS-HD.MA.TrueHD.7.1.Atmos-FGT.mkv",
+   "description": "Parasite.2019.KOREAN.PROPER.2160p.BluRay.REMUX.HEVC.DTS-HD.MA.TrueHD.7.1.Atmos-FGT\n🇰🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasites.2019.2160p.BluRay.REMUX.DV.P7.HDR10.PLUS.JAP.LATINO.TrueHD.Atmos.7.1.DTS-HD.Master.7.1.H265-BEN.THE.MEN.mkv",
+   "description": "Parasites.2019.2160p.BluRay.REMUX.DV.P7.HDR10.PLUS.JAP.LATINO.Atmos.7.1.H265-BTM\n🇯🇵 / 🇲🇽",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (bez zmian)"
+  },
+  {
+   "name": "Parasite.2019.4K.HDR.DV.2160p.BDRemux Ita Eng x265-NAHOM.mkv",
+   "description": "Parasite.2019.4K.HDR.DV.2160p.BDRemux Ita Eng x265-NAHOM\n🇬🇧 / 🇮🇹",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (bez zmian)"
+  },
+  {
+   "name": "Parasite.2019.UHD.BluRay.2160p.TrueHD.Atmos.7.1.HEVC.REMUX-FraMeSToR.mkv",
+   "description": "Parasite.2019.UHD.BluRay.2160p.TrueHD.Atmos.7.1.HEVC.REMUX-FraMeSToR\n🇬🇧 / 🇪🇸 / 🇰🇷 / 🇨🇳 / 🇫🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite.2019.MULTi.UHD.Bluray.2160p.HDR.Atmos.7.1.HEVC.(Kor Fr)-DDR.mkv",
+   "description": "Parasite 2019.MULTi.UHD.Bluray.2160p.HDR.Atmos.7.1.HEVC.(Kor Fr)-DDR\nMulti Audio / 🇬🇧 / 🇰🇷 / 🇫🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) MULTi VFI 2160p 10bit 4KLight HDR10PLUS BluRay TrueHD Atmos 7.1 x265-QTZ.mkv",
+   "description": "Parasite (2019) MULTi VFI 2160p 10bit 4KLight HDR10PLUS BluRay TrueHD Atmos 7.1 x265-QTZ\nMulti Audio / 🇬🇧 / 🇰🇷 / 🇫🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) MULTi VFI 2160p 10bit 4KLight HDR BluRay AC3 5.1 x265-QTZ",
+   "description": "Parasite (2019) MULTi VFI 2160p 10bit 4KLight HDR BluRay AC3 5.1 x265-QTZ\nMulti Audio / 🇫🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite.2019.KORAEN.1080p.BluRay.REMUX.AVC.DTS-HD.MA.TrueHD.7.1.Atmos-FGT.mkv",
+   "description": "Parasite.2019.KOREAN.1080p.BluRay.REMUX.AVC.DTS-HD.MA.TrueHD.7.1.Atmos-FGT\n🇰🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) AKA Gisaengchung 1080p Blu-ray REMUX Hindi ESub …",
+   "description": "Parasite (2019) AKA Gisaengchung 1080p Blu-ray REMUX Hindi ESub …\n🇬🇧 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Gisaengchung (Parasite).2019.BDRemux.W.mkv",
+   "description": "Паразиты / Parasite / Gisaengchung (2019) BDRemux 1080p | D P A | iTunes\n🇷🇺 / 🇰🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (bez zmian)"
+  },
+  {
+   "name": "Parasite.2019.MULTi.KOR.Bluray.1080p.Atmos.7.1.Kor.Fr.HEVC-DDR[EtHD].mkv",
+   "description": "Parasite.2019.MULTi.KOR.Bluray.1080p.Atmos.7.1.Kor.Fr.HEVC-DD...\nMulti Audio / 🇰🇷 / 🇫🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite.2019.1080p.Bluray.Dual.Hin.Kor.H264.Esubs - By Movieaio",
+   "description": "Parasite.2019.1080p.Bluray.Dual.Hin.Kor.H264.Esubs - By Movieaio\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "parasite.2019.multi.1080p.bluray.x264-lost[EtHD].mkv",
+   "description": "Parasite.2019.MULTi.1080p.BluRay.x264-LOST[EtHD] Multi Audio\n",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) 1080p BluRay x264 Dual Audio [Hindi - Korean] DD5.1 - ESUBS ~ Ranvijay - DusIcTv",
+   "description": "Parasite (2019) 1080p BluRay x264 Dual Audio [Hindi - Korean] DD5.1 - ESUBS ~ Ranvijay - DusIcTv\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) 1080p BluRay x264 Dual Audio [Hindi DD5.1 + Korean DD5.1] ESubs.mkv",
+   "description": "Parasite (2019) 1080p BluRay x264 Dual Audio [Hindi DD5.1 Korean DD5.1] ESubs\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite.2019.1080p.AMZN WEB-DL.Dual Audios [Hin Kor]HEVC.DDP 5.1.Esub-D0T-Telly",
+   "description": "Parasite.2019.1080p.AMZN WEB-DL.Dual Audios [Hin Kor]HEVC.DDP 5.1.Esub-D0T-Telly\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite.2019.MULTI.1080p.WEB.H265-TyHD.mkv",
+   "description": "Parasite.2019.MULTI.1080p.WEB.H265-TyHD\nMulti Audio / 🇰🇷 / 🇫🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) 1080p BDRip [Hindi Dub] h.264 DTS AAC x264.mkv",
+   "description": "Parasite (2019) 1080p [Hindi Dub]\n🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (bez zmian)"
+  },
+  {
+   "name": "Parasite.2019.1080p.BRRip.Hindi-Dub..mkv",
+   "description": "Parasite (2019) BluRay 1080p [Hindi-Dub] x264 - KatmovieHD\n🇳🇱 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (bez zmian)"
+  },
+  {
+   "name": "Parasite.(2019).1080p.MULTI.VFF.HEVC.AC3",
+   "description": "Parasite.(2019).1080p.MULTI.VFF.HEVC.AC3\nMulti Audio / 🇫🇷",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) 720p BluRay x264 Dual Audio [Hindi - Korean] DD5.1 - ESUBS ~ Ranvijay - DusIcTv",
+   "description": "Parasite (2019) 720p BluRay x264 Dual Audio [Hindi - Korean] DD5.1 - ESUBS ~ Ranvijay - DusIcTv\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) 720p Original Bluray Dual Audio [Hindi + korean] DD-5.1 ESub x264 - Shadow.mkv",
+   "description": "Parasite (2019) 720p Original Bluray Dual Audio [Hindi + korean]\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite.2019.720p.BluRay.Hindi.Dual-Audio.x264.).mkv",
+   "description": "Parasite (2019) Hindi BluRay 720p Dual Audio [ हिंदी 5.1 DD & Korean] English Subs | [Full Movie] - LatestHdHub\nDual Audio / 🇬🇧 / 🇰🇷 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite.2019.720p.BluRay.Hindi.Dual-Audio.x264..mkv",
+   "description": "Parasite (2019) 720p BluRay Hindi DD5.1 Dual-Audio x264 ESub - KatmovieHD\nDual Audio / 🇳🇱 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) 720p BluRay x264 Dual Audio [Hindi DD5.1 Korean DD5.1] ESubs",
+   "description": "Parasite (2019) 720p BluRay x264 Dual Audio [Hindi DD5.1 Korean DD5.1] ESubs\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) [] 720p BluRay x264 ESub [Dual Audio] [Hindi DD 5.1 + Korean DD 5.1].mkv",
+   "description": "Parasite (2019) 720p BluRay x264 ESub [Dual Audio] [Hindi DD 5.1 Korean DD 5.1]\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite.2019.720p.BRRip.Telugu.Dub.Dual-Audio.x264-1XBET.mkv",
+   "description": "Parasite 2019 720p BRRip [Telugu-Dub] Dual-Audio x264\nDual Audio / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) 720p BDRip [Hindi Dub] h.264 Dual-Audio AAC x264.mkv",
+   "description": "Parasite (2019) 720p [Hindi Dub]\nDual Audio / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite.2019.720p.BRRip.Tamil.Dub.Dual-Audio.x264-1XBET.mkv",
+   "description": "Parasite (2019) 720p BRRip [Tamil-Dub] Dual-Audio x264 1XBET\nDual Audio / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite.2019.720p.BRRip.Hindi-Dub..mkv",
+   "description": "Parasite (2019) BluRay 720p [Hindi-Dub] x264 - KatmovieHD\n🇳🇱 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (bez zmian)"
+  },
+  {
+   "name": "Parasite.2019.720p.BRRip.Bengali.Dub.x264-1XBET.mkv",
+   "description": "Parasite (2019) BluRay 720p [Bengali-Dub] x264 Dubbed\n",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (bez zmian)"
+  },
+  {
+   "name": "Parasite (2020) Hindi Dubbed 720p BRRip x264 AAC BongRockers.mkv",
+   "description": "Parasite (2020) Hindi Dubbed 720p BRRip x264 AAC BongRockers [HDWeMovies]\n🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Parasite (bez zmian)"
+  },
+  {
+   "name": "Parasite 2019 x264 720p Esub BluRay Dual Audio Kor Hindi GOPI SAHI",
+   "description": "Parasite 2019 x264 720p Esub BluRay Dual Audio Kor Hindi GOPI SAHI\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) 720p AMZN WEB-DL Dual Audios [Hin DD5.1 +Kor DD5.1]Esub 1GB [HDWebMovies].mkv",
+   "description": "Parasite (2019) 720p AMZN WEB-DL Dual Audios [Hindi DD5.1 Kor DD5.1] Esub 1GB [HDWebMovies]\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Mr.Zombie.The.Venomous.Parasite.2021.720p.WEBRip.Hindi.Dub.Dual-Audio.x264-1XBET.mkv",
+   "description": "Mr Zombie The Venomous Parasite (2021) 720p HDRip [Hindi-Dub]\nDual Audio / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Parasite (2019) 480p BDRip [Hindi Dub] h.264 Dual-Audio AAC x264.mkv",
+   "description": "Parasite (2019) 480p [Hindi Dub]\nDual Audio / 🇮🇳",
+   "title": "Parasite",
+   "original_title": "기생충",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Parasite (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.2160p.WEB-DL.MULTI.DDP5.1.Atmos.DV.HDR.H.265-MassModz.mkv",
+   "description": "Squid.Game.S01.KOREAN.ENG.FRA.GER.ITA.SPA.MULTI+.2160p.NF.WEB-DL.DDP5.1.DV.HDR.x265.Atmos-MassModz Squid.Game.S01E01.Red.Light.Green.Light.2160p.WEB-DL.MULTI.DDP5.1.Atmos.DV.HDR.H.265-MassModz.mkv\nMulti Audio / 🇬🇧 / 🇮🇹 / 🇪🇸 / 🇰🇷 / 🇫🇷 / 🇩🇪",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.2160p.NF.WEB-DL.DUAL.DDP5.1.Atmos.DV.HDR10.H.265-NorthKorea.mkv",
+   "description": "Squid.Game.S01.KOREAN.2160p.NF.WEB-DL.x265.10bit.HDR.DDP5.1.Atmos-NorthKorea Squid.Game.S01E01.Red.Light.Green.Light.2160p.NF.WEB-DL.DUAL.DDP5.1.Atmos.DV.HDR10.H.265-NorthKorea.mkv\nDual Audio / 🇬🇧 / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid Game S01EP01 2160p NF WEB-DL Multi-Audio DDP5.1 Atmos H.265-TBMovies.mkv",
+   "description": "Squid Game S01 2160p NF WEB-DL Multi-Audio DDP5.1 Atmos H.265-TBMovies Squid Game S01EP01 2160p NF WEB-DL Multi-Audio DDP5.1 Atmos H.265-TBMovies.mkv\nMulti Audio / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid Game S01EP01 2160p NF WEB-DL Multi-Audio DDP5.1 Atmos H.265.mkv",
+   "description": "Squid Game S01 2160p NF WEB-DL.DDP5.1 Atmos H.265. Squid Game S01EP01 2160p NF WEB-DL Multi-Audio DDP5.1 Atmos H.265.mkv Multi Audio\n",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid Game [S01-E01] (2021) UHD WEB-DL 4K 2160p H.265 HEVC HDR 10 Ukr Eng Kor Sub Ukr Eng Kor [Hurtom].mkv",
+   "description": "Игра в кальмара / Гра в кальмара / Ojingeo geim / Squid Game [S01] (2021) WEB-DL-HEVC 2160p | 4K | HDR | Dolby Vision Profile 8 | HDrezka Studio | UKR Squid Game [S01-E01] (2021) UHD WEB-DL 4K 2160p H.265 HEVC HDR 10 Ukr\n🇬🇧 / 🇷🇺 / 🇰🇷 / 🇺🇦",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Squid Game (bez zmian)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.2160p.NF.WEB-DL.DUAL.DDP5.1.Atmos.H.265-NorthKorea.mkv",
+   "description": "Squid.Game.S01.KOREAN.2160p.NF.WEB-DL.x265.10bit.SDR.DDP5.1.Atmos-NorthKorea Squid.Game.S01E01.Red.Light.Green.Light.2160p.NF.WEB-DL.DUAL.DDP5.1.Atmos.H.265-NorthKorea.mkv\nDual Audio / 🇬🇧 / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid Game S01E01 MULTi 1080p WEB x264 E-AC-3 -Tsundere-Raws (NF).mkv",
+   "description": "Squid Game S01 MULTi 1080p WEB x264 E-AC-3 -Tsundere-Raws (NF) (VF FRENCH VOSTFR Multi-Audio) Squid Game S01E01 MULTi 1080p WEB x264 E-AC-3 -Tsundere-Raws (NF).mkv\nMulti Audio / 🇫🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.MULTi.1080p.NF.WEB.DDP5.1.H264-TFA.mkv",
+   "description": "Squid.Game.S01.MULTi.1080p.NF.WEB.DDP5.1.H264-TFA Squid.Game.S01E01.MULTi.1080p.NF.WEB.DDP5.1.H264-TFA.mkv\nMulti Audio / 🇫🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.1080p.NF.WEB-DL.DUAL.DDP5.1.Atmos.HDR.HEVC-AGLET[].mkv",
+   "description": "Squid Game S01 KOREAN 1080p NF WEBRip x265 10bit HDR DDP5 1 Atmos-AGLET Squid.Game.S01E01.Red.Light.Green.Light.1080p.NF.WEB-DL.DUAL.DDP5.1.Atmos.HDR.HEVC-AGLET[].mkv\nDual Audio / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.1080p.NF.WEB-DL.DUAL.DDP5.1.Atmos.HDR.HEVC-AGLET.mkv",
+   "description": "Squid.Game.S01.KOREAN.1080p.NF.WEBRip.x265.10bit.HDR.DDP5.1.Atmos-AGLET[rartv] Squid.Game.S01E01.Red.Light.Green.Light.1080p.NF.WEB-DL.DUAL.DDP5.1.Atmos.HDR.HEVC-AGLET.mkv\nDual Audio / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01e01.Ita.Eng.Spa.Kor.5.1.1080p.h265.Multisub-Me7alh.mkv",
+   "description": "Squid Game S01 [1080p Ita Eng Spa Kor 5.1 h265 MultiSubS][MirCrewRelease] byMe7alh Squid.Game.S01e01.Ita.Eng.Spa.Kor.5.1.1080p.h265.Multisub-Me7alh.mkv\nMulti Subs / 🇬🇧 / 🇮🇹 / 🇪🇸 / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Squid Game (bez zmian)"
+  },
+  {
+   "name": "Squid Game S01E01 MULTi 1080p WEB AV1 E-AC-3 -Tsundere-Raws (NF).mkv",
+   "description": "Squid Game S01 MULTi 1080p WEB AV1 E-AC-3 -Tsundere-Raws (NF) (VF FRENCH VOSTFR Multi-Audio) Squid Game S01E01 MULTi 1080p WEB AV1 E-AC-3 -Tsundere-Raws (NF).mkv\nMulti Audio / 🇫🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.1080p.NF.WEB-DL.DUAL.DDP5.1.Atmos.x264-AGLET.mkv",
+   "description": "Squid.Game.S01.KOREAN.1080p.NF.WEBRip.DDP5.1.Atmos.x264-AGLET[rartv] Squid.Game.S01E01.Red.Light.Green.Light.1080p.NF.WEB-DL.DUAL.DDP5.1.Atmos.x264-AGLET.mkv\nDual Audio / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.1080p.NF.WEB-DL.DUAL.DDP5.1.Atmos.x264.mkv",
+   "description": "Игра в кальмара / Ojingeo geim / Squid Game / Сезон: 1 / [9 из 9] [2021 WEBRip] [RAW] [1080p] + Sub Rus Squid.Game.S01E01.Red.Light.Green.Light.1080p.NF.WEB-DL.DUAL.DDP5.1.Atmos.x264.mkv\nDual Audio / 🇬🇧 / 🇷🇺 / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "RUS",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (bez zmian)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.1080p.NF.WEB-DL.DUAL.DDP5.1.Atmos.x264-AGLET[].mkv",
+   "description": "Squid Game S01 KOREAN 1080p NF WEBRip DDP5 1 Atmos x264-AGLET Squid.Game.S01E01.Red.Light.Green.Light.1080p.NF.WEB-DL.DUAL.DDP5.1.Atmos.x264-AGLET[].mkv\nDual Audio / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Un.Due.Tre.Stella.iTALiAN.MULTi.1080p.WEB.x264-MeM.GP.mkv",
+   "description": "Squid.Game.S01.ITA.KOR.1080p.NF.WEB.DDP5.1.x264-MeM.GP Squid.Game.S01E01.Un.Due.Tre.Stella.iTALiAN.MULTi.1080p.WEB.x264-MeM.GP.mkv\nMulti Audio / 🇮🇹 / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "S01E01 Squid Game (2021) [Ukr,Kor Sub-Ukr,Eng,Kor] WEB-DL 1080p [Hurtom].mkv",
+   "description": "Игра в кальмара / Гра в кальмара / Ojingeo geim / Squid Game [S01] (2021) WEB-DL 1080p | HDrezka Studio | UKR S01E01 Squid Game (2021) [Ukr,Kor Sub-Ukr,Eng,Kor] WEB-DL 1080p [Hurtom].mkv\n🇬🇧 / 🇷🇺 / 🇰🇷 / 🇺🇦",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Squid Game (bez zmian)"
+  },
+  {
+   "name": "Squid_Game_2021_S01E01_1080p_AV1_EAC3_Multi-Subs_WEB-DL_NF.mkv",
+   "description": "Squid Game (2021) S01 [1080p AV1 WEB-DL NF] Squid_Game_2021_S01E01_1080p_AV1_EAC3_Multi-Subs_WEB-DL_NF.mkv\nMulti Subs / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Squid Game (bez zmian)"
+  },
+  {
+   "name": "Squid.Game.S01E01.DUAL.1080p.WEBRip.x265-KONTRAST.mp4",
+   "description": "Squid.Game.S01.DUAL.1080p.WEBRip.x265-KONTRAST Squid.Game.S01E01.DUAL.1080p.WEBRip.x265-KONTRAST.mp4\nDual Audio / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.MULTi.1080p.WEB.H265-CHiLL.mkv",
+   "description": "Squid.Game.S01.MULTi.1080p.WEB.H265-CHiLL Squid.Game.S01E01.MULTi.1080p.WEB.H265-CHiLL.mkv Multi Audio\n",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.1080p.WEB-DL.Hindi-Korean.AAC5.1.SDR.H..mkv",
+   "description": "Squid Game 2021 S01 Complete Hindi Dual Audio 1080p Web-DL ESubs Squid.Game.S01E01.1080p.WEB-DL.Hindi-Korean.AAC5.1.SDR.H..mkv\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.DUAL-AUDIO.KOR-ENG.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA.mkv",
+   "description": "Squid.Game.S01.DUAL-AUDIO.KOR-ENG.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA Squid.Game.S01E01.Red.Light.Green.Light.DUAL-AUDIO.KOR-ENG.1080p.10bit.WEBRip.6CH.x265.HEVC-PSA.mkv\nDual Audio / 🇬🇧 / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01e01.Kor.Eng.5.1.720p.h264.MultiSub-Me7alh.mkv",
+   "description": "Squid Game S01e01-09 [720p Eng Kor MultiSubS][MirCrewRelease] byMe7alh Squid.Game.S01e01.Kor.Eng.5.1.720p.h264.MultiSub-Me7alh.mkv\nMulti Subs / 🇬🇧 / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Squid Game (bez zmian)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.720p.NF.WEB-DL.DUAL.DDP5.1.Atmos.x264-AGLET.mkv",
+   "description": "Squid.Game.S01.KOREAN.720p.NF.WEBRip.DDP5.1.Atmos.x264-AGLET[rartv] Squid.Game.S01E01.Red.Light.Green.Light.720p.NF.WEB-DL.DUAL.DDP5.1.Atmos.x264-AGLET.mkv\nDual Audio / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.720p.NF.WEB-DL.DUAL.DDP5.1.Atmos.x264-AGLET[].mkv",
+   "description": "Squid Game S01 KOREAN 720p NF WEBRip DDP5 1 Atmos x264-AGLET Squid.Game.S01E01.Red.Light.Green.Light.720p.NF.WEB-DL.DUAL.DDP5.1.Atmos.x264-AGLET[].mkv\nDual Audio / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "S01E01 Squid Game (2021) [Ukr,Kor sub.Ukr,Eng,Kor] WEB-DL 720p [Hurtom].mkv",
+   "description": "Игра в кальмара / Гра в кальмара / Ojingeo geim / Squid Game [S01] (2021) WEB-DL 720p | HDrezka Studio | UKR S01E01 Squid Game (2021) [Ukr,Kor sub.Ukr,Eng,Kor] WEB-DL 720p [Hurtom].mkv\n🇬🇧 / 🇷🇺 / 🇰🇷 / 🇺🇦",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Squid Game (bez zmian)"
+  },
+  {
+   "name": "Squid.Game.S01E01.WebRip.720p.x264.[Hindi.Tamil.Telugu.English].AAC.ESub.mkv",
+   "description": "Squid.Game.S01.Complete.WebRip.720p.x264.[Hindi.Tamil.Telugu.English].AAC.ESub Squid.Game.S01E01.WebRip.720p.x264.[Hindi.Tamil.Telugu.English].AAC.ESub.mkv\n🇬🇧 / 🇮🇳",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "test jakości v4: Squid Game (bez zmian)"
+  },
+  {
+   "name": "Squid.Game.S01E01.720p.NF.WEBRip.Dual.Audio.Hindi.English.MSub.x264.shadow-BonsaiHD.mkv",
+   "description": "Squid Game (2021) S01 Complete 720p NF WEBRip Dual Audio [Hindi English] x264 Shadow Squid.Game.S01E01.720p.NF.WEBRip.Dual.Audio.Hindi.English.MSub.x264.shadow-BonsaiHD.mkv\nMulti Subs / Dual Audio / 🇬🇧 / 🇮🇳",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.720p.ITA-KOR-ENG.MULTI.WEBRip.x265.AAC-V3SP4EV3R.mkv",
+   "description": "Squid.Game.S01.720p.ITA-KOR-ENG.MULTI.WEBRip.x265.AAC-V3SP4EV3R Squid.Game.S01E01.Red.Light.Green.Light.720p.ITA-KOR-ENG.MULTI.WEBRip.x265.AAC-V3SP4EV3R.mkv\nMulti Audio / 🇬🇧 / 🇮🇹 / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.Red.Light.Green.Light.DUAL-AUDIO.KOR-ENG.720p.10bit.WEBRip.2CH.x265.HEVC-PSA.mkv",
+   "description": "Squid.Game.S01.DUAL-AUDIO.KOR-ENG.720p.10bit.WEBRip.2CH.x265.HEVC-PSA Squid.Game.S01E01.Red.Light.Green.Light.DUAL-AUDIO.KOR-ENG.720p.10bit.WEBRip.2CH.x265.HEVC-PSA.mkv\nDual Audio / 🇬🇧 / 🇰🇷",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid.Game.S01E01.480p.WEB-DL.Hindi-Korean.HE-AAC2.0.SDR.H..mkv",
+   "description": "Squid Game 2021 S01 Complete Hindi Dual Audio 480p Web-DL ESubs Squid.Game.S01E01.480p.WEB-DL.Hindi-Korean.HE-AAC2.0.SDR.H..mkv\nDual Audio / 🇰🇷 / 🇮🇳",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "test jakości v4: Squid Game (zmiana)"
+  },
+  {
+   "name": "Squid Game (2021) S01E01 WEB-DLRip-AVC [Hurtom].mkv",
+   "description": "Игра в кальмара / Гра в кальмара / Ojingeo geim / Squid Game [S01] (2021) WEB-DLRip-AVC | HDrezka Studio | UKR Squid Game (2021) S01E01 WEB-DLRip-AVC [Hurtom].mkv\n🇷🇺 / 🇺🇦",
+   "title": "Squid Game",
+   "original_title": "오징어 게임",
+   "original_language": "ko",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Squid Game (bez zmian)"
+  },
+  {
+   "name": "Game of Thrones S01 E01 (2011) BDRip-AVC [Ukr,Eng] [Hurtom].mkv",
+   "description": "Игра престолов / Гра Престолів / Game of Thrones [S01-08] (2011-2019) BDRip-AVC | D P | UKR GOT - Season 1/Game of Thrones S01 E01 (2011) BDRip-AVC [Ukr,Eng] [Hurtom].mkv\n🇬🇧 / 🇷🇺 / 🇺🇦",
+   "title": "Gra o tron",
+   "original_title": "Game of Thrones",
+   "original_language": "en",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "test jakości v4: Gra o tron (bez zmian)"
   }
  ]
 }
