@@ -2,6 +2,7 @@ package com.tvplayer.poc
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -88,6 +89,7 @@ private object PersonDimens {
     const val rowVisible = 7
     val rowGap = 14.dp
     val bioStep = 96.dp // ▲▼ in the full biography: about four lines
+    val safeBottom = 27.dp // TV overscan: nothing important below this
 }
 
 /** An actor's / director's page: photo, dates, biography and filmography (opened from the cast of a title). */
@@ -194,9 +196,11 @@ private fun FullBiography(bio: String, focus: FocusRequester, modifier: Modifier
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val step = with(LocalDensity.current) { PersonDimens.bioStep.toPx() }
-    Column(modifier.fillMaxWidth()) {
+    // bottom: the pill sits above the TV safe margin (overscan on real sets), never scrolls with the text
+    Column(modifier.fillMaxWidth().padding(bottom = PersonDimens.safeBottom)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         Box(
-            Modifier.weight(1f).fillMaxWidth()
+            Modifier.fillMaxSize()
                 .focusRequester(focus)
                 .onPreviewKeyEvent { e ->
                     when (e.key) {
@@ -211,10 +215,24 @@ private fun FullBiography(bio: String, focus: FocusRequester, modifier: Modifier
                 .focusable()
                 .verticalScroll(scroll),
         ) {
-            Text(bio, style = Typo.Body.copy(fontSize = 16.sp, lineHeight = 24.sp, color = Ink.TextSecondary), modifier = Modifier.padding(bottom = 8.dp))
+            // extra bottom room: the last line scrolls up out of the fade
+            Text(bio, style = Typo.Body.copy(fontSize = 16.sp, lineHeight = 24.sp, color = Ink.TextSecondary), modifier = Modifier.padding(bottom = 28.dp))
+        }
+        // the text fades out above the pill instead of running under it
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Ink.Base.copy(alpha = 0f), Ink.Base))),
+        )
         }
         Spacer(Modifier.height(10.dp))
-        Text("Wciśnij Wstecz na pilocie, aby wyjść", style = Typo.Caption.copy(fontSize = 12.sp, color = Ink.TextTertiary))
+        // a dark translucent pill with light text (surface tone + thin border, so it also shows on the black OLED page)
+        Box(
+            Modifier.background(Ink.SurfaceHigh.copy(alpha = 0.85f), RoundedCornerShape(50))
+                .border(1.dp, Ink.BorderStrong, RoundedCornerShape(50))
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+        ) {
+            Text("◀ Wstecz – zamknij biografię", style = Typo.Caption.copy(fontSize = 14.sp, color = Ink.TextPrimary), maxLines = 1)
+        }
     }
 }
 
