@@ -36,8 +36,10 @@ class SettingsModelTest {
     }
 
     @Test fun navigationDefaultsToSide() {
-        assertEquals(NavPosition.SIDE, storedNavPosition(null))
-        assertEquals(NavPosition.SIDE, storedNavPosition("x"))
+        // never chosen (no saved value) -> the top island; a hand-picked "Boczna" stays
+        assertEquals(NavPosition.TOP, storedNavPosition(null))
+        assertEquals(NavPosition.TOP, storedNavPosition("x"))
+        assertEquals(NavPosition.SIDE, storedNavPosition("SIDE"))
         assertEquals(NavPosition.TOP, storedNavPosition("TOP"))
         assertEquals(listOf("Boczna", "Górna"), NavPosition.entries.map { it.label })
     }

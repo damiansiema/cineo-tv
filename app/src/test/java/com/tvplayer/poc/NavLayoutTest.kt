@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class NavLayoutTest {
-    @After fun back() = AppSettings.setNav(NavPosition.SIDE)
+    @After fun back() = AppSettings.setNav(DefaultNavPosition)
 
     @Test fun sideDockKeepsTheOldInsets() {
         AppSettings.setNav(NavPosition.SIDE)

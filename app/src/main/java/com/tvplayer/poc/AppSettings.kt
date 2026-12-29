@@ -32,7 +32,7 @@ object AppSettings {
     var autoNextEpisode by mutableStateOf(true)
         private set
     /** Where the TV navigation sits (Settings → Wygląd); local to this device. */
-    var navPosition by mutableStateOf(NavPosition.SIDE)
+    var navPosition by mutableStateOf(DefaultNavPosition)
         private set
     /** Provider name -> short note, from the last searches (see [mergeProviderNotes]). */
     var providerNotes by mutableStateOf<Map<String, String>>(emptyMap())

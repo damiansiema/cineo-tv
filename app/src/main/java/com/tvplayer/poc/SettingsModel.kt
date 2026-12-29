@@ -42,8 +42,12 @@ const val NAV_POSITION_KEY = "nav_position"
 fun storedTheme(name: String?): com.tvplayer.poc.ui.AppTheme =
     com.tvplayer.poc.ui.AppTheme.entries.firstOrNull { it.name == name } ?: com.tvplayer.poc.ui.AppTheme.CINEMA
 
-/** A saved navigation position -> the position; unknown or missing -> the side dock. */
-fun storedNavPosition(name: String?): NavPosition = NavPosition.entries.firstOrNull { it.name == name } ?: NavPosition.SIDE
+/** The navigation position for someone who never chose one (no saved value): the top island (since 1.8.0). */
+val DefaultNavPosition = NavPosition.TOP
+
+/** A saved navigation position -> the position; missing (never chosen) or unknown -> [DefaultNavPosition].
+ *  A saved "SIDE" (chosen by hand) stays the side dock. */
+fun storedNavPosition(name: String?): NavPosition = NavPosition.entries.firstOrNull { it.name == name } ?: DefaultNavPosition
 
 /** The second line of the "Wygląd" tile: "Kinowy · nawigacja boczna" on TV, the theme alone on a phone. */
 fun appearanceSubtitle(theme: com.tvplayer.poc.ui.AppTheme, nav: NavPosition, tv: Boolean): String =
