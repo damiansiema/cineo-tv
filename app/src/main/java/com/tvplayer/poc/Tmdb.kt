@@ -42,6 +42,8 @@ data class Movie(
     val year: String,
     val originalTitle: String = "",
     val imdbId: String = "",
+    /** TMDb original_language ("pl" = a Polish production; "" = unknown): passed to the plugins that take it. */
+    val originalLanguage: String = "",
     /** "movie" or "tv" - passed to providers as media_type. */
     val mediaType: String = "movie",
     /** TV only (filled by Tmdb.details): real seasons, without "specials" (season 0). */
@@ -156,6 +158,7 @@ object Tmdb {
             }.filter { it.number > 0 && it.episodeCount > 0 }
             return item.copy(
                 originalTitle = o.optString("original_name", item.title),
+                originalLanguage = o.optString("original_language").ifBlank { item.originalLanguage },
                 imdbId = imdb,
                 seasons = seasons,
                 releaseDate = o.optString("first_air_date").ifBlank { item.releaseDate },
@@ -170,6 +173,7 @@ object Tmdb {
             ?: ""
         return item.copy(
             originalTitle = o.optString("original_title", item.title), imdbId = imdb,
+            originalLanguage = o.optString("original_language").ifBlank { item.originalLanguage },
             releaseDate = o.optString("release_date").ifBlank { item.releaseDate }, status = o.optString("status"),
             genres = TmdbParse.genres(o), premiere = TmdbParse.premiere(o, tv = false), streaming = TmdbParse.streaming(o),
         )

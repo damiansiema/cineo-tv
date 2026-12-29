@@ -17,7 +17,7 @@ object PythonBridge {
         Log.d(
             TAG,
             "findStreams -> tmdb_id=${movie.id} imdb_id=$imdb title='${movie.title}' original_title='$original' " +
-                "year=$year media_type=${movie.mediaType} season=$season episode=$episode externalDir=${paths.externalDir.absolutePath} " +
+                "year=$year media_type=${movie.mediaType} original_language=${movie.originalLanguage} season=$season episode=$episode externalDir=${paths.externalDir.absolutePath} " +
                 "config=${paths.configFile.absolutePath} (config exists=${paths.configFile.exists()})",
         )
         if (paths.configFile.exists()) Log.d(TAG, "findStreams config content: ${paths.configFile.readText()}")
@@ -30,6 +30,7 @@ object PythonBridge {
             "find_streams",
             movie.id, imdb, movie.title, original, year, movie.mediaType,
             paths.externalDir.absolutePath, paths.configFile.absolutePath, season, episode, only?.joinToString(","),
+            movie.originalLanguage.ifBlank { null },
         ).toString()
         val raw = JSONObject(json)
         val result = parseStreamsResult(json)

@@ -33,6 +33,7 @@ internal object TmdbParse {
                 rating = o.optDouble("vote_average", 0.0),
                 year = o.optString(if (tv) "first_air_date" else "release_date").take(4),
                 originalTitle = o.optString(if (tv) "original_name" else "original_title"),
+                originalLanguage = o.optString("original_language"),
                 mediaType = type,
                 releaseDate = o.optString(if (tv) "first_air_date" else "release_date").clean().orEmpty(),
             )

@@ -132,7 +132,7 @@ fun SourcesScreen(
         try {
             // Make sure we have imdb_id/original_title even if the user clicked "Odtwórz" before DetailsScreen finished.
             var m = movie
-            if (m.imdbId.isBlank()) {
+            if (m.imdbId.isBlank() || m.originalLanguage.isBlank()) {
                 Log.d(PythonBridge.TAG, "SourcesScreen: imdb_id missing for tmdb_id=${m.id}, fetching TMDb details")
                 m = try {
                     Tmdb.details(m).also { Log.d(PythonBridge.TAG, "SourcesScreen: details -> imdb_id='${it.imdbId}' original_title='${it.originalTitle}'") }
