@@ -18,7 +18,8 @@ class SourceLanguageTest {
         assertTrue(cases.size >= 60)
         val wrong = cases.mapNotNull { c ->
             val name = c.getString("name"); val desc = c.getString("description")
-            val got = SourceLanguage.label(name, desc) to SourceLanguage.multiAudio(name, desc)
+            val ti = c.optString("title"); val ot = c.optString("original_title"); val ol = c.optString("original_language")
+            val got = SourceLanguage.label(name, desc, ti, ot, ol) to SourceLanguage.multiAudio(name, desc, ti, ot, ol)
             val want = c.getString("language") to c.getBoolean("multi_audio")
             if (got != want) "${c.getString("note")}: $name -> $got, oczekiwano $want" else null
         }

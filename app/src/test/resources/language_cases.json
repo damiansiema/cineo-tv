@@ -609,6 +609,383 @@
    "language": "PL Audio",
    "multi_audio": false,
    "note": "ai wewnątrz wyrazu się nie liczy"
+  },
+  {
+   "name": "1670.S01E01.PL1080p.NF.WEB-DL.H264.DDP5.1.Atmos-K83.mkv",
+   "description": "1670.Sezon01-2.PL1080p.NF.WEB-DL.H264.DDP5.1.Atmos-K83 1670.S01E01.PL1080p.NF.WEB-DL.H264.DDP5.1.Atmos-K83.mkv\n🇵🇱",
+   "title": "1670",
+   "original_title": "1670",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "1670: PL sklejone z jakością"
+  },
+  {
+   "name": "[ ELECTRO-TORRENT.d11] Spider-Man Calkiem nowy dzien 2026 DP r.d11.mkv",
+   "description": "[ ELECTRO-TORRENT.d11] Spider-Man -Calkiem nowy dzien 2026 1080p WEB-DL H265 AC3-d11 DP r.d11",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "PL Dubbing",
+   "multi_audio": false,
+   "note": "d11: DP = Dubbing PL"
+  },
+  {
+   "name": "Spider-Man Całkiem nowy dzień (2026) MULTi.1080p.AMZN.WEB-DL.x264.AC3-KiT.mkv",
+   "description": "Spider-Man Całkiem nowy dzień (2026) MULTi.1080p.AMZN.WEB-DL.x264.AC3-KiT Multi Audio",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "polski tytuł + MULTi"
+  },
+  {
+   "name": "Szklana pułapka (1988) MULTi.2160p.Bluray.REMUX.HDR.HEVC.DTS-HD.MA.5.1-DENDA.mkv",
+   "description": "Szklana pułapka (1988) MULTi.2160p.Bluray.REMUX.HDR.HEVC.DTS-HD.MA.5.1-DENDA Multi Audio",
+   "title": "Szklana pułapka",
+   "original_title": "Die Hard",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "polski tytuł + MULTi (DENDA)"
+  },
+  {
+   "name": "Frozen 3D (2013) (gixerk9).mkv",
+   "description": "Frozen 3D - Kraina Lodu 3D (2013) [1080p.3D.OU.DTS] [ENG/POL]\n🇬🇧 / 🇵🇱",
+   "title": "Kraina lodu",
+   "original_title": "Frozen",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "ENG/POL w nazwie torrenta"
+  },
+  {
+   "name": "Die.Hard.1988.Eng.Fre.Ger.Ita.Spa.Cze.Pol.Jpn.2160p.BluRay.Remux.HDR.HEVC.DTS-HD.MA-SGF.mkv",
+   "description": "Die.Hard.1988.Eng.Fre.Ger.Ita.Spa.Cze.Pol.Jpn.2160p.BluRay.Remux.HDR.HEVC.DTS-HD.MA-SGF\n🇬🇧 / 🇯🇵 / 🇮🇹 / 🇪🇸 / 🇫🇷 / 🇩🇪 / 🇵🇱 / 🇨🇿",
+   "title": "Szklana pułapka",
+   "original_title": "Die Hard",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "lista ścieżek z Pol"
+  },
+  {
+   "name": "Spider Man Całkiem nowy dzień (2026) [2160p.UHD.BluRay.REMUX.DV.HDR.HEVC]-spajk85-.mkv",
+   "description": "Spider Man Całkiem nowy dzień (2026) [2160p.UHD.BluRay.REMUX.DV.HDR.HEVC]-spajk85",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "polski tytuł + REMUX"
+  },
+  {
+   "name": "[S1.Ep1] Wiedźmin - Początek końca.mp4",
+   "description": "Wiedźmin - The Witcher [2019] [S01][WEBDL][1080P][DD5.1][PROAC][MULTILANGSUB] S1E1/[S1.Ep1] Wiedźmin - Początek końca.mp4",
+   "title": "Wiedźmin",
+   "original_title": "The Witcher",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "MULTILANGSUB to napisy"
+  },
+  {
+   "name": "Chlopi 2023 1080p BluRay DD 5 1 x264-playHD.mkv",
+   "description": "Chlopi 2023 1080p BluRay DD 5 1 x264-playHD",
+   "title": "Chłopi",
+   "original_title": "Chłopi",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "polska produkcja bez oznaczeń"
+  },
+  {
+   "name": "The.Peasants.2023.1080p.BluRay.x264.DTS-WiKi.mkv",
+   "description": "The.Peasants.2023.1080p.BluRay.x264.DTS-WiKi",
+   "title": "Chłopi",
+   "original_title": "Chłopi",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "polska produkcja bez oznaczeń"
+  },
+  {
+   "name": "The Peasants 2023 REPACK 1080p AMZN WEB-DL DUAL DDP5 1 H 264-FLUX.mkv",
+   "description": "The.Peasants.2023.REPACK.1080p.AMZN.WEB-DL.DUAL.DDP5.1.H264-FLUX\nDual Audio / 🇬🇧",
+   "title": "Chłopi",
+   "original_title": "Chłopi",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "polska produkcja + DUAL"
+  },
+  {
+   "name": "the.peasants.2023.multi.1080p.bluray.x264-ukdhd.mkv",
+   "description": "The.Peasants.2023.MULTi.1080p.BluRay.x264-UKDHD Multi Audio",
+   "title": "Chłopi",
+   "original_title": "Chłopi",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "polska produkcja + MULTi"
+  },
+  {
+   "name": "En.Nombre.De.La.Tierra.2023.1080P-Dual-Lat.mkv",
+   "description": "En.Nombre.de.la.Tierra.2023.1080p-Dual-Lat\nDual Audio / 🇬🇧 / 🇲🇽",
+   "title": "Chłopi",
+   "original_title": "Chłopi",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "polska produkcja + Dual-Lat"
+  },
+  {
+   "name": "En.Nombre.de.la.Tierra.2023.DVDRip-Lat.mp4",
+   "description": "En.Nombre.de.la.Tierra.2023.DVDRip-Lat\n🇬🇧 / 🇲🇽",
+   "title": "Chłopi",
+   "original_title": "Chłopi",
+   "original_language": "pl",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "polska produkcja, Lat bez Dual = obca"
+  },
+  {
+   "name": "En nombre de la tierra (2023) [Bluray][Esp]",
+   "description": "\n🇬🇧 / 🇪🇸",
+   "title": "Chłopi",
+   "original_title": "Chłopi",
+   "original_language": "pl",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "polska produkcja, Esp = obca"
+  },
+  {
+   "name": "The.Peasants.2023.FRENCH.HDRip.x264-DDLPZ.mkv",
+   "description": "\n🇫🇷",
+   "title": "Chłopi",
+   "original_title": "Chłopi",
+   "original_language": "pl",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "polska produkcja, FRENCH = obca"
+  },
+  {
+   "name": "Kiler.1997.1080p.WEBRip.x264.AAC- .mp4",
+   "description": "Kiler 1997 1080p WEBRip\n🇵🇱",
+   "title": "Kiler",
+   "original_title": "Kiler",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "polska produkcja bez oznaczeń"
+  },
+  {
+   "name": "Kiler (1997)-DVDRIp-AC3-Xvid-THC",
+   "description": "",
+   "title": "Kiler",
+   "original_title": "Kiler",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "polska produkcja bez oznaczeń"
+  },
+  {
+   "name": "Kiler(1997).avi",
+   "description": "Kiler (eng subs) [1997] Juliusz Machulski",
+   "title": "Kiler",
+   "original_title": "Kiler",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "polska produkcja, eng subs = napisy"
+  },
+  {
+   "name": "Sexmission.1984.1080p.BluRay.x264-SPRiNTER",
+   "description": "",
+   "title": "Seksmisja",
+   "original_title": "Seksmisja",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "polska produkcja bez oznaczeń"
+  },
+  {
+   "name": "Seksmisja (1984) DVDRip Oldies.avi",
+   "description": "Seksmisja (1984) DVDRip Oldies",
+   "title": "Seksmisja",
+   "original_title": "Seksmisja",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "polska produkcja bez oznaczeń"
+  },
+  {
+   "name": "Seksmisja.1984.MULTI.AI.REMASTERED.HDR.UP.2160p.BluRay.DTS.HD.MA..AC3.5.1 FILM POLSKI i NAPISY-ChrisVPS.mkv",
+   "description": "\nMulti Audio / 🇬🇧 / 🇵🇱",
+   "title": "Seksmisja",
+   "original_title": "Seksmisja",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "AI przy REMASTERED to nie Lektor AI"
+  },
+  {
+   "name": "Seksmisja.1983 [REM] [m1080p.x264-NitroTeam][PL].mkv",
+   "description": "Seksmisja (1983) [REMASTERED] [1080p] [BluRay] [x264] [AC3-NitroTeam] [Napisy ENG-PL] [Film polski]\n🇬🇧 / 🇵🇱",
+   "title": "Seksmisja",
+   "original_title": "Seksmisja",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "Napisy ENG-PL: ENG to nie dźwięk"
+  },
+  {
+   "name": "Seksmisja.1984.720p.HDTV.x264.mkv",
+   "description": "Sexmission (Seksmisja) 1984 [720p] [HDTV] [x264] [AC3] [PL + Multi-langugage Subtitles]\nMulti Audio / 🇵🇱",
+   "title": "Seksmisja",
+   "original_title": "Seksmisja",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "multi-language subtitles to napisy"
+  },
+  {
+   "name": "1670.S01E01.1080p.WEB.h264-EDITH .mkv",
+   "description": "1670 S01E01 1080p WEB h264-EDITH",
+   "title": "1670",
+   "original_title": "1670",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "polska produkcja bez oznaczeń"
+  },
+  {
+   "name": "1670.S01E01.1080p.HEVC.x265-MeGusta .mkv",
+   "description": "1670 S01E01 1080p HEVC x265-MeGusta",
+   "title": "1670",
+   "original_title": "1670",
+   "original_language": "pl",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "polska produkcja bez oznaczeń"
+  },
+  {
+   "name": "1670 S01E01 Il sejmik.mkv",
+   "description": "1670.S01E01-08.2023.DLMux.1080p.E-AC3-AC3.ITA.SUBS 1670 S01E01 Il sejmik.mkv\n🇮🇹",
+   "title": "1670",
+   "original_title": "1670",
+   "original_language": "pl",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "polska produkcja, DLMux ITA = obca"
+  },
+  {
+   "name": "1670.1x01.Il.Sejmik.ITA.DLRip.x264-UBi.mkv",
+   "description": "1670.S01E01-08.ITA.DLRip.x264-UBi 1670.1x01.Il.Sejmik.ITA.DLRip.x264-UBi.mkv\n🇮🇹",
+   "title": "1670",
+   "original_title": "1670",
+   "original_language": "pl",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "polska produkcja, ITA = obca"
+  },
+  {
+   "name": "1670.S01E01.mkv",
+   "description": "1670 / 1670 [S01] (2023) WEB-DL 1080p | D 1670.S01E01.mkv\n🇬🇧 / 🇷🇺 / 🇵🇱 / 🇺🇦",
+   "title": "1670",
+   "original_title": "1670",
+   "original_language": "pl",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "polska produkcja, rosyjskie | D = obca"
+  },
+  {
+   "name": "Shrek PL DUBB (2001) 1080p",
+   "description": "\n🇵🇱",
+   "title": "Shrek",
+   "original_title": "Shrek",
+   "original_language": "en",
+   "language": "PL Dubbing",
+   "multi_audio": false,
+   "note": "PL DUBB = Dubbing"
+  },
+  {
+   "name": "Shrek. 2001. 2160P.AIUP.OPEN.MATTE.BluRay.60FPS.H265.SDR.AAC5.1.MultiLangSubs_Marjenbo .mkv",
+   "description": "Shrek. 2001. 2160P.AIUP.OPEN.MATTE.BluRay.60FPS.H265.SDR.AAC5.1.MultiLangSubs_Marjenbo",
+   "title": "Shrek",
+   "original_title": "Shrek",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "AIUP + MultiLangSubs = ENG bez MULTi"
+  },
+  {
+   "name": "Kraina lodu.mp4",
+   "description": "Frozen (Kraina Lodu) [Polski Magyar čeština Slovák] 1080p h.265 HDR10",
+   "title": "Kraina lodu",
+   "original_title": "Frozen",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "Polski Magyar čeština = MULTi"
+  },
+  {
+   "name": "Die.Hard.1988.1080p.REMUX.ENG.RUS.POR.POL.CZE.THAI.HUN.CHI.TUR.ITA.LATINO.DTS-HD.Master.DDP5.1.MKV-BEN.THE.MEN.mkv",
+   "description": "Die.Hard.1988.1080p.REMUX.ENG.RUS.POR.POL.CZE.THAI.HUN.CHI.TUR.ITA.LATINO.DTS-HD.Master.DDP5.1.MKV-BEN.THE.MEN\n🇬🇧 / 🇷🇺 / 🇮🇹 / 🇵🇹 / 🇲🇽 / 🇨🇳 / 🇵🇱 / 🇨🇿 / 🇭🇺 / 🇹🇷 / 🇹🇭",
+   "title": "Szklana pułapka",
+   "original_title": "Die Hard",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "REMUX z POL na liście"
+  },
+  {
+   "name": "[d-11] Szklana pułapka 1988 1080p WEB-DL H264 AC3-d11 LP.mkv",
+   "description": "Die Hard (1988) [1080p] [WEB-DL] [H264] [AC3-d11] [Lektor PL]\n🇵🇱",
+   "title": "Szklana pułapka",
+   "original_title": "Die Hard",
+   "original_language": "en",
+   "language": "PL Lektor",
+   "multi_audio": false,
+   "note": "d11: LP = Lektor PL"
+  },
+  {
+   "name": "Kraina lodu 2013 BRRip H.264 AC3-d11 DP.mkv",
+   "description": "Kraina lodu - Frozen *2013* | 720p. | BRRip | H.264 | AC3-d11 | Dubbing PL |\n🇵🇱",
+   "title": "Kraina lodu",
+   "original_title": "Frozen",
+   "original_language": "en",
+   "language": "PL Dubbing",
+   "multi_audio": false,
+   "note": "d11: DP = Dubbing PL"
+  },
+  {
+   "name": "Spider-Man.Brand. .2026.1080p.BluRay.REMUX.MULTi[Ben The Men].mkv",
+   "description": "Spider-Man.Brand. .2026.1080p.BluRay.REMUX.MULTi.TrueHD.Atmos.H264-BTM\nMulti Audio / 🇬🇧 / 🇷🇺 / 🇮🇹 / 🇵🇹 / 🇪🇸 / 🇰🇷 / 🇨🇳 / 🇫🇷 / 🇩🇪 / 🇳🇱 / 🇮🇳 / 🇵🇱 / 🇨🇿 / 🇭🇺 / 🇧🇬 / 🇺🇦 / 🇩🇰 / 🇸🇪 / 🇳🇴 / 🇸🇦 / 🇮🇩 / 🇲🇾 / 🇹🇭",
+   "title": "Spider-Man: Całkiem nowy dzień",
+   "original_title": "Spider-Man: Brand New Day",
+   "original_language": "en",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "Ben The Men MULTi + Multi Audio + 🇵🇱"
+  },
+  {
+   "name": "Kiler.1997.1080p.WEBRip.x264.AAC.mp4",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "bez original_language jak dotąd"
+  },
+  {
+   "name": "Shrek.2001.MULTi.1080p.BluRay.x264-GRP.mkv",
+   "description": "",
+   "title": "Shrek",
+   "original_title": "Shrek",
+   "original_language": "en",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "tytuł polski = oryginalny: nie liczy się"
   }
  ]
 }
