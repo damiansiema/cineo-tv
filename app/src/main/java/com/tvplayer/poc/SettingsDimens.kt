@@ -102,3 +102,7 @@ val LocalSettingsDimens = staticCompositionLocalOf { SettingsDimens.Touch }
  * False on a phone, where the whole page scrolls and the bar simply follows the content.
  */
 val LocalPanelFixed = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** TV two columns: the selected category tile on the left. ◀ from the first segment of a choice goes there
+ *  (not to whatever lies up-left, e.g. a theme card in Wygląd). Null on the phone. */
+val LocalCategoryEntry = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.ui.focus.FocusRequester?> { null }

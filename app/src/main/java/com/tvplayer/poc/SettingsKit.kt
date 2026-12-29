@@ -230,9 +230,13 @@ internal fun <T> Segments(options: List<T>, selected: T, label: (T) -> String, o
         Modifier.background(Ink.Base.copy(alpha = 0.6f), RoundedCornerShape(11.dp)).border(1.dp, Ink.Border, RoundedCornerShape(11.dp)).padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        val toList = LocalCategoryEntry.current
         options.forEachIndexed { i, o ->
             val on = o == selected
-            Focusable({ onSelect(o) }, if (i == 0) firstModifier else Modifier, radius = 9.dp) {
+            val leftToList = if (i == 0 && toList != null) Modifier.onPreviewKeyEvent { e ->
+                e.key == Key.DirectionLeft && (e.type != KeyEventType.KeyDown || toList.tryFocus())
+            } else Modifier
+            Focusable({ onSelect(o) }, (if (i == 0) firstModifier else Modifier).then(leftToList), radius = 9.dp) {
                 Box(
                     Modifier.height(d.segmentHeight).let { m -> if (on) m.background(Ink.Accent, shape) else m }.padding(horizontal = d.segmentPadH),
                     contentAlignment = Alignment.Center,

@@ -342,7 +342,9 @@ private fun SettingsTv(
                 key(selected) {
                     // fixed height: the panel's content scrolls inside it above the pinned action bar (see PanelBody)
                     Box(Modifier.fillMaxSize().padding(horizontal = d.panelPadH, vertical = d.panelPadV)) {
-                        androidx.compose.runtime.CompositionLocalProvider(LocalPanelFixed provides true) { CategoryPanel(selected, s) }
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPanelFixed provides true, LocalCategoryEntry provides entry) {
+                            CategoryPanel(selected, s)
+                        }
                     }
                 }
             }
