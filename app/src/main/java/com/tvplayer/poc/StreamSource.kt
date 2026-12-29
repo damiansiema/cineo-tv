@@ -53,7 +53,8 @@ fun parseSource(o: JSONObject): StreamSource {
         provider = o.optString("provider"),
         needsResolve = o.optBoolean("needs_resolve", false),
         streamType = o.optString("stream_type").ifBlank { o.optString("mime_type") }.trim(),
-        multiAudio = o.optBoolean("multi_audio", false),
+        // the app's Python runner passes only known source fields, so plugins also put it in resolve_data
+        multiAudio = o.optBoolean("multi_audio", false) || o.optJSONObject("resolve_data")?.optBoolean("multi_audio", false) == true,
         resolveData = (o.optJSONObject("resolve_data") ?: JSONObject()).toString(),
         providerId = o.optString("provider_id"),
         rawJson = o.toString(),

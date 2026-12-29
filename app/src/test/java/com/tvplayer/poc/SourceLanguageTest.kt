@@ -39,6 +39,8 @@ class SourceLanguageTest {
         val o = JSONObject().put("title", "t").put("url", "u").put("language", "PL").put("multi_audio", true)
         assertTrue(parseSource(o).multiAudio)
         assertFalse(parseSource(JSONObject().put("title", "t").put("url", "u")).multiAudio)
+        val viaResolveData = JSONObject().put("title", "t").put("url", "u").put("resolve_data", JSONObject().put("multi_audio", true))
+        assertTrue(parseSource(viaResolveData).multiAudio)
     }
 
     @Test fun torrentHashesMaskedInLogs() {
