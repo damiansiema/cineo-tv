@@ -241,11 +241,13 @@ def list_providers(external_providers_dir, config_path=None):
     try:
         disabled = _load_disabled(config_path)
         items = [{"id": n, "name": n, "type": "builtin", "filename": n + ".py",
-                  "enabled": not _is_disabled(disabled, n), "requires_config": _needs_config(n)}
+                  "enabled": not _is_disabled(disabled, n), "requires_config": _needs_config(n),
+                  "requires_login": _needs_login(n)}
                  for n in _builtin_names()]
         items += [{"id": "ext:" + n, "name": n, "type": "external", "filename": n + ".py",
                    "enabled": not _is_disabled(disabled, "ext:" + n),
-                   "requires_config": _needs_config("ext:" + n, external_providers_dir)}
+                   "requires_config": _needs_config("ext:" + n, external_providers_dir),
+                   "requires_login": _needs_login("ext:" + n, external_providers_dir)}
                   for n in _external_names(external_providers_dir)]
         return json.dumps({"ok": True, "providers": items})
     except Exception as e:
@@ -259,6 +261,29 @@ def _needs_config(provider_id, directory=None):
         if provider_id.startswith("ext:") and directory:
             with open(os.path.join(directory, provider_id[4:] + ".py"), "r", encoding="utf-8") as f:
                 return "CREDENTIALS" in f.read()  # CREDENTIALS or CREDENTIALS_FILE
+    except Exception:
+        pass
+    return False
+
+
+_LOGIN_KEY = None
+
+
+def _needs_login(provider_id, directory=None):
+    """A provider that logs in to its service: it uses CREDENTIALS and its source names a login field ("login",
+    "username", "user", "email", "e-mail", "mail") AND a password field ("password", "haslo", "pass") as quoted keys.
+    Settings only (e.g. CREDENTIALS["domain"]) = the gear icon without the "wymaga zalogowania" note. From the source
+    text only (the module is not executed)."""
+    import re
+    global _LOGIN_KEY
+    if _LOGIN_KEY is None:
+        _LOGIN_KEY = (re.compile(r"[\"'](?:login|username|user|email|e-mail|mail)[\"']"),
+                      re.compile(r"[\"'](?:password|haslo|pass)[\"']"))
+    try:
+        if provider_id.startswith("ext:") and directory:
+            with open(os.path.join(directory, provider_id[4:] + ".py"), "r", encoding="utf-8") as f:
+                src = f.read()
+            return "CREDENTIALS" in src and bool(_LOGIN_KEY[0].search(src)) and bool(_LOGIN_KEY[1].search(src))
     except Exception:
         pass
     return False

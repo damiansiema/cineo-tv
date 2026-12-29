@@ -142,7 +142,7 @@ private fun SettingsScreenContent(
         try {
             val list = ProviderManager.list(paths).filter { it.filename != "$TB7_PLUGIN_ID.py" || tb7Allowed(Tb7.configured()) }
             // which login providers have a login saved here (only "is it set", never the values)
-            withLogin = list.filter { loginProvider(it.filename, it.requiresConfig) }.filter { p ->
+            withLogin = list.filter { loginProvider(it.filename, it.requiresLogin) }.filter { p ->
                 runCatching { ProviderManager.getCredentials(paths, p.id).let { it.login.isNotBlank() && it.passwordSet } }.getOrDefault(false)
             }.map { it.filename }.toSet()
             providers = list

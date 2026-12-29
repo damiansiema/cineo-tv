@@ -68,12 +68,14 @@ data class ProviderRow(
     val requiresConfig: Boolean,
     /** Needs a login to the service and this device has none saved (badge "wymaga zalogowania"). */
     val needsLogin: Boolean = false,
+    /** Asks for a login (login + password); settings-only providers keep the gear without the note. */
+    val requiresLogin: Boolean = requiresConfig,
 )
 
 /** Providers that ask for a login in their own row (tb7 and TorBox have their own panels and hints). */
-internal fun loginProvider(filename: String, requiresConfig: Boolean): Boolean {
+internal fun loginProvider(filename: String, requiresLogin: Boolean): Boolean {
     val id = filename.removeSuffix(".py")
-    return requiresConfig && id != TORBOX_PLUGIN_ID && id != TB7_PLUGIN_ID
+    return requiresLogin && id != TORBOX_PLUGIN_ID && id != TB7_PLUGIN_ID
 }
 
 internal fun isTorBoxPlugin(filename: String) = filename.removeSuffix(".py") == TORBOX_PLUGIN_ID
@@ -95,7 +97,8 @@ fun buildProviderRows(local: List<ProviderInfo>, signedIn: Boolean, view: Accoun
             name = displayName(p.filename).ifBlank { p.name.removeSuffix("_provider") },
             enabled = p.enabled && p.filename !in offOnAccount,
             requiresConfig = p.requiresConfig,
-            needsLogin = loginProvider(p.filename, p.requiresConfig) && p.filename !in withLogin,
+            needsLogin = loginProvider(p.filename, p.requiresLogin) && p.filename !in withLogin,
+            requiresLogin = p.requiresLogin,
         )
     }.toMutableList()
     val have = rows.map { it.filename }.toSet()
@@ -103,7 +106,7 @@ fun buildProviderRows(local: List<ProviderInfo>, signedIn: Boolean, view: Accoun
         rows += ProviderRow(d.filename, null, d.id, displayName(d.filename), enabled = false, requiresConfig = false)
     }
     // fixed order (never by the switch): providers that need a login first, then the rest, each by name
-    return rows.sortedWith(compareBy({ !loginProvider(it.filename, it.requiresConfig) }, { it.name.lowercase() }))
+    return rows.sortedWith(compareBy({ !loginProvider(it.filename, it.requiresLogin) }, { it.name.lowercase() }))
 }
 
 /**

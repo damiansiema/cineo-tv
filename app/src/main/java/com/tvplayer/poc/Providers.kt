@@ -12,7 +12,10 @@ data class ProviderInfo(
     val type: String, // "builtin" | "external"
     val filename: String,
     val enabled: Boolean,
-    val requiresConfig: Boolean = false, // gear icon: needs login/password (declared by the plugin via CREDENTIALS / CREDENTIALS_FILE)
+    val requiresConfig: Boolean = false, // gear icon: has settings (declared by the plugin via CREDENTIALS / CREDENTIALS_FILE)
+    /** Logs in to its service (login + password fields), so "wymaga zalogowania" while none is saved. Settings only
+     *  (e.g. a domain choice) = gear without the note. An older runner without the field: as before (= requiresConfig). */
+    val requiresLogin: Boolean = requiresConfig,
 )
 
 class ProviderPaths(filesDir: File) {
@@ -98,7 +101,8 @@ object ProviderManager {
         val arr = callRunner("list_providers", p.externalDir.absolutePath, p.configFile.absolutePath).orThrow().getJSONArray("providers")
         val list = List(arr.length()) { i ->
             val o = arr.getJSONObject(i)
-            ProviderInfo(o.getString("id"), o.getString("name"), o.getString("type"), o.getString("filename"), o.getBoolean("enabled"), o.optBoolean("requires_config", false))
+            ProviderInfo(o.getString("id"), o.getString("name"), o.getString("type"), o.getString("filename"), o.getBoolean("enabled"), o.optBoolean("requires_config", false),
+                o.optBoolean("requires_login", o.optBoolean("requires_config", false)))
         }
         Log.d("TVPlayer", "ProviderManager.list -> " + list.joinToString { "${it.id}=${if (it.enabled) "ON" else "off"}" })
         return list

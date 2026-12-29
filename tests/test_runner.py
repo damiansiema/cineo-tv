@@ -483,3 +483,24 @@ def test_old_library_without_host_disabled_drops_nothing(tmp_path):
 
 def test_failing_host_check_keeps_the_source(tmp_path):
     assert len(_hosts_run(tmp_path, "def host_disabled(source):\n    raise RuntimeError('x')\n")) == 3
+
+
+# --- "wymaga zalogowania" only for providers with login + password fields ---
+
+def test_login_note_only_for_login_fields(tmp_path):
+    pdir = tmp_path / "providers"
+    login = ("CREDENTIALS = {}\n"
+             "def search(tmdb_id, imdb_id, title, original_title, year, media_type):\n"
+             "    e = CREDENTIALS or {}\n"
+             "    return [] if not (e.get('login') and e.get('password')) else []\n")
+    settings_only = ("CREDENTIALS = {}\n"
+                     "def search(tmdb_id, imdb_id, title, original_title, year, media_type):\n"
+                     "    d = (CREDENTIALS or {}).get('domain') or 'a.example'\n"
+                     "    return []\n")
+    runner.install_provider_from_text("withlogin_provider.py", login, str(pdir))
+    runner.install_provider_from_text("domainonly_provider.py", settings_only, str(pdir))
+    runner.install_provider_from_text("plain_provider.py", GOOD, str(pdir))
+    items = {p["filename"]: p for p in json.loads(runner.list_providers(str(pdir)))["providers"]}
+    assert items["withlogin_provider.py"]["requires_config"] and items["withlogin_provider.py"]["requires_login"]
+    assert items["domainonly_provider.py"]["requires_config"] and not items["domainonly_provider.py"]["requires_login"]
+    assert not items["plain_provider.py"]["requires_config"] and not items["plain_provider.py"]["requires_login"]

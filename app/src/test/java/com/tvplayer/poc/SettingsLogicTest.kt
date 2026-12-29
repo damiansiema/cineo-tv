@@ -35,6 +35,21 @@ class SettingsLogicTest {
         assertTrue(rows.first { it.name == "maxvod" }.requiresConfig)
     }
 
+    @Test fun loginNoteOnlyForLoginFieldsNotForSettingsOnly() {
+        val login = ProviderInfo("ext:maxvod_provider", "maxvod_provider", "external", "maxvod_provider.py", true, true, requiresLogin = true)
+        val domainOnly = ProviderInfo("ext:vodkong_provider", "vodkong_provider", "external", "vodkong_provider.py", true, true, requiresLogin = false)
+        val rows = buildProviderRows(listOf(login, domainOnly), false, AccountView())
+        val maxvod = rows.first { it.name == "maxvod" }; val vodkong = rows.first { it.name == "vodkong" }
+        assertTrue(maxvod.needsLogin); assertTrue(maxvod.requiresConfig)
+        assertFalse(vodkong.needsLogin); assertTrue(vodkong.requiresConfig) // gear stays, no note
+        // a saved login removes the note
+        assertFalse(buildProviderRows(listOf(login), false, AccountView(), withLogin = setOf("maxvod_provider.py")).single().needsLogin)
+        // "Dostawcy z uwagami": only the login provider without a login
+        assertEquals(listOf("maxvod" to "wymaga zalogowania do serwisu"), providerNoteList(rows, emptyMap(), emptyMap()))
+        // an older runner without requires_login: as before (CREDENTIALS = login)
+        assertTrue(buildProviderRows(listOf(p("old_provider.py", cfg = true)), false, AccountView()).single().needsLogin)
+    }
+
     @Test fun signedInAddsDisabledFromAccountAndTheyWinOverLocal() {
         val view = AccountView(mapOf("a_provider.py" to "a", "b_provider.py" to "b"),
             listOf(SyncDisabled("b", "B", "b_provider.py", "x"), SyncDisabled("c", "C", "c_provider.py", "x"), SyncDisabled("t", "T", "torbox_provider.py", "x")))
