@@ -118,6 +118,29 @@ object Tmdb {
         return parseItems(get("$path?language=pl-PL&include_adult=false&query=$q"), type)
     }
 
+    private val episodeInfoCache = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<String, EpisodeInfo>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, EpisodeInfo>?) = size > 200
+        },
+    )
+
+    /**
+     * Polish + English episode title and air date: one request per episode (translations appended), kept in memory.
+     * Never throws: null when TMDb does not answer (providers then search by numbers only, as before).
+     */
+    suspend fun episodeInfo(tvId: Int, season: Int, episode: Int): EpisodeInfo? {
+        val key = "$tvId/$season/$episode"
+        episodeInfoCache[key]?.let { return it }
+        return try {
+            EpisodeInfoParse.parse(get("tv/$tvId/season/$season/episode/$episode?language=pl-PL&append_to_response=translations"))
+                .also { episodeInfoCache[key] = it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     /** TMDb recommendations for one title (first page), empty on failure. */
     suspend fun recommendations(m: Movie): List<Movie> = runCatching {
         page("${m.mediaType}/${m.id}/recommendations?language=pl-PL", 1).items

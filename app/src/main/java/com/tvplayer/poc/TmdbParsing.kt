@@ -269,6 +269,37 @@ internal object TmdbParse {
     }
 }
 
+/**
+ * Episode title (Polish and English) and air date, passed to providers so they can check that "S04E09" on their side
+ * is really the same episode (other sites number double-length episodes differently). Empty fields = unknown.
+ */
+@androidx.compose.runtime.Immutable
+data class EpisodeInfo(val titlePl: String = "", val titleEn: String = "", val airDate: String = "") {
+    val isEmpty get() = titlePl.isEmpty() && titleEn.isEmpty() && airDate.isEmpty()
+}
+
+object EpisodeInfoParse {
+    private val AIR_DATE = Regex("""\d{4}-\d{2}-\d{2}""")
+    /** TMDb's stand-in names for untranslated episodes ("Odcinek 9", "Episode 9") are no titles. */
+    private val GENERIC = Regex("""(?i)^\s*(odcinek|episode|epizod)\s*\d+\s*$""")
+
+    private fun title(s: String?): String =
+        s?.trim()?.takeIf { it.isNotEmpty() && it != "null" && !GENERIC.matches(it) }.orEmpty()
+
+    /** A `tv/{id}/season/{s}/episode/{e}?language=pl-PL&append_to_response=translations` response. */
+    fun parse(o: JSONObject): EpisodeInfo {
+        val tr = o.optJSONObject("translations")?.optJSONArray("translations")
+        var en = ""
+        if (tr != null) {
+            val list = (0 until tr.length()).mapNotNull { tr.optJSONObject(it) }.filter { it.optString("iso_639_1") == "en" }
+            val pick = list.firstOrNull { it.optString("iso_3166_1") == "US" } ?: list.firstOrNull()
+            en = title(pick?.optJSONObject("data")?.optString("name"))
+        }
+        val air = o.optString("air_date").takeIf { AIR_DATE.matches(it) }.orEmpty()
+        return EpisodeInfo(titlePl = title(o.optString("name")), titleEn = en, airDate = air)
+    }
+}
+
 /** What the player shows after a few seconds of pause. */
 @androidx.compose.runtime.Immutable
 data class PauseInfo(val episodeName: String, val overview: String, val cast: List<String>)

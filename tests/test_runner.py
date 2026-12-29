@@ -100,6 +100,55 @@ def test_episode_kwargs_only_for_aware_providers():
     assert runner._episode_kwargs(new, 1, 2) == {"season": 1, "episode": 2}
 
 
+def test_episode_info_kwargs_only_for_named_fields():
+    info = {"episode_title": "Proszony obiad", "episode_title_en": "Dinner Party", "air_date": "2008-04-10"}
+
+    def old(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None):
+        pass
+
+    def forwarding(*args, **kwargs):   # forwards **kwargs to a method that would reject unknown fields
+        pass
+
+    def title_only(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None,
+                   episode_title=None):
+        pass
+
+    def full(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None,
+             episode_title=None, episode_title_en=None, air_date=None):
+        pass
+
+    assert runner._episode_info_kwargs(old, info) == {}
+    assert runner._episode_info_kwargs(forwarding, info) == {}
+    assert runner._episode_info_kwargs(title_only, info) == {"episode_title": "Proszony obiad"}
+    assert runner._episode_info_kwargs(full, info) == info
+    assert runner._episode_info_kwargs(full, {"episode_title": None, "episode_title_en": "", "air_date": None}) == {}
+
+
+def test_find_streams_passes_episode_info_only_to_aware_providers(tmp_path):
+    pdir = tmp_path / "providers"
+    aware = ("def search(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None,\n"
+             "           episode_title=None, episode_title_en=None, air_date=None):\n"
+             "    return [{'title': '%s|%s|%s|%s|%s' % (season, episode, episode_title, episode_title_en, air_date),\n"
+             "             'url': 'https://e/a'}]\n")
+    old = ("def search(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None):\n"
+           "    return [{'title': 'old %s %s' % (season, episode), 'url': 'https://e/b'}]\n")
+    runner.install_provider_from_text("aware.py", aware, str(pdir))
+    runner.install_provider_from_text("old.py", old, str(pdir))
+
+    res = json.loads(runner.find_streams(2316, "tt0386676", "The Office", "The Office", 2005, "tv", str(pdir),
+                                         str(tmp_path / "providers_config.json"), 4, 9, None, None,
+                                         "Proszony obiad", "Dinner Party", "2008-04-10"))
+
+    assert res["ok"], res
+    titles = sorted(s["title"] for s in res["streams"])
+    assert titles == ["4|9|Proszony obiad|Dinner Party|2008-04-10", "old 4 9"]
+
+    # without episode info (old app): unchanged behaviour
+    res = json.loads(runner.find_streams(2316, None, "The Office", "The Office", 2005, "tv", str(pdir),
+                                         str(tmp_path / "providers_config.json"), 4, 9))
+    assert sorted(s["title"] for s in res["streams"]) == ["4|9|None|None|None", "old 4 9"]
+
+
 def test_helper_libraries_install_but_stay_hidden(tmp_path):
     pdir = tmp_path / "providers"
     cfg = str(tmp_path / "providers_config.json")
