@@ -675,6 +675,19 @@ def _episode_kwargs(search, season, episode):
     return kw
 
 
+def _language_kwargs(search, original_language):
+    """original_language (TMDb, e.g. "pl") is OPTIONAL: passed only to providers whose search() has a parameter of that
+    name. Other providers keep their contract (no **kwargs guessing)."""
+    if not original_language:
+        return {}
+    import inspect
+    try:
+        params = inspect.signature(search).parameters
+    except (TypeError, ValueError):
+        return {}
+    return {"original_language": str(original_language)} if "original_language" in params else {}
+
+
 def _timed_search(search, args, kwargs=None):
     """Run one provider's search; returns (items, elapsed_seconds). Runs inside the worker thread."""
     t0 = time.time()
@@ -683,18 +696,19 @@ def _timed_search(search, args, kwargs=None):
 
 
 def find_streams(tmdb_id, imdb_id, title, original_title, year, media_type, external_providers_dir,
-                 config_path=None, season=None, episode=None, only=None):
+                 config_path=None, season=None, episode=None, only=None, original_language=None):
     """Run all providers (built-in + external dir) in parallel; always returns JSON.
 
-    media_type: "movie" or "tv". For "tv", optional season/episode (ints) are passed to providers whose
+    media_type: "movie" or "tv". original_language (TMDb, optional) goes only to providers whose search() has that
+    parameter. For "tv", optional season/episode (ints) are passed to providers whose
     search() accepts them; every returned source carries `episode_aware` (False = the provider ignored
     season/episode, so its sources are not guaranteed to be for that episode)."""
     from concurrent.futures import ThreadPoolExecutor, wait
     result = {"ok": False, "streams": [], "errors": [], "providers": [], "skipped": []}
     t_start = time.time()
     try:
-        _log("find_streams: tmdb_id=%r imdb_id=%r title=%r original_title=%r year=%r media_type=%r season=%r episode=%r"
-             % (tmdb_id, imdb_id, title, original_title, year, media_type, season, episode))
+        _log("find_streams: tmdb_id=%r imdb_id=%r title=%r original_title=%r year=%r media_type=%r season=%r episode=%r original_language=%r"
+             % (tmdb_id, imdb_id, title, original_title, year, media_type, season, episode, original_language))
         _log("find_streams: external_providers_dir=%r config_path=%r" % (external_providers_dir, config_path))
         errors = result["errors"]
         skipped = result["skipped"]
@@ -732,6 +746,7 @@ def find_streams(tmdb_id, imdb_id, title, original_title, year, media_type, exte
                 continue
             kwargs = _episode_kwargs(search, season, episode)
             aware[name] = bool(kwargs) or (season is None and episode is None)
+            kwargs.update(_language_kwargs(search, original_language))
             if season is not None or episode is not None:
                 _log("find_streams: %s %s season/episode (%s)" % (name, "RECEIVES" if kwargs else "ignores", sorted(kwargs)))
             futures[executor.submit(_timed_search, search, args, kwargs)] = name

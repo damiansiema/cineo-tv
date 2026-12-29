@@ -355,3 +355,35 @@ def test_normalize_reserved_fields_cannot_be_overridden():
     assert out["provider_id"] == "ext:p"
     assert out["needs_resolve"] is True  # bool() of the given value, as before
     assert "secret_blob" not in out and "episode_aware" not in out
+
+
+def test_original_language_only_for_providers_with_the_parameter(tmp_path):
+    def old(tmdb_id, imdb_id, title, original_title, year, media_type):
+        pass
+
+    def kw(tmdb_id, imdb_id, title, original_title, year, media_type, **kwargs):
+        pass
+
+    def new(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None, original_language=None):
+        pass
+
+    assert runner._language_kwargs(old, "pl") == {}
+    assert runner._language_kwargs(kw, "pl") == {}          # only a named parameter, no **kwargs guessing
+    assert runner._language_kwargs(new, "pl") == {"original_language": "pl"}
+    assert runner._language_kwargs(new, None) == {}
+
+    pdir = tmp_path / "providers"
+    cfg = str(tmp_path / "providers_config.json")
+    runner.install_provider_from_text("oldp.py", (
+        "def search(tmdb_id, imdb_id, title, original_title, year, media_type):\n"
+        "    return [{'title': 'old', 'url': 'https://e/old'}]\n"), str(pdir))
+    runner.install_provider_from_text("newp.py", (
+        "def search(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None,"
+        " original_language=None):\n"
+        "    return [{'title': 'new', 'url': 'https://e/' + str(original_language)}]\n"), str(pdir))
+    res = json.loads(runner.find_streams(1, None, "T", "T", 2000, "movie", str(pdir), cfg, None, None, None, "pl"))
+    assert res["ok"] and res["errors"] == [], res
+    assert sorted(s["url"] for s in res["streams"]) == ["https://e/old", "https://e/pl"]
+    # without the language (older app call): the new provider gets its default
+    res = json.loads(runner.find_streams(1, None, "T", "T", 2000, "movie", str(pdir), cfg))
+    assert sorted(s["url"] for s in res["streams"]) == ["https://e/None", "https://e/old"]
