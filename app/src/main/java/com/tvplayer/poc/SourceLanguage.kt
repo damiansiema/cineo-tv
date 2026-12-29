@@ -1,0 +1,89 @@
+package com.tvplayer.poc
+
+/**
+ * Language label of a source from its file / torrent name, the same rules as `cineresolvers.language_info` in the
+ * plugins (one set of rules: the plugins use the Python one, the user's own TorBox files ("Moje pliki") this copy).
+ * Both are tested with the same cases: app/src/test/resources/language_cases.json = the site repo's
+ * tests/fixtures/language_cases.json. Change one, change the other.
+ *
+ * (1) is there a Polish signal, (2) which Polish: Lektor AI -> Dubbing -> Lektor -> Napisy -> "PL", (3) without a Polish
+ * signal: RUS for clearly Russian marks, else ENG. Never PL without a signal. A 🇵🇱 flag from a Torrentio description
+ * counts only with "Multi/Dual Audio" or a short flag list (≤ 3): a long list is usually the file's subtitles.
+ */
+object SourceLanguage {
+    const val PL_FLAG = "\uD83C\uDDF5\uD83C\uDDF1"
+    private const val FLAGS_MAX = 3
+    private val FLAG = Regex("[\\x{1F1E6}-\\x{1F1FF}]{2}")
+    private val STATS = Regex("[\\x{1F464}\\x{1F4BE}\\x{2699}]")
+    private const val FOLDER = "\uD83D\uDCC1"
+
+    private fun rx(p: String) = Regex(p)
+    private val SEP = rx("[.\\-_\\[\\]()+,/~|:;]+")
+    private val WS = rx("\\s+")
+    private val DOMAIN = rx("\\bwww \\S+ (com )?pl\\b")
+    private val CYRILLIC = rx("[\\u0400-\\u04FF]")
+    private val P_LEKTOR = rx("\\bp (lek(tor)?|dub|dv[oa]|av[oa])\\b")
+    private val RU = rx("\\b(rus|russian|mvo|dvo|avo|hdrezka|kinozal|exkino|nnm|rutracker|rtracker)\\b")
+    private val AI = rx("\\blek(tor)? ?(ai|ivo)\\b|\\bpl ai\\b|\\bivo\\b")
+    private val DUB_PL = rx("\\bdubbing\\b|\\bpl ?dub(bing|bed)?\\b|\\bdub(bing|bed)? ?pl\\b")
+    private val DUB = rx("\\bdub(bed)?\\b")
+    private val LEKTOR = rx("\\blek(tor)?\\b|\\bplvip\\b")
+    private val SUBS = rx("\\bnapisy\\b|\\bpl ?sub(s|bed)?\\b|\\bsub(s|bed)? ?pl\\b")
+    private val AUDIO = rx(
+        "\\b(ac3|eac3|dd|ddp|dd5|ddp5|dts|aac|truehd|atmos|flac|mp3) ?(\\d ?\\d? )?pl\\b" +
+            "|\\b(multi|dual)\\b.*\\bpl\\b|\\bpl\\b.*\\b(multi|dual)\\b|\\bpolish\\b|\\bpolski\\b|\\bpl ?audio\\b|\\baudio ?pl\\b"
+    )
+    private val BARE_PL = rx("\\bpl\\b")
+    private val MULTI_AUDIO_LINE = rx("\\b(multi|dual) audio\\b")
+    private val MULTI_WORD = rx("\\b(multi|dual) ?(audio|lang\\w*|dub\\w*)\\b")
+    private val MULTI_TOKEN = rx("\\b(multi|dual)\\b(?! ?(sub|subs|subbed|napisy)\\b)")
+
+    private fun norm(raw: String) = SEP.replace(raw.lowercase(), " ").let { WS.replace(it, " ").trim() }
+
+    /** A Torrentio description -> (names text, flags line). Stats lines (👤 / 💾 / ⚙️) are not names. */
+    private fun split(description: String): Pair<String, String> {
+        val names = mutableListOf<String>()
+        var flags = ""
+        description.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { s ->
+            when {
+                FLAG.containsMatchIn(s) && !STATS.containsMatchIn(s) -> flags = s
+                STATS.containsMatchIn(s) -> Unit
+                else -> names += s.removePrefix(FOLDER).trim()
+            }
+        }
+        return names.joinToString(" ") to flags
+    }
+
+    fun multiAudio(name: String, description: String = ""): Boolean {
+        val (text, flags) = split(description)
+        val t = norm(listOf(name, text, flags).joinToString(" "))
+        return MULTI_WORD.containsMatchIn(t) || MULTI_TOKEN.containsMatchIn(t)
+    }
+
+    /** "PL Lektor" | "PL Dubbing" | "Lektor AI" | "PL Napisy" | "PL" | "RUS" | "ENG". */
+    fun label(name: String, description: String = ""): String {
+        val (text, flags) = split(description)
+        val raw = "$name $text"
+        val t = DOMAIN.replace(norm(raw), " ")
+        if (CYRILLIC.containsMatchIn(raw) || P_LEKTOR.containsMatchIn(t)) return "RUS"
+        val ru = RU.containsMatchIn(t)
+        val ai = AI.containsMatchIn(t)
+        val dubPl = DUB_PL.containsMatchIn(t)
+        val lektor = LEKTOR.containsMatchIn(t)
+        val subs = SUBS.containsMatchIn(t)
+        val audio = AUDIO.containsMatchIn(t)
+        val barePl = BARE_PL.containsMatchIn(t)
+        val nFlags = FLAG.findAll(flags).count()
+        val flagPl = PL_FLAG in flags && (MULTI_AUDIO_LINE.containsMatchIn(flags.lowercase()) || nFlags <= FLAGS_MAX)
+        val strong = ai || dubPl || lektor || subs || audio || flagPl
+        if (!strong && !barePl) return if (ru) "RUS" else "ENG"
+        if (ru && !strong) return "RUS"
+        return when {
+            ai -> "Lektor AI"
+            dubPl || DUB.containsMatchIn(t) -> "PL Dubbing"
+            lektor -> "PL Lektor"
+            subs && !(audio || flagPl) -> "PL Napisy"
+            else -> "PL"
+        }
+    }
+}

@@ -84,7 +84,8 @@ object PythonBridge {
                 root.optString("traceback").takeIf { it.isNotBlank() }?.let { Log.w(TAG, "resolve traceback:\n${LogMask.mask(it)}") }
                 error(msg)
             }
-            val out = parseSource(root.getJSONObject("source"))
+            // a plugin's resolved source may leave out multi_audio: keep what the search said
+            val out = parseSource(root.getJSONObject("source")).let { if (src.multiAudio && !it.multiAudio) it.copy(multiAudio = true) else it }
             Log.d(
                 TAG,
                 "resolve <- OK provider=$providerId in ${System.currentTimeMillis() - t0}ms url=${LogMask.mask(out.url)} " +

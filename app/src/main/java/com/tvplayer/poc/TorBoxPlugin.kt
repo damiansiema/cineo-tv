@@ -16,6 +16,8 @@ import kotlinx.coroutines.runBlocking
 object TorBoxPlugin {
     const val ID = "ext:$TORBOX_PLUGIN_ID"
     const val PUBLIC_REPO = "https://cineo-tv.pages.dev/repo.json"
+    /** The shared helper library of the plugins (language rules of the TorBox plugin). */
+    const val RESOLVER_LIB = "cineresolvers"
     private val busy = AtomicBoolean(false)
     private val again = AtomicBoolean(false)
 
@@ -38,6 +40,11 @@ object TorBoxPlugin {
                 runCatching { runBlocking { ProviderManager.installOne(paths, PUBLIC_REPO, TORBOX_PLUGIN_ID) } }
                     .onFailure { Log.d(PythonBridge.TAG, "TorBoxPlugin: instalacja wtyczki nieudana (${it.javaClass.simpleName}), ponowię później") }
                     .onSuccess { Log.d(PythonBridge.TAG, "TorBoxPlugin: zainstalowano wtyczkę TorBox") }
+            }
+            // the plugin's language rules live in the cineresolvers library (without it: the old, rougher rules)
+            if (want && file.isFile && !File(paths.externalDir, "$RESOLVER_LIB.py").isFile) {
+                runCatching { runBlocking { ProviderManager.installOne(paths, PUBLIC_REPO, RESOLVER_LIB) } }
+                    .onFailure { Log.d(PythonBridge.TAG, "TorBoxPlugin: biblioteka $RESOLVER_LIB nieudana (${it.javaClass.simpleName}), ponowię później") }
             }
             if (!file.isFile) return@run // still not there: nothing to switch
             runCatching {

@@ -212,6 +212,9 @@ object TorBox {
                     title = f.name,
                     url = "",
                     quality = qualityFromName(f.name).ifBlank { qualityFromName(item.name) },
+                    // same rules as the plugins (cineresolvers.language_info): file name + the torrent's name
+                    language = SourceLanguage.label(f.name, item.name),
+                    multiAudio = SourceLanguage.multiAudio(f.name, item.name),
                     headers = emptyMap(),
                     host = "Moje pliki · ${humanSize(f.size)}",
                     provider = "TorBox",

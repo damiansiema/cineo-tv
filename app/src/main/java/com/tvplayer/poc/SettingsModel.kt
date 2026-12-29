@@ -91,8 +91,8 @@ fun isMultiLanguageLabel(language: String): Boolean =
  * dubbing / plain PL (those keep the file's own default track). The preference only matters when the file has several
  * audio tracks, so in practice it applies to multi-language files ("PL / EN", MULTi, English-labelled files with a PL track).
  */
-fun preferPolishAudio(language: String, pref: AudioPref): Boolean =
-    pref == AudioPref.POLISH && (isMultiLanguageLabel(language) || languageRank(language) != 0)
+fun preferPolishAudio(language: String, pref: AudioPref, multiAudio: Boolean = false): Boolean =
+    pref == AudioPref.POLISH && (multiAudio || isMultiLanguageLabel(language) || languageRank(language) != 0)
 
 /**
  * The subtitle languages to switch on by themselves: the chosen language for English sources (setting on); Polish for a source

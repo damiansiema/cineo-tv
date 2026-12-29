@@ -109,9 +109,10 @@ internal fun <B : androidx.media3.common.TrackSelectionParameters.Builder> B.lan
     autoSubtitles: Boolean,
     subLang: SubLang,
     audio: AudioPref,
+    multiAudio: Boolean = false,
 ): B {
     setPreferredTextLanguages(*preferredTextLanguages(language, autoSubtitles, subLang))
-    if (preferPolishAudio(language, audio)) setPreferredAudioLanguages(*POLISH_LANGUAGES) else setPreferredAudioLanguages()
+    if (preferPolishAudio(language, audio, multiAudio)) setPreferredAudioLanguages(*POLISH_LANGUAGES) else setPreferredAudioLanguages()
     return this
 }
 

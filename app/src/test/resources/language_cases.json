@@ -1,0 +1,439 @@
+{
+ "_opis": "Wspólne przypadki rozpoznawania języka: cineresolvers.language_info (Python) i SourceLanguage (Kotlin, aplikacja). Zmiana tutaj = ta sama zmiana w kopii aplikacji app/src/test/resources/language_cases.json.",
+ "cases": [
+  {
+   "name": "Film.2023.PL.1080p.WEB-DL.x264-GRP",
+   "description": "",
+   "language": "PL",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.PL.WEB-DL.DDP5.1.H264-FOX",
+   "description": "",
+   "language": "PL",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Serial.S01E02.PL.1080p.WEB-DL",
+   "description": "",
+   "language": "PL",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.AC3.PL.x264",
+   "description": "",
+   "language": "PL",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.DD5.1.PL-GRP",
+   "description": "",
+   "language": "PL",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.MULTi.PL.1080p.BluRay",
+   "description": "",
+   "language": "PL",
+   "multi_audio": true,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.DUAL.PL-EN.1080p",
+   "description": "",
+   "language": "PL",
+   "multi_audio": true,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.720p.KiT.PL",
+   "description": "",
+   "language": "PL",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.Polish.1080p.WEB-DL",
+   "description": "",
+   "language": "PL",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.POLiSH.1080p.WEB-DL",
+   "description": "",
+   "language": "PL",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.Lektor.PL.WEB-DL",
+   "description": "",
+   "language": "PL Lektor",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film 2023 [Lektor PL] 1080p",
+   "description": "",
+   "language": "PL Lektor",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film 2023 1080p Lektor",
+   "description": "",
+   "language": "PL Lektor",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Serial.S01E02.MULTi.PL.LEKTOR.1080p",
+   "description": "",
+   "language": "PL Lektor",
+   "multi_audio": true,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.Dubbing.PL.1080p",
+   "description": "",
+   "language": "PL Dubbing",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.PL.DUB.720p",
+   "description": "",
+   "language": "PL Dubbing",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.PL.DUBBING.1080p",
+   "description": "",
+   "language": "PL Dubbing",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.PLDUB.1080p",
+   "description": "",
+   "language": "PL Dubbing",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.dubbing.1080p",
+   "description": "",
+   "language": "PL Dubbing",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.PL.Lektor.AI",
+   "description": "",
+   "language": "Lektor AI",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.LEKTOR.IVO",
+   "description": "",
+   "language": "Lektor AI",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.PLSUB.1080p.WEB-DL",
+   "description": "",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.napisy.PL.1080p",
+   "description": "",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.SUBBED.PL.1080p",
+   "description": "",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.PL.Subs",
+   "description": "",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.Napisy.PL.Wtopione",
+   "description": "",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.PLSUBBED",
+   "description": "",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.ENG.PL.SUB",
+   "description": "",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.MULTi.1080p.BluRay.x264",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.iTA-ENG.1080p",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.BluRay.x264-PLAYNOW",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.HMAX.WEB-DL.DDP5.1.Atmos.H.264-PLx",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.RUS.PL",
+   "description": "",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.P.Lektor.1080p",
+   "description": "",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.1080p.MVO.WEB-DL",
+   "description": "",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Фильм.2023.1080p",
+   "description": "",
+   "language": "RUS",
+   "multi_audio": false,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "Film.2023.MULTi.PL.RUS.1080p",
+   "description": "",
+   "language": "PL",
+   "multi_audio": true,
+   "note": "lista 37 nazw"
+  },
+  {
+   "name": "[2] Poznaj moich rodziców - Meet The Fockers (2004) 1080p.BRRip.H264.MP4.AC3-5.1 Lektor PL [StarLord].mp4",
+   "description": "[2] Poznaj moich rodziców - Meet The Fockers (2004) 1080p.BRRip.H264.MP4.AC3-5.1 Lektor PL [StarLord]\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇵🇱",
+   "language": "PL Lektor",
+   "multi_audio": false,
+   "note": "Meet the Fockers (Poznaj moich rodziców): StarLord"
+  },
+  {
+   "name": "Poznaj moich rodziców - Meet the Fockers 2004 [10Bit DV-HDR] [2160p.BluRay.H265.EAC3.5.1-AS76-FT] [ENG-Lektor PL] [Alusia].mkv",
+   "description": "Poznaj moich rodziców - Meet the Fockers 2004 [10Bit DV-HDR] [2160p.BluRay.H265.EAC3.5.1-AS76-FT] [ENG-Lektor PL] [Alusia]\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇬🇧 / 🇵🇱",
+   "language": "PL Lektor",
+   "multi_audio": false,
+   "note": "Meet the Fockers (Poznaj moich rodziców): Alusia"
+  },
+  {
+   "name": "Meet the Fockers 2004 REMASTERED 1080p BluRay HEVC x265 5 1-BONE.mkv",
+   "description": "Meet the Fockers 2004 REMASTERED 1080p BluRay HEVC x265 5 1-BONE\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇬🇧 / 🇯🇵 / 🇷🇺 / 🇮🇹 / 🇵🇹 / 🇪🇸 / 🇰🇷 / 🇨🇳 / 🇫🇷 / 🇩🇪 / 🇳🇱 / 🇮🇳 / 🇵🇱 / 🇨🇿 / 🇭🇺 / 🇧🇬",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "Meet the Fockers (Poznaj moich rodziców): BONE, długa lista flag = napisy"
+  },
+  {
+   "name": "Meet the Fockers 2004 REMASTERED 1080p BluRay HEVC x265 5.1 BONE.mkv",
+   "description": "Meet the Fockers 2004 REMASTERED 1080p BluRay HEVC x265 5.1 BONE\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇬🇧 / 🇯🇵 / 🇷🇺 / 🇮🇹 / 🇵🇹 / 🇪🇸 / 🇰🇷 / 🇨🇳 / 🇫🇷 / 🇩🇪 / 🇳🇱 / 🇮🇳 / 🇵🇱 / 🇨🇿 / 🇭🇺 / 🇧🇬",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "Meet the Fockers (Poznaj moich rodziców): BONE (5.1)"
+  },
+  {
+   "name": "Meet.the.Fockers.2004.MULTi.1080p.BluRay.x264.DD5.1-DSiTE.mkv",
+   "description": "Meet.the.Fockers.2004.MULTi.1080p.BluRay.x264.DD5.1-DSiTE\n👤 25 💾 2.4 GB ⚙️ Tracker\nMulti Audio / 🇬🇧 / 🇵🇱",
+   "language": "PL",
+   "multi_audio": true,
+   "note": "Meet the Fockers (Poznaj moich rodziców): DSiTE, MULTi + flaga PL"
+  },
+  {
+   "name": "Film.2023.1080p.WEB-DL.Dubbed.x264",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "Dubbed bez PL"
+  },
+  {
+   "name": "Anime.S01E01.English.Dub.1080p",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "Dub bez PL"
+  },
+  {
+   "name": "Film.2023.Dubbed.MULTi.1080p",
+   "description": "Film.2023.Dubbed.MULTi.1080p\n👤 25 💾 2.4 GB ⚙️ Tracker\nMulti Audio / 🇬🇧 / 🇮🇹",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "Dubbed + MULTi bez PL"
+  },
+  {
+   "name": "Film.2023.1080p.WEB-DL.mkv",
+   "description": "Film 2023 1080p WEB-DL\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇵🇱",
+   "language": "PL",
+   "multi_audio": false,
+   "note": "sama flaga PL"
+  },
+  {
+   "name": "Film.2023.1080p.WEB-DL.mkv",
+   "description": "Film 2023 1080p WEB-DL\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇬🇧 / 🇵🇱 / 🇮🇹",
+   "language": "PL",
+   "multi_audio": false,
+   "note": "3 flagi z PL"
+  },
+  {
+   "name": "Film.2023.1080p.WEB-DL.mkv",
+   "description": "Film 2023 1080p WEB-DL\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇬🇧 / 🇮🇹 / 🇷🇺 / 🇵🇱",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "4 flagi z PL = napisy"
+  },
+  {
+   "name": "Film.2023.1080p.WEB-DL.mkv",
+   "description": "Film 2023 1080p WEB-DL\n👤 25 💾 2.4 GB ⚙️ Tracker\nDual Audio / 🇬🇧 / 🇮🇹 / 🇷🇺 / 🇵🇱",
+   "language": "PL",
+   "multi_audio": true,
+   "note": "Dual Audio + PL przy długiej liście"
+  },
+  {
+   "name": "Film.2023.PLSUB.1080p.mkv",
+   "description": "Film 2023 PLSUB 1080p\n👤 25 💾 2.4 GB ⚙️ Tracker\nMulti Audio / 🇬🇧 / 🇵🇱",
+   "language": "PL",
+   "multi_audio": true,
+   "note": "napisy, ale flaga PL z Multi Audio = dźwięk"
+  },
+  {
+   "name": "Film.2023.MULTI-AUDIO.1080p.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "MULTI-AUDIO w nazwie"
+  },
+  {
+   "name": "Film 2023 Dual Audio 1080p.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "Dual Audio w nazwie"
+  },
+  {
+   "name": "Film.2023.DUAL.1080p.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "DUAL w nazwie"
+  },
+  {
+   "name": "Film.2023.1080p.mkv",
+   "description": "Film 2023 1080p\n👤 25 💾 2.4 GB ⚙️ Tracker\nMulti Audio / 🇬🇧 / 🇮🇹",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "Multi Audio tylko w opisie"
+  },
+  {
+   "name": "Film.2023.1080p.mkv",
+   "description": "Film 2023 1080p\n👤 25 💾 2.4 GB ⚙️ Tracker\nDual Audio / 🇬🇧",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "Dual Audio tylko w opisie"
+  },
+  {
+   "name": "Film.2023.MULTi.SUBS.1080p.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "MULTi SUBS to napisy"
+  },
+  {
+   "name": "Film.2023.MULTiSUBS.1080p.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "MULTiSUBS sklejone"
+  },
+  {
+   "name": "Multiverse.2023.1080p.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "multi w słowie"
+  },
+  {
+   "name": "Film.2023.1080p.www.strona.pl.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "adres strony to nie PL"
+  },
+  {
+   "name": "Film.2023.Polski.Lektor.1080p",
+   "description": "",
+   "language": "PL Lektor",
+   "multi_audio": false,
+   "note": "Polski Lektor"
+  },
+  {
+   "name": "Film.2023.1080p.PL.Audio",
+   "description": "",
+   "language": "PL",
+   "multi_audio": false,
+   "note": "PL Audio"
+  },
+  {
+   "name": "Meet the Fockers (2004) 1080p 10bit Bluray x265 HEVC [Org DD 5.1 Hindi + DD 5.1 English] MSubs ~ TombDoc.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "Hindi + English, MSubs"
+  }
+ ]
+}

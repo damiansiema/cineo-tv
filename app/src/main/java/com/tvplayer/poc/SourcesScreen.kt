@@ -444,6 +444,8 @@ private fun SourceList(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(vertical = 8.dp, horizontal = 6.dp),
     ) {
+        // the language column makes room for "MULTi" only when some source on the list has it (titles stay aligned)
+        val audioWidth = if (streams.any { it.multiAudio }) 168.dp else 104.dp
         itemsIndexed(streams, key = { i, s -> "$i:${s.url}" }, contentType = { _, _ -> "source" }) { i, src ->
             val fr = remember { FocusRequester() }
             LaunchedEffect(Unit) {
@@ -456,6 +458,7 @@ private fun SourceList(
             }
             SourceRow(
                 src,
+                audioWidth = audioWidth,
                 seriesNote = seriesNote,
                 headline = headline,
                 subtitleOverride = subtitles[i],
@@ -470,6 +473,9 @@ private fun SourceList(
         if (footer != null) item(key = "footer", contentType = "footer") { footer() }
     }
 }
+
+/** Neutral (grey) tag of a file with several audio tracks; the Settings choice "Język dźwięku w plikach MULTi" applies to it. */
+private const val MULTI_TAG = "MULTi"
 
 /** Container/stream type for the viewer ("HLS", "MP4"...). Null when unknown or not resolved yet - nothing technical is shown then. */
 private fun streamType(src: StreamSource): String? {
@@ -488,6 +494,7 @@ private fun streamType(src: StreamSource): String? {
 @Composable
 private fun SourceRow(
     src: StreamSource,
+    audioWidth: androidx.compose.ui.unit.Dp,
     seriesNote: Boolean,
     headline: String,    // movie title (+ "S{se}E{ep}" for series) - same for all cards
     subtitleOverride: String,
@@ -526,6 +533,7 @@ private fun SourceRow(
                     if (quality.isNotBlank()) GlassTag(quality, accent = if (qualityRank(quality) <= 1) Ink.AccentSoft else null)
                     val audio = audioLabel(src)
                     if (audio.isNotBlank()) GlassTag(audio, accent = if (isAiLector(src)) Ink.Warning else if (audioRank(src) == 0) Ink.Success else null)
+                    if (src.multiAudio) GlassTag(MULTI_TAG)
                     subsLabel?.let { GlassTag(it, accent = if ("PL" in subs) Ink.Accent else null) }
                     streamType(src)?.let { GlassTag(it) }
                     if (src.unencrypted) GlassTag("bez szyfrowania")
@@ -537,9 +545,10 @@ private fun SourceRow(
         Box(Modifier.width(62.dp), contentAlignment = Alignment.CenterStart) {
             if (quality.isNotBlank()) GlassTag(quality, accent = if (qualityRank(quality) <= 1) Ink.AccentSoft else null)
         }
-        Box(Modifier.width(104.dp), contentAlignment = Alignment.CenterStart) {
+        Row(Modifier.width(audioWidth), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val audio = audioLabel(src)
             if (audio.isNotBlank()) GlassTag(audio, accent = if (isAiLector(src)) Ink.Warning else if (audioRank(src) == 0) Ink.Success else null)
+            if (src.multiAudio) GlassTag(MULTI_TAG)
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
