@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Debug: as main (http allowed by the system, https enforced in Net), plus the emulator's alias for the host
+     machine (wrangler pages dev, port 8788), which Net.client accepts over http only in debug builds. -->
 <network-security-config>
-    <!-- the Android emulator's alias for the host machine (wrangler pages dev, port 8788) -->
+    <base-config cleartextTrafficPermitted="true" />
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">10.0.2.2</domain>
     </domain-config>

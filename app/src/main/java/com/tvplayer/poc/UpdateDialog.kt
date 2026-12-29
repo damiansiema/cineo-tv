@@ -117,7 +117,7 @@ private fun ChangelogBox(markdown: String, focus: FocusRequester, below: FocusRe
         Modifier
             .fillMaxWidth()
             .heightIn(max = maxHeight)
-            .border(3.dp, if (focused) Ink.Accent else Color.Transparent, shape)
+            .border(3.dp, if (focused) com.tvplayer.poc.ui.focusRim() else Color.Transparent, shape)
             .focusRequester(focus)
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { e ->

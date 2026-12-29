@@ -24,12 +24,34 @@ enum class SettingsCategory(val title: String) {
     ACCOUNT("Konto Cineo"),
     PROVIDERS("Dostawcy"),
     TORBOX("TorBox"),
-    THEMES("Motywy"),
+    APPEARANCE("Wygląd"),
     SUBTITLES("Napisy"),
     PLAYER("Odtwarzacz"),
     APP("Aplikacja"),
     SUPPORT("Wesprzyj projekt"),
 }
+
+/** Settings → Wygląd → "Położenie nawigacji" (TV only): the side dock (default) or the top island. */
+enum class NavPosition(val label: String) { SIDE("Boczna"), TOP("Górna") }
+
+/** Saved values of Settings → Wygląd (SharedPreferences keys stay as they were before the tab was renamed). */
+const val THEME_KEY = "theme"
+const val NAV_POSITION_KEY = "nav_position"
+
+/** A saved theme name -> the theme; unknown or missing -> the default (Kinowy). */
+fun storedTheme(name: String?): com.tvplayer.poc.ui.AppTheme =
+    com.tvplayer.poc.ui.AppTheme.entries.firstOrNull { it.name == name } ?: com.tvplayer.poc.ui.AppTheme.CINEMA
+
+/** The navigation position for someone who never chose one (no saved value): the top island (since 1.8.0). */
+val DefaultNavPosition = NavPosition.TOP
+
+/** A saved navigation position -> the position; missing (never chosen) or unknown -> [DefaultNavPosition].
+ *  A saved "SIDE" (chosen by hand) stays the side dock. */
+fun storedNavPosition(name: String?): NavPosition = NavPosition.entries.firstOrNull { it.name == name } ?: DefaultNavPosition
+
+/** The second line of the "Wygląd" tile: "Kinowy · nawigacja boczna" on TV, the theme alone on a phone. */
+fun appearanceSubtitle(theme: com.tvplayer.poc.ui.AppTheme, nav: NavPosition, tv: Boolean): String =
+    if (tv) "${theme.label} · nawigacja ${nav.label.lowercase()}" else theme.label
 
 /** "przed chwilą" / "5 min temu" / "3 godz. temu" / "2 dni temu"; null when never synced. */
 fun syncAgo(nowMs: Long, lastMs: Long): String? {
@@ -73,8 +95,8 @@ fun isMultiLanguageLabel(language: String): Boolean =
  * dubbing / plain PL (those keep the file's own default track). The preference only matters when the file has several
  * audio tracks, so in practice it applies to multi-language files ("PL / EN", MULTi, English-labelled files with a PL track).
  */
-fun preferPolishAudio(language: String, pref: AudioPref): Boolean =
-    pref == AudioPref.POLISH && (isMultiLanguageLabel(language) || languageRank(language) != 0)
+fun preferPolishAudio(language: String, pref: AudioPref, multiAudio: Boolean = false): Boolean =
+    pref == AudioPref.POLISH && (multiAudio || isMultiLanguageLabel(language) || languageRank(language) != 0)
 
 /**
  * The subtitle languages to switch on by themselves: the chosen language for English sources (setting on); Polish for a source

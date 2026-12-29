@@ -1,6 +1,7 @@
 package com.tvplayer.poc.ui
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -46,6 +47,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,6 +105,7 @@ fun TvButton(
     iconFilled: Boolean = false,
 ) {
     val shape = RoundedCornerShape(50)
+    val accentFocus = LocalAccentFocus.current
     val bg = when (kind) {
         ButtonKind.Primary -> Color.White.copy(alpha = 0.14f)
         ButtonKind.Secondary -> Color.White.copy(alpha = 0.07f)
@@ -117,14 +120,18 @@ fun TvButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.touchClick(enabled, onClick),
+        modifier = modifier.reportFocus().touchClick(enabled, onClick),
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = bg,
             contentColor = fg,
-            focusedContainerColor = when (kind) { ButtonKind.Danger -> Ink.Danger; ButtonKind.Active -> Ink.AccentSoft; else -> Ink.Accent },
-            focusedContentColor = when (kind) { ButtonKind.Danger -> Color.White; else -> Ink.OnAccent },
+            focusedContainerColor = when (kind) {
+                ButtonKind.Danger -> Ink.Danger
+                ButtonKind.Active -> if (accentFocus) Ink.AccentSoft else Ink.FocusFill
+                else -> focusFill()
+            },
+            focusedContentColor = when (kind) { ButtonKind.Danger -> Color.White; else -> onFocusFill() },
             pressedContainerColor = Ink.TextSecondary,
             pressedContentColor = Ink.OnAccent,
             disabledContainerColor = Color.White.copy(alpha = 0.04f),
@@ -132,7 +139,7 @@ fun TvButton(
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, Color.White.copy(alpha = if (kind == ButtonKind.Active) 0f else 0.08f)), shape = shape),
-            focusedBorder = Border(BorderStroke(3.dp, Ink.Accent), shape = shape),
+            focusedBorder = Border(BorderStroke(3.dp, if (kind == ButtonKind.Danger) Ink.Danger else focusRim()), shape = shape),
         ),
     ) {
         Row(
@@ -178,6 +185,7 @@ fun TvCard(
     val touch = com.tvplayer.poc.LocalMobile.current
     Box(
         modifier
+            .reportFocus()
             .onFocusChanged { focused = it.hasFocus || it.isFocused }
             .shadow((14 * rim).dp, shape, clip = false)
             .clip(shape)
@@ -285,7 +293,7 @@ fun TvToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
     val thumbX by animateDpAsState(if (checked) 24.dp else 0.dp, tween(180), label = "thumb")
     Surface(
         onClick = { onCheckedChange(!checked) },
-        modifier = modifier.onFocusChanged { focused = it.hasFocus || it.isFocused }.touchClick(true) { onCheckedChange(!checked) },
+        modifier = modifier.reportFocus().onFocusChanged { focused = it.hasFocus || it.isFocused }.touchClick(true) { onCheckedChange(!checked) },
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
         colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
@@ -294,7 +302,7 @@ fun TvToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
         Box(
             Modifier
                 .padding(2.dp)
-                .border(BorderStroke(3.dp, if (focused) Ink.Accent else Color.Transparent), shape)
+                .border(BorderStroke(3.dp, if (focused) focusRim() else Color.Transparent), shape)
                 .padding(5.dp),
         ) {
             Box(Modifier.size(width = 56.dp, height = 32.dp).background(track, shape).padding(3.dp)) {
@@ -341,6 +349,7 @@ fun AppTextField(
             onDone = { onDone?.invoke() ?: focusManager.moveFocus(FocusDirection.Down) },
         ),
         modifier = modifier
+            .reportFocus()
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown) {
                     val dir = when (e.key) {
@@ -355,7 +364,7 @@ fun AppTextField(
             .onFocusChanged { focused = it.isFocused }
             .background(Ink.Surface, shape)
             .border(
-                BorderStroke(if (focused) 3.dp else 1.dp, if (focused) Ink.Accent else Ink.BorderStrong),
+                BorderStroke(if (focused) 3.dp else 1.dp, if (focused) focusRim() else Ink.BorderStrong),
                 shape,
             )
             .padding(horizontal = 18.dp, vertical = 14.dp),
@@ -462,25 +471,36 @@ fun CategoryChip(
     onFocusChange: (Boolean) -> Unit = {},
     /** The label fills the (externally fixed) pill width and is centred. */
     fillWidth: Boolean = false,
+    /** The smaller category pill of Movies / Series / Search (sizes in [ChipDimens]). */
+    compact: Boolean = false,
 ) {
+    val touch = com.tvplayer.poc.LocalMobile.current
+    val h = if (touch) ChipDimens.touchHeight else ChipDimens.tvHeight
+    val accentFocus = LocalAccentFocus.current
+    val base = if (compact) Typo.Label.copy(fontSize = ChipDimens.fontSize, lineHeight = ChipDimens.lineHeight) else Typo.Label
+    // the chosen pill is bold outside Settings (there the orange fill marks it)
+    val textStyle = if (selected && !accentFocus) base.copy(fontWeight = FontWeight.SemiBold) else base
     LiquidPill(
         onClick = onClick,
-        modifier = modifier,
+        modifier = if (compact) modifier.height(h) else modifier,
         selected = selected,
         restFill = GlassBase.copy(alpha = 0.88f),
-        selectedFill = Ink.Accent,
-        selectedContent = Ink.OnAccent,
-        selectedRim = 0f,
-        // focused: the active chip is pure white; an inactive one a lighter matte grey with a clear rim
-        focusedFill = if (selected) Ink.Accent else Ink.SurfaceHigh,
-        focusedContent = if (selected) Ink.OnAccent else Ink.TextPrimary,
-        focusedRim = if (selected) 0f else 1f,
+        // selected: orange in Settings; elsewhere a lighter matte fill, bold light text and a thin light rim
+        selectedFill = if (accentFocus) Ink.Accent else Ink.SelectedFill,
+        selectedContent = if (accentFocus) Ink.OnAccent else Ink.SelectedContent,
+        selectedRim = if (accentFocus) 0f else Ink.SelectedRimAlpha,
+        // focused: Settings keep the orange active chip / grey inactive one; elsewhere every focused chip is light
+        focusedFill = if (accentFocus) (if (selected) Ink.Accent else Ink.SurfaceHigh) else Ink.FocusFill,
+        focusedContent = if (accentFocus) (if (selected) Ink.OnAccent else Ink.TextPrimary) else Ink.OnFocus,
+        focusedRim = if (accentFocus && selected) 0f else 1f,
         focusedScale = 1.02f,
-        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+        // compact: the fixed height minus one text line, split above and below (the pill stays fully round)
+        contentPadding = if (compact) PaddingValues(horizontal = ChipDimens.padH, vertical = (h - ChipDimens.lineHeightDp) / 2)
+        else PaddingValues(horizontal = 22.dp, vertical = 10.dp),
         onFocusChange = onFocusChange,
     ) { c ->
-        if (fillWidth) Text(label, color = c, style = Typo.Label, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        else Text(label, color = c, style = Typo.Label, maxLines = 1)
+        if (fillWidth) Text(label, color = c, style = textStyle, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        else Text(label, color = c, style = textStyle, maxLines = 1)
     }
 }
 
@@ -495,10 +515,23 @@ fun SkeletonBox(modifier: Modifier = Modifier, radius: Dp = 14.dp) {
 
 /** Apple-style metadata line: `2026  ·  ★ 6.4  ·  Film` - calm light-grey text, only the star is warm gold (no boxed badge). */
 @Composable
-fun MetaLine(year: String, rating: Double, kind: String, modifier: Modifier = Modifier, extra: String? = null) {
+fun MetaLine(
+    year: String,
+    rating: Double,
+    kind: String,
+    modifier: Modifier = Modifier,
+    extra: String? = null,
+    /** Details: genres (up to two, "Dramat/Fantasy"; one when the line does not fit) and the premiere ("19 grudnia 2026"). */
+    genres: List<String> = emptyList(),
+    date: String? = null,
+    /** The line never wraps on TV; a phone may allow 2. */
+    maxLines: Int = 1,
+) {
     val grey = Ink.TextSecondary
     val gold = Color(0xFFFFC857)
     val sep = "  ·  "
+    var genreCount by remember(genres) { mutableIntStateOf(2) }
+    val genreText = com.tvplayer.poc.Release.genreLabel(genres, genreCount)
     val text = androidx.compose.ui.text.buildAnnotatedString {
         var first = true
         fun gap() { if (!first) append(sep); first = false }
@@ -509,7 +542,38 @@ fun MetaLine(year: String, rating: Double, kind: String, modifier: Modifier = Mo
             append(" %.1f".format(rating))
         }
         if (kind.isNotBlank()) { gap(); append(kind) }
+        if (genreText != null) { gap(); append(genreText) }
+        if (!date.isNullOrBlank()) { gap(); append(date) }
         if (!extra.isNullOrBlank()) { gap(); append(extra) }
     }
-    Text(text, style = Typo.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = grey, maxLines = 1, modifier = modifier)
+    Text(
+        text, style = Typo.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = grey,
+        maxLines = maxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier,
+        // too long for the line(s): one genre instead of two (never a wrap on TV)
+        onTextLayout = { if (it.hasVisualOverflow && genreCount > 1 && genres.size > 1) genreCount = 1 },
+    )
+}
+
+/**
+ * Set by the top navigation island only: every focusable element reports itself when it gets the focus, so ▼ on the
+ * island can go back to it. Null (side dock, other screens): [reportFocus] adds nothing.
+ */
+val LocalFocusReport = androidx.compose.runtime.staticCompositionLocalOf<((androidx.compose.ui.focus.FocusRequester) -> Unit)?> { null }
+
+/** Put before the element's own focus target (clickable / Surface / text field). */
+@Composable
+fun Modifier.reportFocus(): Modifier {
+    val report = LocalFocusReport.current ?: return this
+    val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+    return this.then(Modifier.focusRequester(fr).onFocusChanged { if (it.isFocused) report(fr) })
+}
+
+/** The category pills of Movies / Series / Search ([CategoryChip] with compact = true): one place for their size. */
+object ChipDimens {
+    val tvHeight = 34.dp          // was ~40 dp
+    val touchHeight = 40.dp       // phone / tablet: a comfortable touch target
+    val fontSize = 14.sp          // was 15 sp
+    val lineHeight = 18.sp
+    val lineHeightDp = 18.dp      // the same line in dp (font scale 1 on TV), for the vertical padding
+    val padH = 16.dp              // was 22 dp
 }

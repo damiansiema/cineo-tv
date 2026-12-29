@@ -14,6 +14,10 @@ data class StreamSource(
     val host: String = "",
     val provider: String = "",
     val needsResolve: Boolean = false,
+    /** Optional stream type from the provider ("hls", "dash", "progressive" or a MIME type); "" = guess from the URL. */
+    val streamType: String = "",
+    /** Several audio tracks (MULTi / Dual Audio), from the provider's `multi_audio`. */
+    val multiAudio: Boolean = false,
     /** Raw JSON of the provider's resolve_data payload (opaque to Kotlin). */
     val resolveData: String = "{}",
     /** Module id of the provider (builtin name or "ext:<file>"), used by resolve_stream(). */
@@ -48,6 +52,9 @@ fun parseSource(o: JSONObject): StreamSource {
         host = o.optString("host"),
         provider = o.optString("provider"),
         needsResolve = o.optBoolean("needs_resolve", false),
+        streamType = o.optString("stream_type").ifBlank { o.optString("mime_type") }.trim(),
+        // the app's Python runner passes only known source fields, so plugins also put it in resolve_data
+        multiAudio = o.optBoolean("multi_audio", false) || o.optJSONObject("resolve_data")?.optBoolean("multi_audio", false) == true,
         resolveData = (o.optJSONObject("resolve_data") ?: JSONObject()).toString(),
         providerId = o.optString("provider_id"),
         rawJson = o.toString(),
@@ -174,3 +181,6 @@ internal fun humanizeProviderError(raw: String): String {
         else -> raw.lines().first().take(140)
     }
 }
+
+/** A direct source served over plain http (shown as "bez szyfrowania"). Resolve-first sources are known only after resolving. */
+val StreamSource.unencrypted: Boolean get() = !needsResolve && url.trim().startsWith("http://", ignoreCase = true)

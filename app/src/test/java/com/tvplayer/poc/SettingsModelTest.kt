@@ -21,9 +21,33 @@ class SettingsModelTest {
 
     @Test fun categoriesInOrder() {
         assertEquals(
-            listOf("Konto Cineo", "Dostawcy", "TorBox", "Motywy", "Napisy", "Odtwarzacz", "Aplikacja", "Wesprzyj projekt"),
+            listOf("Konto Cineo", "Dostawcy", "TorBox", "Wygląd", "Napisy", "Odtwarzacz", "Aplikacja", "Wesprzyj projekt"),
             SettingsCategory.entries.map { it.title },
         )
+    }
+
+    @Test fun savedThemeSurvivesTabRename() {
+        // the tab is called "Wygląd" now, but the theme is still read from the same key and names
+        assertEquals("theme", THEME_KEY)
+        assertEquals(com.tvplayer.poc.ui.AppTheme.OLED, storedTheme("OLED"))
+        assertEquals(com.tvplayer.poc.ui.AppTheme.CLASSIC, storedTheme("CLASSIC"))
+        assertEquals(com.tvplayer.poc.ui.AppTheme.CINEMA, storedTheme(null))
+        assertEquals(com.tvplayer.poc.ui.AppTheme.CINEMA, storedTheme("???"))
+    }
+
+    @Test fun navigationDefaultsToSide() {
+        // never chosen (no saved value) -> the top island; a hand-picked "Boczna" stays
+        assertEquals(NavPosition.TOP, storedNavPosition(null))
+        assertEquals(NavPosition.TOP, storedNavPosition("x"))
+        assertEquals(NavPosition.SIDE, storedNavPosition("SIDE"))
+        assertEquals(NavPosition.TOP, storedNavPosition("TOP"))
+        assertEquals(listOf("Boczna", "Górna"), NavPosition.entries.map { it.label })
+    }
+
+    @Test fun appearanceTileShowsBothChoicesOnTv() {
+        assertEquals("Kinowy · nawigacja boczna", appearanceSubtitle(com.tvplayer.poc.ui.AppTheme.CINEMA, NavPosition.SIDE, tv = true))
+        assertEquals("Czarny OLED · nawigacja górna", appearanceSubtitle(com.tvplayer.poc.ui.AppTheme.OLED, NavPosition.TOP, tv = true))
+        assertEquals("Kinowy", appearanceSubtitle(com.tvplayer.poc.ui.AppTheme.CINEMA, NavPosition.TOP, tv = false))
     }
 
     @Test fun providerNotesFromErrors() {

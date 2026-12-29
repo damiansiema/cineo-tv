@@ -33,6 +33,7 @@ internal object TmdbParse {
                 rating = o.optDouble("vote_average", 0.0),
                 year = o.optString(if (tv) "first_air_date" else "release_date").take(4),
                 originalTitle = o.optString(if (tv) "original_name" else "original_title"),
+                originalLanguage = o.optString("original_language"),
                 mediaType = type,
                 releaseDate = o.optString(if (tv) "first_air_date" else "release_date").clean().orEmpty(),
             )
@@ -124,14 +125,107 @@ internal object TmdbParse {
             .firstOrNull()?.optString("key")
     }
 
-    /** An actor's movies and series from `person/{id}/combined_credits`, most popular first, without duplicates. */
+    /**
+     * A person's movies and series from `combined_credits`: roles (cast) and, for directors / writers, their crew work.
+     * Each title once (several roles / jobs = one entry), talk shows and news (appearances as themselves) left out,
+     * most popular first; titles without a poster go to the end.
+     */
     fun personCredits(combined: JSONObject): List<Movie> {
-        val arr = combined.optJSONArray("cast") ?: return emptyList()
+        val all = JSONArray()
         val pop = HashMap<String, Double>()
-        for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { pop["${it.optString("media_type")}:${it.optInt("id")}"] = it.optDouble("popularity", 0.0) }
-        return items(arr, null)
+        fun take(arr: JSONArray?, accept: (JSONObject) -> Boolean) {
+            if (arr == null) return
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (!accept(o)) continue
+                val genres = o.optJSONArray("genre_ids")
+                if (genres != null && (0 until genres.length()).any { genres.optInt(it) in TALK_AND_NEWS }) continue
+                if (isSelf(o.optString("character"))) continue // appearances as themselves (galas, documentaries)
+                val k = "${o.optString("media_type")}:${o.optInt("id")}"
+                pop[k] = maxOf(pop[k] ?: 0.0, o.optDouble("popularity", 0.0))
+                all.put(o)
+            }
+        }
+        take(combined.optJSONArray("cast")) { true }
+        take(combined.optJSONArray("crew")) { it.optString("department") in CREW_DEPARTMENTS }
+        return items(all, null)
             .distinctBy { it.mediaType to it.id }
-            .sortedByDescending { pop["${it.mediaType}:${it.id}"] ?: 0.0 }
+            .sortedWith(compareBy<Movie> { it.posterPath == null }.thenByDescending { pop["${it.mediaType}:${it.id}"] ?: 0.0 })
+    }
+
+    /** Talk, news and reality / game shows: guest appearances, not roles. */
+    private val TALK_AND_NEWS = setOf(10767, 10763, 10764)
+    /**
+     * Services that stream the title in their subscription ("flatrate") in [region], from the appended
+     * `watch/providers`, in TMDb's display order, each once. Rent / buy are left out; nothing for the region = empty.
+     */
+    fun streaming(o: JSONObject, region: String = "PL", max: Int = 6): List<WatchProvider> {
+        val arr = o.optJSONObject("watch/providers")?.optJSONObject("results")?.optJSONObject(region)?.optJSONArray("flatrate")
+            ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .sortedBy { it.optInt("display_priority", Int.MAX_VALUE) }
+            .mapNotNull { p ->
+                val logo = p.optString("logo_path").clean() ?: return@mapNotNull null
+                WatchProvider(p.optInt("provider_id"), p.optString("provider_name"), logo)
+            }
+            .distinctBy { it.id }
+            .take(max)
+    }
+
+    /** Genre names of a `movie/{id}` / `tv/{id}` answer (in its language, TMDb order). */
+    fun genres(o: JSONObject): List<String> {
+        val arr = o.optJSONArray("genres") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("name")?.clean()?.trim() }.filter { it.isNotEmpty() }
+    }
+
+    /**
+     * The premiere shown on the details line: a movie's Polish cinema release (release_dates, PL, theatrical, else limited),
+     * else TMDb's release_date; a series' first_air_date. "" when unknown.
+     */
+    fun premiere(o: JSONObject, tv: Boolean): String {
+        if (tv) return o.optString("first_air_date").clean().orEmpty()
+        val countries = o.optJSONObject("release_dates")?.optJSONArray("results")
+        val pl = (0 until (countries?.length() ?: 0)).mapNotNull { countries?.optJSONObject(it) }.firstOrNull { it.optString("iso_3166_1") == "PL" }
+        val dates = pl?.optJSONArray("release_dates")
+        if (dates != null) {
+            val list = (0 until dates.length()).mapNotNull { dates.optJSONObject(it) }
+            for (type in listOf(3, 2)) { // 3 = theatrical, 2 = limited theatrical
+                list.filter { it.optInt("type") == type }.mapNotNull { it.optString("release_date").clean()?.take(10) }.minOrNull()?.let { return it }
+            }
+        }
+        return o.optString("release_date").clean().orEmpty()
+    }
+
+    /** "Self", "Herself - Guest", "Himself (archive footage)"… ("Sam" is a name, so no Polish forms). */
+    private val SELF = Regex("""^\s*(self|himself|herself|themselves)\b""", RegexOption.IGNORE_CASE)
+    internal fun isSelf(character: String) = SELF.containsMatchIn(character)
+    private val CREW_DEPARTMENTS = setOf("Directing", "Writing", "Creator")
+
+    /**
+     * `person/{id}?language=pl-PL&append_to_response=combined_credits,translations`: the Polish biography, else the
+     * English one from the translations, else none.
+     */
+    fun person(o: JSONObject): PersonDetails {
+        var bio = o.optString("biography").clean().orEmpty().trim()
+        if (bio.isEmpty()) {
+            val tr = o.optJSONObject("translations")?.optJSONArray("translations")
+            val english = (0 until (tr?.length() ?: 0)).mapNotNull { tr?.optJSONObject(it) }
+                .filter { it.optString("iso_639_1") == "en" }
+                .sortedBy { if (it.optString("iso_3166_1") == "US") 0 else 1 } // en-US first
+                .mapNotNull { it.optJSONObject("data")?.optString("biography").clean()?.trim()?.takeIf { b -> b.isNotEmpty() } }
+            bio = english.firstOrNull().orEmpty()
+        }
+        return PersonDetails(
+            id = o.optInt("id"),
+            name = o.optString("name"),
+            gender = o.optInt("gender"),
+            birthday = o.optString("birthday").clean().orEmpty(),
+            deathday = o.optString("deathday").clean().orEmpty(),
+            placeOfBirth = o.optString("place_of_birth").clean().orEmpty(),
+            biography = bio,
+            profilePath = o.optString("profile_path").clean(),
+            credits = o.optJSONObject("combined_credits")?.let { personCredits(it) }.orEmpty(),
+        )
     }
 
     /** A catalog item as saved in "Moja lista" (seasons are not stored). */
@@ -172,6 +266,37 @@ internal object TmdbParse {
             overview = o.optString("overview").trim(),
             cast = names.take(castLimit),
         )
+    }
+}
+
+/**
+ * Episode title (Polish and English) and air date, passed to providers so they can check that "S04E09" on their side
+ * is really the same episode (other sites number double-length episodes differently). Empty fields = unknown.
+ */
+@androidx.compose.runtime.Immutable
+data class EpisodeInfo(val titlePl: String = "", val titleEn: String = "", val airDate: String = "") {
+    val isEmpty get() = titlePl.isEmpty() && titleEn.isEmpty() && airDate.isEmpty()
+}
+
+object EpisodeInfoParse {
+    private val AIR_DATE = Regex("""\d{4}-\d{2}-\d{2}""")
+    /** TMDb's stand-in names for untranslated episodes ("Odcinek 9", "Episode 9") are no titles. */
+    private val GENERIC = Regex("""(?i)^\s*(odcinek|episode|epizod)\s*\d+\s*$""")
+
+    private fun title(s: String?): String =
+        s?.trim()?.takeIf { it.isNotEmpty() && it != "null" && !GENERIC.matches(it) }.orEmpty()
+
+    /** A `tv/{id}/season/{s}/episode/{e}?language=pl-PL&append_to_response=translations` response. */
+    fun parse(o: JSONObject): EpisodeInfo {
+        val tr = o.optJSONObject("translations")?.optJSONArray("translations")
+        var en = ""
+        if (tr != null) {
+            val list = (0 until tr.length()).mapNotNull { tr.optJSONObject(it) }.filter { it.optString("iso_639_1") == "en" }
+            val pick = list.firstOrNull { it.optString("iso_3166_1") == "US" } ?: list.firstOrNull()
+            en = title(pick?.optJSONObject("data")?.optString("name"))
+        }
+        val air = o.optString("air_date").takeIf { AIR_DATE.matches(it) }.orEmpty()
+        return EpisodeInfo(titlePl = title(o.optString("name")), titleEn = en, airDate = air)
     }
 }
 

@@ -1,5 +1,7 @@
 package com.tvplayer.poc
 
+import com.tvplayer.poc.ui.reportFocus
+
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -88,6 +90,7 @@ internal fun Focusable(
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
+            .reportFocus()
             .focusRing(focused, radius)
             .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onClick),
@@ -128,7 +131,7 @@ fun SettingsCategory.icon(): SIcon = when (this) {
     SettingsCategory.ACCOUNT -> SIcon.User
     SettingsCategory.PROVIDERS -> SIcon.Layers
     SettingsCategory.TORBOX -> SIcon.Download
-    SettingsCategory.THEMES -> SIcon.Palette
+    SettingsCategory.APPEARANCE -> SIcon.Palette
     SettingsCategory.SUBTITLES -> SIcon.Subtitles
     SettingsCategory.PLAYER -> SIcon.PlayCircle
     SettingsCategory.APP -> SIcon.Info

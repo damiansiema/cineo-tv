@@ -88,10 +88,28 @@ fun SettingsScreen(
     onBack: (() -> Unit)? = null,
     entryRequester: FocusRequester? = null,
     startPadding: Dp = 56.dp,
+    /** Top inset instead of the TV safe area (top navigation island); null = the usual one. */
+    topPadding: Dp? = null,
     autoFocus: Boolean = onBack != null,
     onAutoFocused: () -> Unit = {},
     /** Opens TorBox management (files, delete). */
     onTorBox: () -> Unit = {},
+) {
+    // Settings keep the orange focus and selection look (buttons, pills, fields, dialogs opened from here)
+    androidx.compose.runtime.CompositionLocalProvider(com.tvplayer.poc.ui.LocalAccentFocus provides true) {
+        SettingsScreenContent(onBack, entryRequester, startPadding, topPadding, autoFocus, onAutoFocused, onTorBox)
+    }
+}
+
+@Composable
+private fun SettingsScreenContent(
+    onBack: (() -> Unit)?,
+    entryRequester: FocusRequester?,
+    startPadding: Dp,
+    topPadding: Dp?,
+    autoFocus: Boolean,
+    onAutoFocused: () -> Unit,
+    onTorBox: () -> Unit,
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -230,7 +248,7 @@ fun SettingsScreen(
     val dimens = if (mobile) SettingsDimens.Touch else SettingsDimens.tv(LocalConfiguration.current.screenHeightDp)
     androidx.compose.runtime.CompositionLocalProvider(LocalSettingsDimens provides dimens) {
         when {
-            !mobile -> SettingsTv(state, subtitle, selected, { selected = it }, firstFocus, startPadding, tileReq)
+            !mobile -> SettingsTv(state, subtitle, selected, { selected = it }, firstFocus, startPadding, tileReq, topPadding)
             wide -> SettingsWide(state, subtitle, selected, { selected = it }, onBack)
             else -> SettingsPhone(state, subtitle, openCat, { openCat = it }, onBack)
         }
@@ -255,7 +273,7 @@ private fun categorySubtitle(cat: SettingsCategory, s: SettingsState): String = 
     SettingsCategory.ACCOUNT -> if (!s.signedIn) "Nie zalogowano" else CineoAccount.view.email?.takeIf { it.length <= 26 } ?: "Zalogowano" // longer: would not fit the tile's one line
     SettingsCategory.PROVIDERS -> s.rows?.let { enabledOfTotal(it) } ?: "Ładowanie…"
     SettingsCategory.TORBOX -> if (TorBox.apiKey.isNotBlank()) "Połączony" else "Niepołączony"
-    SettingsCategory.THEMES -> com.tvplayer.poc.ui.ThemeState.theme.label
+    SettingsCategory.APPEARANCE -> appearanceSubtitle(com.tvplayer.poc.ui.ThemeState.theme, AppSettings.navPosition, tv = !s.compact)
     SettingsCategory.SUBTITLES -> if (AppSettings.autoSubtitles) "Automatycznie dla ENG" else "Bez automatycznych"
     SettingsCategory.PLAYER -> "Dźwięk: " + AppSettings.audioPref.label.lowercase()
     SettingsCategory.APP -> "Wersja ${BuildConfig.VERSION_NAME}"
@@ -275,12 +293,13 @@ private fun SettingsTv(
     entry: FocusRequester,
     startPadding: Dp,
     tileReq: Map<SettingsCategory, FocusRequester>,
+    topPadding: Dp? = null,
 ) {
     var panelFocused by remember { mutableStateOf(false) }
     val d = LocalSettingsDimens.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().background(Ink.Base).padding(start = startPadding, end = d.screenEnd, top = d.screenTop, bottom = d.screenBottom)) {
+    Column(Modifier.fillMaxSize().background(Ink.Base).padding(start = startPadding, end = d.screenEnd, top = topPadding ?: d.screenTop, bottom = d.screenBottom)) {
         Text("Ustawienia", style = Typo.Title.copy(fontSize = d.title, lineHeight = d.title * 1.15f))
         Text(subtitle, style = Typo.BodySecondary.copy(fontSize = d.subtitle, lineHeight = d.subtitle * 1.3f))
         Row(Modifier.padding(top = d.headerGap).fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(d.columnGap)) {

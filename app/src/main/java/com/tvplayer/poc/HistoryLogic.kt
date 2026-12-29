@@ -172,6 +172,10 @@ internal object NextEpisodeRules {
 class DetailsMemory {
     var played: Pair<Int, Int>? = null
     var playedAt = 0L
+    /** The cast member whose page was opened: coming back, the focus returns to them. */
+    var person: Int? = null
+    /** First visible tile of the cast row then (the same part of the row comes back). */
+    var personRowStart = 0
 }
 
 /**

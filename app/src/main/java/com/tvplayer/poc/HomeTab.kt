@@ -20,9 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import com.tvplayer.poc.ui.TvDialog
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -85,10 +87,10 @@ class HomeTabState {
     var error by mutableStateOf<String?>(null)
     val listState = LazyListState()
     private val rowStates = HashMap<String, LazyListState>()
-    fun rowState(id: String): LazyListState = rowStates.getOrPut(id) { LazyListState() }
+    fun rowState(id: String): LazyListState = rowStates.getOrPut(id) { LazyListState().also { focus.track("row:$id", it) } }
     /** Every row back at its first card (the dock's entry element is the first card of the first row). */
     suspend fun rowsToStart() { rowStates.values.forEach { if (it.firstVisibleItemIndex != 0 || it.firstVisibleItemScrollOffset != 0) it.scrollToItem(0) } }
-    val focus = FocusMemory()
+    val focus = FocusMemory().also { it.track("column", listState) }
 
     /** "Polecane dla Ciebie" and "Bo obejrzałeś…" (shown after the first row) and the genre rows (at the end). */
     var personalRows by mutableStateOf<List<HomeRow>>(emptyList())
@@ -225,7 +227,7 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
         else -> null // the first poster of the first row
     }
     when {
-        state.error != null -> Column(Modifier.fillMaxSize().padding(start = ContentStart, top = 48.dp, end = 48.dp)) {
+        state.error != null -> Column(Modifier.fillMaxSize().padding(start = ContentStart, top = 48.dp + ContentTop, end = 48.dp)) {
             Text("Nie udało się pobrać katalogu z TMDb", style = Typo.Headline)
             Spacer(Modifier.height(8.dp))
             Text(state.error!!.lines().take(4).joinToString("\n"), style = Typo.Caption, maxLines = 6)
@@ -242,13 +244,13 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
         if (heroShown == null) HomePreview(state.preview ?: rows.firstOrNull()?.list?.items?.firstOrNull())
         // without the banner: the focused row always sits at the top under the strip (title + cards, nothing of the
         // row above). With the banner the old behaviour stays (it needs the top of the list for itself).
-        RowsBringIntoView(RowCardTop, enabled = heroShown == null) {
+        RowsBringIntoView(if (navTop) TopNavDimens.homeRowCardTop else RowCardTop, enabled = heroShown == null) {
         LazyColumn(
             state = state.listState,
             overscrollEffect = null,
             modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(top = if (heroShown == null) 6.dp else 0.dp, bottom = 56.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = if (heroShown != null) 0.dp else if (navTop) TopNavDimens.homeRowsTop else 6.dp, bottom = 56.dp),
+            verticalArrangement = Arrangement.spacedBy(if (navTop) TopNavDimens.homeRowSpacing else 14.dp),
         ) {
             heroShown?.let { hero ->
                 item(key = "hero", contentType = "hero") {
@@ -260,19 +262,14 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                     val firstCard = remember { FocusRequester() }
                     Column {
                         Text("Kontynuuj oglądanie", style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
-                        RowBringIntoView(ContentStart) { LazyRow(
-                            modifier = Modifier.enterAtStart(state.rowState("continue"), firstCard),
-                            state = state.rowState("continue"),
-                            overscrollEffect = null,
-                            contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = 12.dp, bottom = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                        ) {
-                            items(history, key = { "${it.mediaType}:${it.tmdbId}" }, contentType = { "continue" }) { e ->
+                        HomeRow(state.rowState("continue"), firstCard, TopNavDimens.homeContinueVisible, TopNavDimens.homeContinueGap) { w, tile ->
+                            itemsIndexed(history, key = { _, it -> "${it.mediaType}:${it.tmdbId}" }, contentType = { _, _ -> "continue" }) { i, e ->
                                 ContinueCard(
                                     e,
                                     onClick = { onContinue(e) },
                                     onLongClick = { menuFor = e },
-                                    modifier = Modifier.atStart(e == history.first(), firstCard)
+                                    width = w ?: 280.dp,
+                                    modifier = Modifier.then(tile(i)).atStart(e == history.first(), firstCard)
                                         .onFocusChanged { if (it.hasFocus) state.preview = e.toMovie() }.rememberFocus(
                                         shell, state.focus, "c:${e.mediaType}:${e.tmdbId}",
                                         default = firstKey == "c:${e.mediaType}:${e.tmdbId}",
@@ -280,7 +277,7 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                     ),
                                 )
                             }
-                        } }
+                        }
                     }
                 }
             }
@@ -290,29 +287,23 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                     val firstCard = remember { FocusRequester() }
                     Column {
                         Text("Moja lista", style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
-                        RowBringIntoView(ContentStart) { LazyRow(
-                            modifier = Modifier.enterAtStart(state.rowState("mylist"), firstCard),
-                            state = state.rowState("mylist"),
-                            overscrollEffect = null,
-                            contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = 12.dp, bottom = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                        ) {
-                            items(myList, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { item ->
+                        HomeRow(state.rowState("mylist"), firstCard, TopNavDimens.homeRowVisible, TopNavDimens.homeRowGap) { w, tile ->
+                            itemsIndexed(myList, key = { _, it -> "${it.mediaType}:${it.id}" }, contentType = { _, _ -> "poster" }) { i, item ->
                                 PosterCard(
                                     item,
                                     onClick = { onItem(item) },
                                     onLongClick = { posterMenuFor = item },
-                                    modifier = Modifier.atStart(item == myList.first(), firstCard)
+                                    modifier = Modifier.then(tile(i)).atStart(item == myList.first(), firstCard)
                                         .onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
                                         shell, state.focus, "l:${item.mediaType}:${item.id}",
                                         default = firstKey == "l:${item.mediaType}:${item.id}",
                                         requester = if (firstKey == "l:${item.mediaType}:${item.id}") shell.entry else null,
                                     ),
-                                    width = HomePosterWidth,
+                                    width = w ?: homePosterWidth,
                                     typeBadge = true,
                                 )
                             }
-                        } }
+                        }
                     }
                 }
             }
@@ -329,14 +320,8 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                 val firstCard = remember(row.id) { FocusRequester() }
                 Column {
                     Text(row.title, style = Typo.Headline, modifier = Modifier.padding(start = ContentStart, bottom = 4.dp))
-                    RowBringIntoView(ContentStart) { LazyRow(
-                        modifier = Modifier.enterAtStart(state.rowState(row.id), firstCard),
-                        state = state.rowState(row.id),
-                        overscrollEffect = null,
-                        contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = 12.dp, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        items(rowItems, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { item ->
+                    HomeRow(state.rowState(row.id), firstCard, TopNavDimens.homeRowVisible, TopNavDimens.homeRowGap) { w, tile ->
+                        itemsIndexed(rowItems, key = { _, it -> "${it.mediaType}:${it.id}" }, contentType = { _, _ -> "poster" }) { i, item ->
                             val itemKey = "${item.mediaType}:${item.id}"
                             val jump = remember { FocusRequester() }
                             if (jumpTo == itemKey) LaunchedEffect(itemKey) {
@@ -348,21 +333,21 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                 item,
                                 onClick = { onItem(item) },
                                 onLongClick = { posterMenuFor = item },
-                                modifier = Modifier.focusRequester(jump).atStart(item == rowItems.first(), firstCard)
+                                modifier = Modifier.then(tile(i)).focusRequester(jump).atStart(item == rowItems.first(), firstCard)
                                     .onFocusChanged { if (it.hasFocus) state.preview = item }.rememberFocus(
                                     shell, state.focus, "p:${row.id}:${item.mediaType}:${item.id}",
                                     // no banner, nothing to continue and an empty list: the very first poster is the default element
                                     default = firstKey == null && row == allRows.first() && item == rowItems.first(),
                                     requester = if (firstKey == null && row == allRows.first() && item == rowItems.first()) shell.entry else null,
                                 ),
-                                width = HomePosterWidth,
+                                width = w ?: homePosterWidth,
                                 typeBadge = row.id == "trending" || row.id.startsWith("foryou") || row.id.startsWith("because"),
                             )
                         }
                         if (!row.list.endReached) {
                             item(key = "more", contentType = "more") {
                                 LoadMoreTile(
-                                    width = HomePosterWidth,
+                                    width = w ?: homePosterWidth,
                                     loading = row.list.loading,
                                     failed = row.list.error != null,
                                     onClick = {
@@ -375,11 +360,11 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
                                             }
                                         }
                                     },
-                                    modifier = Modifier.rememberFocus(shell, state.focus, "more:${row.id}"),
+                                    modifier = Modifier.then(tile(rowItems.size)).rememberFocus(shell, state.focus, "more:${row.id}"),
                                 )
                             }
                         }
-                    } }
+                    }
                 }
             }
             item(key = "genres", contentType = "button") {
@@ -426,8 +411,12 @@ fun HomeTab(shell: ShellState, state: HomeTabState, onItem: (Movie) -> Unit, onC
 private fun Modifier.enterAtStart(row: LazyListState, first: FocusRequester): Modifier {
     val scope = rememberCoroutineScope()
     return this.focusProperties {
-        enter = {
-            if (row.firstVisibleItemIndex == 0) {
+        enter = { direction ->
+            if (direction == FocusDirection.Enter) {
+                // a card asked for the focus itself (coming back from a title, "Załaduj więcej"): this enter rule runs
+                // for it too, and must not send it to the first card or scroll the row away from it
+                FocusRequester.Default
+            } else if (row.firstVisibleItemIndex == 0) {
                 first
             } else {
                 // the first card is scrolled away (not composed): bring the row back, then focus it
@@ -444,6 +433,37 @@ private fun Modifier.enterAtStart(row: LazyListState, first: FocusRequester): Mo
 /** Marks the first card of a row (see [enterAtStart]). */
 private fun Modifier.atStart(isFirst: Boolean, first: FocusRequester): Modifier =
     if (isFirst) this.focusRequester(first) else this
+
+/**
+ * One horizontal Home row. Side dock: the framework brings the focused tile in (its left edge lies under the dock).
+ * Top island: exactly [topVisible] whole tiles between the safe margins, moved a whole tile at a time
+ * ([WindowedTileRow], "first out, new in"); [content] then gets the tile width (null = the tile's own width).
+ */
+@Composable
+private fun HomeRow(
+    listState: LazyListState,
+    firstCard: FocusRequester,
+    topVisible: Int,
+    topGap: androidx.compose.ui.unit.Dp,
+    content: androidx.compose.foundation.lazy.LazyListScope.(width: androidx.compose.ui.unit.Dp?, tile: @Composable (Int) -> Modifier) -> Unit,
+) {
+    if (navTop) {
+        com.tvplayer.poc.ui.WindowedTileRow(
+            listState, topVisible, topGap, start = ContentStart, end = ContentStart, padV = rowPadV,
+            modifier = Modifier.enterAtStart(listState, firstCard),
+        ) { w, tile -> content(w, tile) }
+    } else {
+        RowBringIntoView(ContentStart) {
+            LazyRow(
+                modifier = Modifier.enterAtStart(listState, firstCard),
+                state = listState,
+                overscrollEffect = null,
+                contentPadding = PaddingValues(start = ContentStart, end = 48.dp, top = rowPadV, bottom = rowPadV),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) { content(null) { Modifier } }
+        }
+    }
+}
 
 /** Long OK / Menu on a "Kontynuuj oglądanie" card. */
 @Composable
@@ -479,7 +499,10 @@ internal fun ContinueMenu(e: WatchEntry, onDismiss: () -> Unit) {
 
 @Composable
 private fun HeroBanner(item: Movie, shell: ShellState, mem: FocusMemory, onItem: (Movie) -> Unit, onFocused: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(300.dp)) {
+    // top island: the texts start below the island (the picture runs under it), smaller logo, 2 lines (TopNavDimens)
+    val top = navTop
+    val T = TopNavDimens
+    Box(Modifier.fillMaxWidth().height(if (top) T.heroHeight else 300.dp)) {
         AsyncImage(
             model = item.backdropUrl ?: item.posterUrl,
             contentDescription = null,
@@ -513,19 +536,20 @@ private fun HeroBanner(item: Movie, shell: ShellState, mem: FocusMemory, onItem:
         // 3) a whisper from the top so the first text row and the island sit on a calm area
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to HeroInk.copy(alpha = 0.40f), 0.22f to Color.Transparent)))
         Column(
-            Modifier.align(Alignment.CenterStart).padding(start = ContentStart).width(430.dp),
+            (if (top) Modifier.align(Alignment.TopStart).padding(start = ContentStart, top = T.textTop)
+            else Modifier.align(Alignment.CenterStart).padding(start = ContentStart)).width(430.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("POLECANE", style = Typo.Overline)
                 UpcomingBadge(item, Modifier.padding(start = 12.dp))
             }
-            Spacer(Modifier.height(8.dp))
-            TitleLogo(item, Typo.Title.copy(fontSize = 34.sp), maxWidth = 400.dp, maxHeight = 96.dp)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (top) T.stripGap else 8.dp))
+            TitleLogo(item, Typo.Title.copy(fontSize = 34.sp), maxWidth = 400.dp, maxHeight = if (top) T.heroLogoHeight else 96.dp)
+            Spacer(Modifier.height(if (top) T.stripGap else 8.dp))
             MetaLine(item.year, item.rating, if (item.isTv) "Serial" else "Film")
-            Spacer(Modifier.height(10.dp))
-            Text(item.overview, style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (top) T.stripGap else 10.dp))
+            Text(item.overview, style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp), maxLines = if (top) T.stripOverviewLines else 3, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(if (top) 12.dp else 16.dp))
             LiquidButton(
                 "Oglądaj", { onItem(item) },
                 Modifier
@@ -552,7 +576,10 @@ internal fun HomePreview(
     LaunchedEffect(target) {
         if (shown == null) shown = target else { delay(PREVIEW_DELAY_MS); shown = target }
     }
-    Box(Modifier.fillMaxWidth().height(height)) {
+    // top island: the texts start below the island (the still runs under it), smaller logo, 2 lines (TopNavDimens)
+    val top = navTop
+    val T = TopNavDimens
+    Box(Modifier.fillMaxWidth().height(if (!top) height else if (label != null) T.stripHeightLabelled else T.stripHeight)) {
         androidx.compose.animation.Crossfade(shown, animationSpec = androidx.compose.animation.core.tween(260), label = "preview") { m ->
             if (m == null) return@Crossfade
             Box(Modifier.fillMaxSize()) {
@@ -569,17 +596,24 @@ internal fun HomePreview(
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Ink.Base)))
                 }
                 // centred in the strip, pushed down a little: the label stays clear of the TV's safe area (27 dp)
-                Column(Modifier.align(Alignment.CenterStart).padding(start = ContentStart, top = 12.dp).width(560.dp)) {
+                Column(
+                    (if (top) Modifier.align(Alignment.TopStart).padding(start = ContentStart, top = T.textTop)
+                    else Modifier.align(Alignment.CenterStart).padding(start = ContentStart, top = 12.dp)).width(560.dp),
+                ) {
+                    val gap = if (top) T.stripGap else 6.dp
                     if (label != null) {
                         Text(label, style = Typo.Overline.copy(color = Ink.Accent))
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(if (top) T.stripGap else 8.dp))
                     }
-                    TitleLogo(m, Typo.Title.copy(fontSize = 32.sp), maxLines = 1, maxWidth = 400.dp, maxHeight = 80.dp)
-                    Spacer(Modifier.height(6.dp))
+                    TitleLogo(m, Typo.Title.copy(fontSize = 32.sp), maxLines = 1, maxWidth = 400.dp, maxHeight = if (top) T.stripLogoHeight else 80.dp)
+                    Spacer(Modifier.height(gap))
                     MetaLine(m.year, m.rating, if (m.isTv) "Serial" else "Film")
                     if (m.overview.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(m.overview, style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp), maxLines = if (height < 220.dp) 2 else 3, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(gap))
+                        Text(
+                            m.overview, style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                            maxLines = if (top) T.stripOverviewLines else if (height < 220.dp) 2 else 3, overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -590,6 +624,9 @@ internal fun HomePreview(
 // 540 dp of TV height has to hold the strip, the row title and a whole poster with both caption lines
 private val PreviewHeight = 224.dp
 private val HomePosterWidth = 128.dp
+private val homePosterWidth: androidx.compose.ui.unit.Dp get() = if (navTop) TopNavDimens.homePosterWidth else HomePosterWidth
+/** Above and below the cards of a Home row. */
+private val rowPadV: androidx.compose.ui.unit.Dp get() = if (navTop) TopNavDimens.homeRowPadV else 12.dp
 /** Where the focused card sits below the top of the rows: its row title and a gap above it. */
 private val RowCardTop = 52.dp
 /** Running along a row: the strip follows only where you stop (no work for every poster passed). */
@@ -604,8 +641,8 @@ object StartupGate {
 @Composable
 private fun HomeSkeleton() {
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(PreviewHeight)) {
-            Column(Modifier.align(Alignment.CenterStart).padding(start = ContentStart)) {
+        Box(Modifier.fillMaxWidth().height(if (navTop) TopNavDimens.stripHeight else PreviewHeight)) {
+            Column(Modifier.align(Alignment.CenterStart).padding(start = ContentStart, top = ContentTop / 2)) {
                 SkeletonBox(Modifier.width(320.dp).height(56.dp), radius = 12.dp)
                 Spacer(Modifier.height(14.dp))
                 SkeletonBox(Modifier.width(180.dp).height(14.dp), radius = 6.dp)
@@ -620,7 +657,7 @@ private fun HomeSkeleton() {
                 SkeletonBox(Modifier.width(200.dp).height(20.dp), radius = 6.dp)
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    repeat(9) { SkeletonBox(Modifier.width(HomePosterWidth).height(HomePosterWidth * 1.5f)) }
+                    repeat(9) { SkeletonBox(Modifier.width(homePosterWidth).height(homePosterWidth * 1.5f)) }
                 }
             }
         }

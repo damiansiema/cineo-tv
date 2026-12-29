@@ -56,7 +56,7 @@ class BrowseState(val kind: MediaKind) {
     private val lists = HashMap<String, PagedList>()
     val gridState = LazyGridState()
     val chipsState = androidx.compose.foundation.lazy.LazyListState()
-    val focus = FocusMemory()
+    val focus = FocusMemory().also { it.track("grid", gridState); it.track("chips", chipsState) }
 
     fun list(index: Int = selected): PagedList {
         val endpoint = Catalog.endpoint(kind, categories[index], filters, java.time.LocalDate.now())
@@ -108,12 +108,13 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
         LazyRow(
             state = state.chipsState,
             overscrollEffect = null,
-            contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
+            contentPadding = PaddingValues(vertical = if (navTop) TopNavDimens.chipsPadV else 8.dp, horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "filters", contentType = "chip") {
                 CategoryChip(
-                    if (state.filters.active) "Filtry · ${state.filters.count}" else "Filtry",
+                    compact = true,
+                    label = if (state.filters.active) "Filtry · ${state.filters.count}" else "Filtry",
                     selected = state.filters.active,
                     onClick = { filtersOpen = true },
                     modifier = Modifier.rememberFocus(shell, state.focus, "chip:filters"),
@@ -121,7 +122,8 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
             }
             itemsIndexed(state.categories, key = { _, c -> c.id }, contentType = { _, _ -> "chip" }) { i, c ->
                 CategoryChip(
-                    c.label,
+                    compact = true,
+                    label = c.label,
                     selected = i == state.selected,
                     onClick = { state.selected = i },
                     onFocusChange = { f -> if (f) focusedChip = i else if (focusedChip == i) focusedChip = -1 },
@@ -133,7 +135,7 @@ fun BrowseTab(shell: ShellState, state: BrowseState, title: String, onItem: (Mov
                 )
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(if (navTop) TopNavDimens.chipsToGrid else 4.dp))
 
         val list = state.current
         val items = list.items
@@ -203,8 +205,12 @@ private fun FilterRow(title: String, options: List<Pair<String, Boolean>>, onPic
 
 // Movies / Series: 6 columns, so one whole row with its captions fits under the chips; the row spacing keeps both
 // the row above and the row below off screen. Search keeps the 5-column grid.
-private val SnapTop = 6.dp
-private val SnapRowSpacing = 44.dp
+private val SnapTop: androidx.compose.ui.unit.Dp get() = if (navTop) TopNavDimens.gridTop else 6.dp
+private val SnapRowSpacingSide = 44.dp
+/** Rows of the snapping grid (Movies / Series): the top island has its own, tighter sizes (see [TopNavDimens]). */
+private val SnapRowSpacing: androidx.compose.ui.unit.Dp get() = if (navTop) TopNavDimens.gridRowSpacing else SnapRowSpacingSide
+private val snapColumns: Int get() = if (navTop) TopNavDimens.gridColumns else 6
+private val snapColumnGap: androidx.compose.ui.unit.Dp get() = if (navTop) TopNavDimens.gridColumnGap else 14.dp
 
 /** Poster grid: 5 columns, or with [snapRows] 6 smaller ones where the focused row always sits at the top. */
 @Composable
@@ -228,12 +234,12 @@ fun PosterGrid(
     val mobile = LocalMobile.current
     val snap = snapRows && !mobile
     RowsBringIntoView(SnapTop, enabled = snap) { LazyVerticalGrid(
-        columns = if (mobile) GridCells.Adaptive(MobilePosterWidth) else GridCells.Fixed(if (snapRows) 6 else 5),
+        columns = if (mobile) GridCells.Adaptive(MobilePosterWidth) else GridCells.Fixed(if (snapRows) snapColumns else 5),
         state = gridState,
         overscrollEffect = null,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = if (snap) SnapTop else 10.dp, bottom = 56.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (mobile) 10.dp else if (snapRows) 14.dp else 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (mobile) 10.dp else if (snapRows) snapColumnGap else 16.dp),
         verticalArrangement = Arrangement.spacedBy(if (snap) SnapRowSpacing else 14.dp),
     ) {
         items(items, key = { "${it.mediaType}:${it.id}" }, contentType = { "poster" }) { item ->
@@ -267,12 +273,12 @@ fun SkeletonGrid(snapRows: Boolean = false) {
     val mobile = LocalMobile.current
     Box(Modifier.fillMaxSize()) {
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            columns = if (mobile) GridCells.Adaptive(MobilePosterWidth) else GridCells.Fixed(if (snapRows) 6 else 5),
+            columns = if (mobile) GridCells.Adaptive(MobilePosterWidth) else GridCells.Fixed(if (snapRows) snapColumns else 5),
             userScrollEnabled = false,
             overscrollEffect = null,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = if (snapRows) SnapTop else 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (snapRows) 14.dp else 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (snapRows) snapColumnGap else 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (snapRows) SnapRowSpacing else 14.dp),
         ) {
             items((1..if (snapRows) 12 else 10).toList(), key = { it }, contentType = { "skeleton" }) { SkeletonPoster() }

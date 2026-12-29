@@ -125,6 +125,8 @@ fun DetailsScreen(
     }
     val focus = remember { FocusRequester() }
     // back from the player on a series: the episode card takes the focus (SeriesDetails), not the Play button
+    // back from a person's page: the focus goes to that cast member once the cast is there (Play until then)
+    val backToPerson = remember { memory.person }
     LaunchedEffect(Unit) { if (!(movie.isTv && memory.played != null)) runCatching { focus.requestFocus() } }
     val actions: @Composable () -> Unit = { DetailActions(movie, extras?.trailerKey) }
 
@@ -165,7 +167,7 @@ fun DetailsScreen(
                 ) {
                     if (movie.isTv) SeriesDetails(movie, full, focus, onPlay, actions, memory) else MovieDetails(movie, full, focus, onPlay, actions)
                 }
-                extras?.let { Box(Modifier.onFocusChanged { f -> extrasFocused = f.hasFocus }) { DetailExtras(it, onItem, onPerson) } }
+                extras?.let { Box(Modifier.onFocusChanged { f -> extrasFocused = f.hasFocus }) { DetailExtras(it, onItem, onPerson, backToPerson, memory) { memory.person = null } } }
             }
             }
         }
@@ -197,6 +199,47 @@ private fun DetailActions(movie: Movie, trailerKey: String?) {
 }
 
 /** "IMDb 7.8 · 🍅 93% · Metacritic 74" next to TMDb's score (only with an OMDb key and a known imdb_id). */
+/** Sizes of the "Dostępne w:" row (streaming services in Poland). */
+internal object StreamingDimens {
+    val logo = 28.dp
+    val corner = 7.dp
+    val gap = 8.dp
+}
+
+/**
+ * "Dostępne w:" + the logos of the services that have the title in their subscription in Poland (not focusable, they
+ * open nothing) and the source TMDb requires to be named: "Dane o dostępności: JustWatch". Nothing when the list is empty.
+ * [attributionBelow]: the source on its own line (a phone's narrow screen).
+ */
+@Composable
+internal fun StreamingRow(providers: List<WatchProvider>, modifier: Modifier = Modifier, attributionBelow: Boolean = false) {
+    if (providers.isEmpty()) return
+    val attribution: @Composable () -> Unit = {
+        Text("Dane o dostępności: JustWatch", style = Typo.Caption.copy(fontSize = 11.sp, color = Ink.TextTertiary), maxLines = 1)
+    }
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Dostępne w:", style = Typo.Caption.copy(fontSize = 13.sp, color = Ink.TextSecondary))
+            Spacer(Modifier.width(10.dp))
+            providers.forEach { p ->
+                com.tvplayer.poc.ui.TileImage(
+                    p.logoUrl, p.name, StreamingDimens.logo, StreamingDimens.logo,
+                    Modifier.size(StreamingDimens.logo).clip(RoundedCornerShape(StreamingDimens.corner)),
+                )
+                Spacer(Modifier.width(StreamingDimens.gap))
+            }
+            if (!attributionBelow) {
+                Spacer(Modifier.width(6.dp))
+                attribution()
+            }
+        }
+        if (attributionBelow) {
+            Spacer(Modifier.height(4.dp))
+            attribution()
+        }
+    }
+}
+
 @Composable
 internal fun ExternalRatingsText(imdbId: String, modifier: Modifier = Modifier) {
     var r by remember(imdbId) { mutableStateOf<ExternalRatings?>(null) }
@@ -301,13 +344,24 @@ internal fun openTrailer(context: Context, key: String) {
 }
 
 @Composable
-private fun DetailExtras(extras: Tmdb.Extras, onItem: (Movie) -> Unit, onPerson: (CastMember) -> Unit) {
+private fun DetailExtras(
+    extras: Tmdb.Extras,
+    onItem: (Movie) -> Unit,
+    onPerson: (CastMember) -> Unit,
+    backToPerson: Int? = null,
+    memory: DetailsMemory? = null,
+    onBackFocused: () -> Unit = {},
+) {
     Column(Modifier.fillMaxWidth().background(Ink.Base).padding(bottom = 48.dp)) {
         if (extras.cast.isNotEmpty()) {
             Text("OBSADA", style = Typo.Overline, modifier = Modifier.padding(start = 56.dp, top = 8.dp))
             WindowedRow(
                 extras.cast, visible = CAST_VISIBLE, gap = 16.dp, key = { it.id }, contentType = "person",
                 modifier = Modifier.padding(horizontal = 52.dp),
+                focusIndex = backToPerson?.let { id -> extras.cast.indexOfFirst { it.id == id }.takeIf { it >= 0 } },
+                firstVisible = if (backToPerson != null) memory?.personRowStart else null,
+                onFocusRestored = onBackFocused,
+                onWindowMoved = { memory?.personRowStart = it },
             ) { p, w -> PersonCard(p, w, onClick = { onPerson(p) }) }
         }
         if (extras.similar.isNotEmpty()) {
@@ -356,10 +410,15 @@ private fun MovieDetails(movie: Movie, full: Movie, focus: FocusRequester, onPla
             }
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MetaLine(movie.year, movie.rating, "Film")
+                // the IMDb / Metacritic ratings keep their room: the line gives way (one genre) first
+                MetaLine(
+                    movie.year, movie.rating, "Film", Modifier.weight(1f, fill = false),
+                    genres = full.genres, date = Release.fullDate(full.premiere),
+                )
                 ExternalRatingsText(full.imdbId, Modifier.padding(start = 18.dp))
             }
-            Spacer(Modifier.height(20.dp))
+            StreamingRow(full.streaming, Modifier.padding(top = 12.dp))
+            Spacer(Modifier.height(if (full.streaming.isEmpty()) 20.dp else 16.dp))
             Text(movie.overview.ifBlank { "Brak opisu w języku polskim." }, style = Typo.BodySecondary, maxLines = 6, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(32.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -434,12 +493,14 @@ private fun SeriesDetails(movie: Movie, full: Movie, focus: FocusRequester, onPl
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             MetaLine(
-                movie.year, movie.rating, "Serial",
-                extra = if (full.seasons.isNotEmpty()) "${full.seasons.size} ${if (full.seasons.size == 1) "sezon" else "sezonów"}" else null,
+                movie.year, movie.rating, "Serial", Modifier.weight(1f, fill = false),
+                extra = if (full.seasons.isNotEmpty()) Release.seasonsLabel(full.seasons.size) else null,
+                genres = full.genres, date = Release.fullDate(full.premiere),
             )
             ExternalRatingsText(full.imdbId, Modifier.padding(start = 18.dp))
         }
-        Spacer(Modifier.height(8.dp))
+        StreamingRow(full.streaming, Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(if (full.streaming.isEmpty()) 8.dp else 6.dp))
         Text(
             movie.overview.ifBlank { "Brak opisu w języku polskim." },
             style = Typo.BodySecondary.copy(fontSize = 14.sp, lineHeight = 20.sp),
@@ -643,9 +704,9 @@ private class WindowRow(val list: LazyListState, val visible: Int) {
 }
 
 @Composable
-private fun rememberWindowRow(visible: Int): WindowRow {
-    val list = rememberLazyListState()
-    return remember(list, visible) { WindowRow(list, visible) }
+private fun rememberWindowRow(visible: Int, first: Int = 0): WindowRow {
+    val list = rememberLazyListState(first)
+    return remember(list, visible) { WindowRow(list, visible).also { it.start = first } }
 }
 
 @Composable
@@ -666,14 +727,30 @@ private fun <T> WindowedRow(
     key: (T) -> Any,
     contentType: String,
     modifier: Modifier = Modifier,
+    /** Coming back: this tile takes the focus (the window opens on it), then [onFocusRestored]. */
+    focusIndex: Int? = null,
+    /** The window's first tile coming back (default: so that [focusIndex] is in it). */
+    firstVisible: Int? = null,
+    onFocusRestored: () -> Unit = {},
+    /** The first visible tile, whenever the window moves. */
+    onWindowMoved: (Int) -> Unit = {},
     tile: @Composable (item: T, width: androidx.compose.ui.unit.Dp) -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val width = (maxWidth - RowInset * 2 - gap * (visible - 1)) / visible
-        val row = rememberWindowRow(visible)
+        val start = focusIndex?.let { i ->
+            firstVisible?.takeIf { i in it until it + visible } ?: minOf(i, items.size - visible)
+        }?.coerceAtLeast(0) ?: 0
+        val row = rememberWindowRow(visible, start)
+        LaunchedEffect(row) { androidx.compose.runtime.snapshotFlow { row.start }.collect { onWindowMoved(it) } }
+        val back = remember { FocusRequester() }
+        if (focusIndex != null) LaunchedEffect(Unit) {
+            withFrameNanos { }
+            if (back.tryFocus()) onFocusRestored()
+        }
         HorizontalRow(overscrollEffect = null, contentPadding = RowPadding, horizontalArrangement = Arrangement.spacedBy(gap), state = row.list) {
             itemsIndexed(items, key = { _, it -> key(it) }, contentType = { _, _ -> contentType }) { i, item ->
-                Box(Modifier.width(width).windowFocus(row, i)) { tile(item, width) }
+                Box(Modifier.width(width).windowFocus(row, i).then(if (i == focusIndex) Modifier.focusRequester(back) else Modifier)) { tile(item, width) }
             }
         }
     }

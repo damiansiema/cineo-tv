@@ -128,7 +128,13 @@ private fun fmt(ms: Long): String {
 
 private fun describeError(e: PlaybackException): String {
     val cause = e.cause
+    val causes = generateSequence<Throwable>(e) { it.cause }.take(8).toList()
     return when {
+        e.errorCode == PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED ||
+            causes.any { it is CleartextBlockedException } ->
+            "Źródło używa połączenia bez szyfrowania, którego ta wersja nie obsługuje."
+        causes.any { it is InsecureRedirectException } ->
+            "Źródło przekierowało na połączenie bez szyfrowania. Zablokowano, wybierz inne źródło."
         cause is HttpDataSource.InvalidResponseCodeException -> "Serwer odrzucił żądanie (HTTP ${cause.responseCode})."
         e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
             e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Brak połączenia z serwerem źródła."
@@ -165,7 +171,10 @@ fun PlayerScreen(
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { Spinner(size = 44.dp) }
         return
     }
-    PlayerContent(source.copy(subtitles = source.subtitles + ready), ready.mapNotNull { Uri.parse(it.url).host }.toSet(), info, onBack, onNextEpisode, onPlayTitle, onOpenTitle)
+    // the player keeps its own (orange) focus look
+    androidx.compose.runtime.CompositionLocalProvider(com.tvplayer.poc.ui.LocalAccentFocus provides true) {
+        PlayerContent(source.copy(subtitles = source.subtitles + ready), ready.mapNotNull { Uri.parse(it.url).host }.toSet(), info, onBack, onNextEpisode, onPlayTitle, onOpenTitle)
+    }
 }
 
 @OptIn(UnstableApi::class)
@@ -185,12 +194,16 @@ private fun PlayerContent(
         // the app's shared OkHttp client: IPv4-first DNS (broken IPv6 on some TV boxes) and one connection pool;
         // OkHttp follows http <-> https redirects by default
         // provider headers (Referer/Cookie…) are NOT sent to the third-party host of auto-fetched subtitles
-        val dataSourceFactory = ResolvingDataSource.Factory(OkHttpDataSource.Factory(Net.client)) { spec ->
-            if (spec.uri.host in autoSubtitleHosts) spec else spec.withAdditionalHeaders(source.headers)
+        // Net.stream: plain http only for an http source; an https source is never continued over http, and its
+        // headers are not sent with an http request it lists (e.g. a segment) either
+        val headersOk = !source.url.startsWith("https://", ignoreCase = true)
+        val dataSourceFactory = ResolvingDataSource.Factory(OkHttpDataSource.Factory(Net.stream)) { spec ->
+            val plain = spec.uri.scheme.equals("http", ignoreCase = true)
+            if (spec.uri.host in autoSubtitleHosts || (plain && !headersOk)) spec else spec.withAdditionalHeaders(source.headers)
         }
         // Polish subtitles (external .vtt or from the HLS manifest) are switched on automatically when present
         val trackSelector = DefaultTrackSelector(context).apply {
-            setParameters(buildUponParameters().languagePrefs(source.language, AppSettings.autoSubtitles, AppSettings.subLang, AppSettings.audioPref))
+            setParameters(buildUponParameters().languagePrefs(source.language, AppSettings.autoSubtitles, AppSettings.subLang, AppSettings.audioPref, source.multiAudio))
         }
         ExoPlayer.Builder(context)
             .setTrackSelector(trackSelector)
@@ -201,6 +214,7 @@ private fun PlayerContent(
                 val resumeMs = info?.let { WatchHistory.resumePosition(it.movie, it.season, it.episode) }
                 if (resumeMs != null) Log.d(PythonBridge.TAG, "Player: resuming ${info.heading} at ${resumeMs}ms")
                 val item = MediaItem.Builder().setUri(source.url)
+                    .apply { StreamMime.of(source.url, source.streamType)?.let { setMimeType(it) } }
                     .setSubtitleConfigurations(source.subtitles.map { t ->
                         MediaItem.SubtitleConfiguration.Builder(Uri.parse(t.url))
                             .setMimeType(subtitleMime(t.url))

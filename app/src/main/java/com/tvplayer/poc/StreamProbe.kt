@@ -17,7 +17,7 @@ data class ProbeInfo(val quality: String, val subtitles: List<String>)
 object StreamProbe {
     private val cache = ConcurrentHashMap<String, ProbeInfo>()
     private val client by lazy {
-        Net.client.newBuilder().callTimeout(5, TimeUnit.SECONDS).followRedirects(true).build()
+        Net.stream.newBuilder().callTimeout(5, TimeUnit.SECONDS).followRedirects(true).build()
     }
 
     fun canProbe(src: StreamSource): Boolean =

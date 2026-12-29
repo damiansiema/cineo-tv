@@ -580,6 +580,10 @@ def _normalize_subtitles(raw):
     return out
 
 
+# allowed values of the optional `stream_type` of a source (anything else is dropped)
+_STREAM_TYPES = ("hls", "dash", "progressive")
+
+
 def _normalize(item, provider_name, provider_id=None):
     url = item.get("url")
     if not url:
@@ -603,6 +607,14 @@ def _normalize(item, provider_name, provider_id=None):
     }
     if isinstance(item.get("owned"), bool):
         out["owned"] = item["owned"]
+    # optional extra fields, only these and only of a simple type; the reserved fields above are never taken from
+    # the provider as is (an unknown key is dropped): multi_audio = several audio tracks (MULTi / Dual Audio),
+    # stream_type = how the player should open the URL
+    if isinstance(item.get("multi_audio"), bool):
+        out["multi_audio"] = item["multi_audio"]
+    st = item.get("stream_type")
+    if isinstance(st, str) and st.strip().lower() in _STREAM_TYPES:
+        out["stream_type"] = st.strip().lower()
     return out
 
 
@@ -663,6 +675,38 @@ def _episode_kwargs(search, season, episode):
     return kw
 
 
+def _language_kwargs(search, original_language):
+    """original_language (TMDb, e.g. "pl") is OPTIONAL: passed only to providers whose search() has a parameter of that
+    name. Other providers keep their contract (no **kwargs guessing)."""
+    if not original_language:
+        return {}
+    import inspect
+    try:
+        params = inspect.signature(search).parameters
+    except (TypeError, ValueError):
+        return {}
+    return {"original_language": str(original_language)} if "original_language" in params else {}
+
+
+EPISODE_INFO_FIELDS = ("episode_title", "episode_title_en", "air_date")
+
+
+def _episode_info_kwargs(search, info):
+    """Optional episode title (PL), English title and air date (YYYY-MM-DD) for providers that check the episode
+    by title. Passed ONLY to a search() that names the field explicitly: **kwargs alone is not enough, because
+    several providers forward **kwargs to a method that does not take these fields."""
+    info = {k: v for k, v in (info or {}).items() if k in EPISODE_INFO_FIELDS and v}
+    if not info:
+        return {}
+    import inspect
+    try:
+        params = inspect.signature(search).parameters
+    except (TypeError, ValueError):
+        return {}
+    return {k: v for k, v in info.items()
+            if k in params and params[k].kind in (params[k].POSITIONAL_OR_KEYWORD, params[k].KEYWORD_ONLY)}
+
+
 def _timed_search(search, args, kwargs=None):
     """Run one provider's search; returns (items, elapsed_seconds). Runs inside the worker thread."""
     t0 = time.time()
@@ -671,18 +715,25 @@ def _timed_search(search, args, kwargs=None):
 
 
 def find_streams(tmdb_id, imdb_id, title, original_title, year, media_type, external_providers_dir,
-                 config_path=None, season=None, episode=None, only=None):
+                 config_path=None, season=None, episode=None, only=None, original_language=None,
+                 episode_title=None, episode_title_en=None, air_date=None):
     """Run all providers (built-in + external dir) in parallel; always returns JSON.
 
-    media_type: "movie" or "tv". For "tv", optional season/episode (ints) are passed to providers whose
+    media_type: "movie" or "tv". original_language (TMDb, optional) goes only to providers whose search() has that
+    parameter. For "tv", optional season/episode (ints) are passed to providers whose
     search() accepts them; every returned source carries `episode_aware` (False = the provider ignored
-    season/episode, so its sources are not guaranteed to be for that episode)."""
+    season/episode, so its sources are not guaranteed to be for that episode).
+    Optional episode_title / episode_title_en / air_date go only to providers that name them (see _episode_info_kwargs)."""
     from concurrent.futures import ThreadPoolExecutor, wait
     result = {"ok": False, "streams": [], "errors": [], "providers": [], "skipped": []}
     t_start = time.time()
     try:
-        _log("find_streams: tmdb_id=%r imdb_id=%r title=%r original_title=%r year=%r media_type=%r season=%r episode=%r"
-             % (tmdb_id, imdb_id, title, original_title, year, media_type, season, episode))
+        _log("find_streams: tmdb_id=%r imdb_id=%r title=%r original_title=%r year=%r media_type=%r season=%r episode=%r original_language=%r"
+             % (tmdb_id, imdb_id, title, original_title, year, media_type, season, episode, original_language))
+        ep_info = {"episode_title": episode_title, "episode_title_en": episode_title_en, "air_date": air_date}
+        if any(ep_info.values()):
+            _log("find_streams: episode_title=%r episode_title_en=%r air_date=%r"
+                 % (episode_title, episode_title_en, air_date))
         _log("find_streams: external_providers_dir=%r config_path=%r" % (external_providers_dir, config_path))
         errors = result["errors"]
         skipped = result["skipped"]
@@ -719,7 +770,13 @@ def find_streams(tmdb_id, imdb_id, title, original_title, year, media_type, exte
                 _log("find_streams: %s has no search(): %s" % (name, e))
                 continue
             kwargs = _episode_kwargs(search, season, episode)
+            if kwargs:
+                extra = _episode_info_kwargs(search, ep_info)
+                if extra:
+                    kwargs.update(extra)
+                    _log("find_streams: %s RECEIVES episode info (%s)" % (name, sorted(extra)))
             aware[name] = bool(kwargs) or (season is None and episode is None)
+            kwargs.update(_language_kwargs(search, original_language))
             if season is not None or episode is not None:
                 _log("find_streams: %s %s season/episode (%s)" % (name, "RECEIVES" if kwargs else "ignores", sorted(kwargs)))
             futures[executor.submit(_timed_search, search, args, kwargs)] = name

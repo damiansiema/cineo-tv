@@ -50,6 +50,12 @@ import kotlinx.coroutines.launch
 /** "Moje pliki TorBox": what is on the user's own TorBox account, playable in the Cineo player. */
 @Composable
 fun TorBoxScreen(onBack: () -> Unit, onPlay: (StreamSource) -> Unit) {
+    // part of Settings: keeps the orange focus look
+    androidx.compose.runtime.CompositionLocalProvider(com.tvplayer.poc.ui.LocalAccentFocus provides true) { TorBoxScreenContent(onBack, onPlay) }
+}
+
+@Composable
+private fun TorBoxScreenContent(onBack: () -> Unit, onPlay: (StreamSource) -> Unit) {
     BackHandler(onBack = onBack)
     val mobile = LocalMobile.current
     val scope = rememberCoroutineScope()

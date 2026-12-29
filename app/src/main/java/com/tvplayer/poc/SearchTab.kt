@@ -42,7 +42,7 @@ class SearchState {
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     val gridState = LazyGridState()
-    val focus = FocusMemory()
+    val focus = FocusMemory().also { it.track("grid", gridState) }
     var lastSearched: Pair<String, Int>? = null
 }
 
@@ -74,9 +74,14 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
 
     SearchRunner(state)
 
-    Column(Modifier.fillMaxSize().padding(start = ContentStart, end = 40.dp, top = 28.dp)) {
-        Text("Wyszukiwanie", style = Typo.Title)
-        Spacer(Modifier.height(14.dp))
+    Column(Modifier.fillMaxSize().padding(start = ContentStart, end = 40.dp, top = maxOf(28.dp, ContentTop))) {
+        val top = navTop
+        val T = TopNavDimens
+        // top island: it already shows "Wyszukiwanie" (TopNavDimens.searchShowTitle), tighter gaps
+        if (!top || T.searchShowTitle) {
+            Text("Wyszukiwanie", style = Typo.Title)
+            Spacer(Modifier.height(if (top) T.searchFieldGap else 14.dp))
+        }
         AppTextField(
             value = state.query,
             onValueChange = { state.query = it },
@@ -88,18 +93,19 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
                 runCatching { filterRequesters[state.filter].requestFocus() }
             },
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (top) T.searchFieldGap else 12.dp))
         // filters, and to their right suggestions while typing (same row: the results never jump down)
         val suggestions = RecentSearches.suggestions(Prefs.recentSearches, state.results.orEmpty().map { it.title }, state.query)
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = if (top) T.searchFiltersPadV else 6.dp),
         ) {
             FILTERS.forEachIndexed { i, label ->
                 CategoryChip(
                     label, selected = state.filter == i, onClick = { state.filter = i },
                     modifier = Modifier.rememberFocus(shell, state.focus, "filter:$i", requester = filterRequesters[i]),
+                    compact = true,
                 )
             }
             if (suggestions.isNotEmpty()) {
@@ -114,12 +120,13 @@ fun SearchTab(shell: ShellState, state: SearchState, onItem: (Movie) -> Unit) {
                             text, selected = false,
                             onClick = { state.query = text; Prefs.addSearch(text) },
                             modifier = Modifier.rememberFocus(shell, state.focus, "sug:${text.lowercase()}"),
+                            compact = true,
                         )
                     }
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(if (top) T.searchResultsGap else 10.dp))
 
         val results = state.results
         when {
@@ -152,12 +159,14 @@ internal fun RecentSearchesRow(shell: ShellState, state: SearchState) {
                     CategoryChip(
                         text, selected = false, onClick = { state.query = text },
                         modifier = Modifier.rememberFocus(shell, state.focus, "recent:$text"),
+                        compact = true,
                     )
                 }
                 item(key = "recent-clear") {
                     CategoryChip(
                         "✕  Wyczyść", selected = false, onClick = { Prefs.clearSearches() },
                         modifier = Modifier.rememberFocus(shell, state.focus, "recent-clear"),
+                        compact = true,
                     )
                 }
             }

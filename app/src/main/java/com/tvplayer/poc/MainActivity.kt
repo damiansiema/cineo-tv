@@ -48,7 +48,7 @@ sealed interface Screen {
     data object TorBoxFiles : Screen
     /** [memory]: what was started from this screen, so that coming back lands on the right season / episode. */
     data class Details(val movie: Movie, val memory: DetailsMemory = DetailsMemory()) : Screen
-    data class Person(val person: CastMember) : Screen
+    data class Person(val person: CastMember, val memory: PersonMemory = PersonMemory()) : Screen
     /** [holder] keeps results/scroll/focus alive while the user is in the player or in Providers. */
     /** [autoPick]: start the source that played last time for this title, when its provider offers it again. */
     data class Sources(
@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(Unit) { StartupGate.homeReady.await(); delay(5000); ProviderUpdates.checkIfDue(ProviderPaths(filesDir)); ProviderUpdates.checkNotesIfDue() } // "!" on Settings → Dostawcy
                     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
                     /** Leaving the shell: when we come back, put focus on the element that was focused. */
-                    fun push(screen: Screen) { shell.restoreFocus = true; stack.add(screen) }
+                    fun push(screen: Screen) { shell.savePositions(); shell.restoreFocus = true; stack.add(screen) }
 
                     // keep the launcher's "Play Next" row in step with "Kontynuuj oglądanie"
                     LaunchedEffect(Unit) {
@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
                                     memory = screen.memory,
                                     onBack = ::pop,
                                     onItem = { stack.add(Screen.Details(it)) },
-                                    onPerson = { stack.add(Screen.Person(it)) },
+                                    onPerson = { screen.memory.person = it.id; stack.add(Screen.Person(it)) },
                                 )
                             } else Box(Modifier.fillMaxSize()) {
                                 // TV, or a tablet held sideways: the wide TV page (on a tablet with a back arrow)
@@ -181,11 +181,11 @@ class MainActivity : ComponentActivity() {
                                     memory = screen.memory,
                                     onBack = ::pop,
                                     onItem = { stack.add(Screen.Details(it)) },
-                                    onPerson = { stack.add(Screen.Person(it)) },
+                                    onPerson = { screen.memory.person = it.id; stack.add(Screen.Person(it)) },
                                 )
                                 if (mobile) BackArrowButton(::pop, Modifier.padding(16.dp))
                             }
-                            is Screen.Person -> PersonScreen(screen.person, onItem = { stack.add(Screen.Details(it)) }, onBack = ::pop)
+                            is Screen.Person -> PersonScreen(screen.person, onItem = { stack.add(Screen.Details(it)) }, onBack = ::pop, memory = screen.memory)
                             is Screen.Sources -> {
                                 // has its own upright phone layout (no turning, back arrow on top)
                                 SourcesScreen(

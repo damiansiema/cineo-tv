@@ -20,6 +20,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,10 +53,11 @@ fun PosterCard(
 ) {
     var focused by remember { mutableStateOf(false) }
     PrefetchLogo(item, focused)
-    Column(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()) {
+    val inView = rememberWholeTileInView()
+    Column((if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).then(inView.modifier)) {
         TvCard(
             onClick,
-            modifier.onFocusChanged { focused = it.hasFocus || it.isFocused }.fillMaxWidth().aspectRatio(2f / 3f),
+            modifier.onFocusChanged { focused = it.hasFocus || it.isFocused; if (it.isFocused) inView.request() }.fillMaxWidth().aspectRatio(2f / 3f),
             radius = 14.dp, onLongClick = onLongClick,
         ) {
             Box(Modifier.fillMaxSize()) {
@@ -100,8 +104,9 @@ fun ContinueCard(
     width: Dp = 280.dp,
     onLongClick: (() -> Unit)? = null,
 ) {
-    Column(Modifier.width(width)) {
-        TvCard(onClick, modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 14.dp, onLongClick = onLongClick) {
+    val inView = rememberWholeTileInView()
+    Column(Modifier.width(width).then(inView.modifier)) {
+        TvCard(onClick, modifier.onFocusChanged { if (it.isFocused) inView.request() }.fillMaxWidth().aspectRatio(16f / 9f), radius = 14.dp, onLongClick = onLongClick) {
             Box(Modifier.fillMaxSize()) {
                 val image = entry.backdropPath?.let { "https://image.tmdb.org/t/p/w500$it" }
                     ?: entry.posterPath?.let { "https://image.tmdb.org/t/p/w342$it" }
@@ -146,4 +151,35 @@ fun ContinueCard(
             style = Typo.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp),
         )
     }
+}
+
+/** Room kept below a focused tile's caption: the TV's bottom safe area (27 dp) and a little more. */
+private val TileBottomMargin = 36.dp
+
+/**
+ * The focus scroll brings into view only the focused card (the picture), so a tile in the lowest visible row ended with its
+ * title and "rok · typ" cut off. This asks the scrolling parents for the whole tile (picture + captions) and a margin below.
+ * Snapping lists ([com.tvplayer.poc.ui.RowsBringIntoView]) align the top, which is the same for the picture and the tile.
+ */
+@androidx.compose.runtime.Stable
+internal class WholeTileInView(private val scope: kotlinx.coroutines.CoroutineScope, private val marginPx: Float) {
+    private val requester = androidx.compose.foundation.relocation.BringIntoViewRequester()
+    private var size = androidx.compose.ui.unit.IntSize.Zero
+    val modifier: Modifier = Modifier
+        .onSizeChanged { size = it }
+        .bringIntoViewRequester(requester)
+
+    fun request() {
+        if (size.height == 0) return
+        scope.launch {
+            requester.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, size.width.toFloat(), size.height + marginPx))
+        }
+    }
+}
+
+@Composable
+internal fun rememberWholeTileInView(): WholeTileInView {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val margin = with(androidx.compose.ui.platform.LocalDensity.current) { TileBottomMargin.toPx() }
+    return remember(scope, margin) { WholeTileInView(scope, margin) }
 }

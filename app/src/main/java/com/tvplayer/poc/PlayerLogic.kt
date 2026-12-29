@@ -109,9 +109,10 @@ internal fun <B : androidx.media3.common.TrackSelectionParameters.Builder> B.lan
     autoSubtitles: Boolean,
     subLang: SubLang,
     audio: AudioPref,
+    multiAudio: Boolean = false,
 ): B {
     setPreferredTextLanguages(*preferredTextLanguages(language, autoSubtitles, subLang))
-    if (preferPolishAudio(language, audio)) setPreferredAudioLanguages(*POLISH_LANGUAGES) else setPreferredAudioLanguages()
+    if (preferPolishAudio(language, audio, multiAudio)) setPreferredAudioLanguages(*POLISH_LANGUAGES) else setPreferredAudioLanguages()
     return this
 }
 
@@ -124,4 +125,45 @@ internal fun androidx.media3.ui.PlayerView.applySubtitleStyle(size: SubSize, bac
     val bg = android.graphics.Color.argb((background.alpha * 255).toInt(), 0, 0, 0)
     val edge = if (background == SubBackground.NONE) androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE else androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_NONE
     view.setStyle(androidx.media3.ui.CaptionStyleCompat(android.graphics.Color.WHITE, bg, android.graphics.Color.TRANSPARENT, edge, android.graphics.Color.BLACK, null))
+}
+
+/**
+ * The MIME type to give Media3 for a stream, or null to let it guess. Media3 guesses from the extension of the URL's
+ * PATH only, so an HLS playlist like `/vod-stream?id=1&format=.m3u8` would be read as a progressive file ("format not
+ * supported"). Order: the provider's declared [declared] type, then the path's extension, then the query.
+ */
+object StreamMime {
+    const val HLS = "application/x-mpegURL"   // = androidx.media3.common.MimeTypes.APPLICATION_M3U8
+    const val DASH = "application/dash+xml"   // = MimeTypes.APPLICATION_MPD
+
+    private val progressiveExt = setOf("mp4", "m4v", "mkv", "webm", "ts", "mov", "avi", "mp3", "aac")
+    private val hlsMark = Regex("""\.m3u8($|[?&#/;])""")
+    private val dashMark = Regex("""\.mpd($|[?&#/;])""")
+
+    fun forDeclared(declared: String): String? = when (declared.trim().lowercase()) {
+        "hls", "m3u8", "application/x-mpegurl", "application/vnd.apple.mpegurl", "audio/mpegurl" -> HLS
+        "dash", "mpd", "application/dash+xml" -> DASH
+        else -> null
+    }
+
+    fun of(url: String, declared: String = ""): String? {
+        forDeclared(declared)?.let { return it }
+        // an explicit "progressive" / video MIME from the provider: no override, Media3 handles plain files itself
+        if (declared.isNotBlank() && (declared.equals("progressive", true) || declared.startsWith("video/", true))) return null
+        val u = url.trim()
+        val noFragment = u.substringBefore('#')
+        val path = noFragment.substringBefore('?').lowercase()
+        val query = noFragment.substringAfter('?', "").lowercase()
+        val ext = path.substringAfterLast('/').substringAfterLast('.', "")
+        when {
+            ext == "m3u8" -> return HLS
+            ext == "mpd" -> return DASH
+            ext in progressiveExt -> return null
+        }
+        return when {
+            hlsMark.containsMatchIn(query) -> HLS
+            dashMark.containsMatchIn(query) -> DASH
+            else -> null
+        }
+    }
 }

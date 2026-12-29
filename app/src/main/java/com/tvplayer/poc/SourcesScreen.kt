@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -36,6 +37,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.sp
+import org.json.JSONObject
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -80,6 +83,8 @@ class SourcesHolder {
     var loadedToken: Int = -1
     /** The movie as searched (with imdb id) and how many automatic repeats for partial results were made since the last search. */
     var searched: Movie? = null
+    /** Episode title / air date sent to providers with the search (null = movie or unknown). */
+    var episodeInfo: EpisodeInfo? = null
     var partialRetries = 0
     /** The remembered source was tried once already (going back from the player shows the list, no second try). */
     var autoTried = false
@@ -130,7 +135,7 @@ fun SourcesScreen(
         try {
             // Make sure we have imdb_id/original_title even if the user clicked "Odtwórz" before DetailsScreen finished.
             var m = movie
-            if (m.imdbId.isBlank()) {
+            if (m.imdbId.isBlank() || m.originalLanguage.isBlank()) {
                 Log.d(PythonBridge.TAG, "SourcesScreen: imdb_id missing for tmdb_id=${m.id}, fetching TMDb details")
                 m = try {
                     Tmdb.details(m).also { Log.d(PythonBridge.TAG, "SourcesScreen: details -> imdb_id='${it.imdbId}' original_title='${it.originalTitle}'") }
@@ -142,11 +147,16 @@ fun SourcesScreen(
             // the user's own TorBox files (when a key is set) next to the providers' sources, at the top
             val found = m
             holder.searched = m
+            // episode title (PL + EN) and air date for providers: one cached TMDb request, at most 3 s, null on failure
+            val info = if (m.isTv && season != null && episode != null) {
+                withTimeoutOrNull(3_000) { Tmdb.episodeInfo(m.id, season, episode) }?.takeIf { !it.isEmpty }
+            } else null
+            holder.episodeInfo = info
             val (res, own) = kotlinx.coroutines.coroutineScope {
                 // TorBox files can be hidden in Settings ("Pokazuj pliki TorBox jako źródła")
                 val showTorBox = AppSettings.showTorBoxSources
                 val tb = async { if (showTorBox) runCatching { TorBox.sourcesFor(found, season, episode) } else Result.success(emptyList()) }
-                PythonBridge.findStreams(found, paths, season, episode) to tb.await()
+                PythonBridge.findStreams(found, paths, season, episode, info = info) to tb.await()
             }
             val merged = withoutTorBox(StreamsResult(
                 own.getOrDefault(emptyList()) + res.streams,
@@ -173,7 +183,7 @@ fun SourcesScreen(
             val ids = nextRetry(before.streams, holder.partialRetries) ?: return@LaunchedEffect
             delay(PARTIAL_RETRY_DELAY_MS)
             holder.partialRetries++
-            val fresh = try { PythonBridge.findStreams(m, paths, season, episode, only = ids) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { continue }
+            val fresh = try { PythonBridge.findStreams(m, paths, season, episode, only = ids, info = holder.episodeInfo) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { continue }
             val cur = holder.result
             if (cur == null || holder.searchToken != token) return@LaunchedEffect
             val merged = mergeProviderResults(cur.streams, fresh.streams, ids)
@@ -442,6 +452,8 @@ private fun SourceList(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(vertical = 8.dp, horizontal = 6.dp),
     ) {
+        // the language column makes room for "MULTi" only when some source on the list has it (titles stay aligned)
+        val audioWidth = if (streams.any { it.multiAudio }) 168.dp else 104.dp
         itemsIndexed(streams, key = { i, s -> "$i:${s.url}" }, contentType = { _, _ -> "source" }) { i, src ->
             val fr = remember { FocusRequester() }
             LaunchedEffect(Unit) {
@@ -454,6 +466,7 @@ private fun SourceList(
             }
             SourceRow(
                 src,
+                audioWidth = audioWidth,
                 seriesNote = seriesNote,
                 headline = headline,
                 subtitleOverride = subtitles[i],
@@ -468,6 +481,9 @@ private fun SourceList(
         if (footer != null) item(key = "footer", contentType = "footer") { footer() }
     }
 }
+
+/** Neutral (grey) tag of a file with several audio tracks; the Settings choice "Język dźwięku w plikach MULTi" applies to it. */
+private const val MULTI_TAG = "MULTi"
 
 /** Container/stream type for the viewer ("HLS", "MP4"...). Null when unknown or not resolved yet - nothing technical is shown then. */
 private fun streamType(src: StreamSource): String? {
@@ -486,6 +502,7 @@ private fun streamType(src: StreamSource): String? {
 @Composable
 private fun SourceRow(
     src: StreamSource,
+    audioWidth: androidx.compose.ui.unit.Dp,
     seriesNote: Boolean,
     headline: String,    // movie title (+ "S{se}E{ep}" for series) - same for all cards
     subtitleOverride: String,
@@ -518,13 +535,16 @@ private fun SourceRow(
             Column(Modifier.weight(1f)) {
                 Text(headline, style = Typo.Label.copy(fontWeight = FontWeight.Bold, color = Ink.TextPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 SubtitleWithSize(subtitleOverride, src.size)
+                DebugFileName(src)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (quality.isNotBlank()) GlassTag(quality, accent = if (qualityRank(quality) <= 1) Ink.AccentSoft else null)
                     val audio = audioLabel(src)
                     if (audio.isNotBlank()) GlassTag(audio, accent = if (isAiLector(src)) Ink.Warning else if (audioRank(src) == 0) Ink.Success else null)
+                    if (src.multiAudio) GlassTag(MULTI_TAG)
                     subsLabel?.let { GlassTag(it, accent = if ("PL" in subs) Ink.Accent else null) }
                     streamType(src)?.let { GlassTag(it) }
+                    if (src.unencrypted) GlassTag("bez szyfrowania")
                     if (seriesNote && !src.episodeAware) GlassTag("bez odcinka")
                 }
             }
@@ -533,14 +553,16 @@ private fun SourceRow(
         Box(Modifier.width(62.dp), contentAlignment = Alignment.CenterStart) {
             if (quality.isNotBlank()) GlassTag(quality, accent = if (qualityRank(quality) <= 1) Ink.AccentSoft else null)
         }
-        Box(Modifier.width(104.dp), contentAlignment = Alignment.CenterStart) {
+        Row(Modifier.width(audioWidth), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val audio = audioLabel(src)
             if (audio.isNotBlank()) GlassTag(audio, accent = if (isAiLector(src)) Ink.Warning else if (audioRank(src) == 0) Ink.Success else null)
+            if (src.multiAudio) GlassTag(MULTI_TAG)
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(headline, style = Typo.Label.copy(fontWeight = FontWeight.Bold, color = Ink.TextPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             SubtitleWithSize(subtitleOverride, src.size)
+            DebugFileName(src)
         }
         Spacer(Modifier.width(12.dp))
         if (seriesNote && !src.episodeAware) {
@@ -553,11 +575,38 @@ private fun SourceRow(
             Spacer(Modifier.width(8.dp))
         }
         streamType(src)?.let { GlassTag(it) }
+        if (src.unencrypted) {
+            Spacer(Modifier.width(8.dp))
+            GlassTag("bez szyfrowania")
+        }
         }
     }
 }
 
 /** "tb7 · POBIERAJ" and, after it, " · 9,74 GB" in grey. */
+/**
+ * The source's full file / torrent name, for checking language labels: the provider's `file_name` / `filename` /
+ * `name` (in resolve_data or the source), and for the user's own TorBox files the file name itself. "" = none.
+ */
+internal fun sourceFileName(src: StreamSource): String {
+    fun pick(o: JSONObject?): String =
+        listOf("file_name", "filename", "name").firstNotNullOfOrNull { k -> o?.optString(k)?.trim()?.takeIf { it.isNotEmpty() } }.orEmpty()
+    val rd = runCatching { JSONObject(src.resolveData) }.getOrNull()
+    val raw = runCatching { JSONObject(src.rawJson) }.getOrNull()
+    pick(rd).ifEmpty { pick(raw) }.let { if (it.isNotEmpty()) return it }
+    // own TorBox files ("Moje pliki"): the title is the file name
+    return if (src.providerId == TorBox.PROVIDER_ID && rd?.has("file") == true) src.title else ""
+}
+
+/** DEBUG builds only: the full file name under the row's caption (grey, smaller, up to 2 lines). Release: nothing. */
+@Composable
+private fun DebugFileName(src: StreamSource) {
+    if (!BuildConfig.DEBUG) return
+    val name = remember(src) { sourceFileName(src) }
+    if (name.isEmpty()) return
+    Text(name, style = Typo.Caption.copy(fontSize = 11.sp, color = Ink.TextTertiary), maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
 @Composable
 private fun SubtitleWithSize(subtitle: String, size: String) {
     val (main, extra) = rowSubtitleParts(subtitle, size)

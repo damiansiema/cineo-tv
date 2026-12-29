@@ -9,6 +9,8 @@ object LogMask {
     private const val MASK = "***"
 
     /** `Bearer <token>` (case-insensitive). */
+    /** Torrent info-hashes (magnet `xt=urn:btih:<hash>`, a bare 40-hex hash). */
+    private val BTIH = Regex("""(?i)(btih:)[0-9a-z]{32,40}|\b[0-9a-f]{40}\b""")
     private val BEARER = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/=\-]+""")
 
     /** `name=value` in query strings / form bodies, `"name": "value"` in JSON, and `Authorization: value`. */
@@ -28,7 +30,7 @@ object LogMask {
     fun mask(text: String?): String {
         if (text.isNullOrEmpty()) return text.orEmpty()
         val a = TB7_PATH.replace(text) { m -> m.groupValues[1] + if (m.groupValues[2].isEmpty()) "" else "/$MASK" }
-        val b = DOWNLOAD_TOKEN.replace(a) { m -> m.groupValues[1] + MASK }
+        val b = BTIH.replace(DOWNLOAD_TOKEN.replace(a) { m -> m.groupValues[1] + MASK }) { m -> m.groupValues[1] + MASK }
         return PARAM.replace(BEARER.replace(b, "Bearer $MASK")) { m -> m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + MASK }
     }
 

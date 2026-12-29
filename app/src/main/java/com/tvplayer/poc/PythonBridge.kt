@@ -10,14 +10,15 @@ object PythonBridge {
     const val TAG = "TVPlayer"
 
     /** runner.find_streams on Dispatchers.IO. */
-    suspend fun findStreams(movie: Movie, paths: ProviderPaths, season: Int? = null, episode: Int? = null, only: Set<String>? = null): StreamsResult = withContext(Dispatchers.IO) {
+    suspend fun findStreams(movie: Movie, paths: ProviderPaths, season: Int? = null, episode: Int? = null, only: Set<String>? = null, info: EpisodeInfo? = null): StreamsResult = withContext(Dispatchers.IO) {
         val imdb = movie.imdbId.ifBlank { null }
         val original = movie.originalTitle.ifBlank { movie.title }
         val year = movie.year.toIntOrNull()
         Log.d(
             TAG,
             "findStreams -> tmdb_id=${movie.id} imdb_id=$imdb title='${movie.title}' original_title='$original' " +
-                "year=$year media_type=${movie.mediaType} season=$season episode=$episode externalDir=${paths.externalDir.absolutePath} " +
+                "year=$year media_type=${movie.mediaType} original_language=${movie.originalLanguage} season=$season episode=$episode " +
+                "episode_title='${info?.titlePl.orEmpty()}' episode_title_en='${info?.titleEn.orEmpty()}' air_date='${info?.airDate.orEmpty()}' externalDir=${paths.externalDir.absolutePath} " +
                 "config=${paths.configFile.absolutePath} (config exists=${paths.configFile.exists()})",
         )
         if (paths.configFile.exists()) Log.d(TAG, "findStreams config content: ${paths.configFile.readText()}")
@@ -30,6 +31,8 @@ object PythonBridge {
             "find_streams",
             movie.id, imdb, movie.title, original, year, movie.mediaType,
             paths.externalDir.absolutePath, paths.configFile.absolutePath, season, episode, only?.joinToString(","),
+            movie.originalLanguage.ifBlank { null },
+            info?.titlePl?.ifEmpty { null }, info?.titleEn?.ifEmpty { null }, info?.airDate?.ifEmpty { null },
         ).toString()
         val raw = JSONObject(json)
         val result = parseStreamsResult(json)
@@ -84,7 +87,8 @@ object PythonBridge {
                 root.optString("traceback").takeIf { it.isNotBlank() }?.let { Log.w(TAG, "resolve traceback:\n${LogMask.mask(it)}") }
                 error(msg)
             }
-            val out = parseSource(root.getJSONObject("source"))
+            // a plugin's resolved source may leave out multi_audio: keep what the search said
+            val out = parseSource(root.getJSONObject("source")).let { if (src.multiAudio && !it.multiAudio) it.copy(multiAudio = true) else it }
             Log.d(
                 TAG,
                 "resolve <- OK provider=$providerId in ${System.currentTimeMillis() - t0}ms url=${LogMask.mask(out.url)} " +

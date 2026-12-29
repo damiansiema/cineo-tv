@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Plain http is allowed by the system so that streams served over http can play (IPTV, some hosts).
+  The app's own connections are kept on https IN CODE: Net.client (account, TorBox, updates, plugins, TMDb, images)
+  rejects http and https->http redirects; Net.stream (player) allows http only for sources that are http themselves.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

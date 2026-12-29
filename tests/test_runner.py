@@ -100,6 +100,55 @@ def test_episode_kwargs_only_for_aware_providers():
     assert runner._episode_kwargs(new, 1, 2) == {"season": 1, "episode": 2}
 
 
+def test_episode_info_kwargs_only_for_named_fields():
+    info = {"episode_title": "Proszony obiad", "episode_title_en": "Dinner Party", "air_date": "2008-04-10"}
+
+    def old(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None):
+        pass
+
+    def forwarding(*args, **kwargs):   # forwards **kwargs to a method that would reject unknown fields
+        pass
+
+    def title_only(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None,
+                   episode_title=None):
+        pass
+
+    def full(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None,
+             episode_title=None, episode_title_en=None, air_date=None):
+        pass
+
+    assert runner._episode_info_kwargs(old, info) == {}
+    assert runner._episode_info_kwargs(forwarding, info) == {}
+    assert runner._episode_info_kwargs(title_only, info) == {"episode_title": "Proszony obiad"}
+    assert runner._episode_info_kwargs(full, info) == info
+    assert runner._episode_info_kwargs(full, {"episode_title": None, "episode_title_en": "", "air_date": None}) == {}
+
+
+def test_find_streams_passes_episode_info_only_to_aware_providers(tmp_path):
+    pdir = tmp_path / "providers"
+    aware = ("def search(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None,\n"
+             "           episode_title=None, episode_title_en=None, air_date=None):\n"
+             "    return [{'title': '%s|%s|%s|%s|%s' % (season, episode, episode_title, episode_title_en, air_date),\n"
+             "             'url': 'https://e/a'}]\n")
+    old = ("def search(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None):\n"
+           "    return [{'title': 'old %s %s' % (season, episode), 'url': 'https://e/b'}]\n")
+    runner.install_provider_from_text("aware.py", aware, str(pdir))
+    runner.install_provider_from_text("old.py", old, str(pdir))
+
+    res = json.loads(runner.find_streams(2316, "tt0386676", "The Office", "The Office", 2005, "tv", str(pdir),
+                                         str(tmp_path / "providers_config.json"), 4, 9, None, None,
+                                         "Proszony obiad", "Dinner Party", "2008-04-10"))
+
+    assert res["ok"], res
+    titles = sorted(s["title"] for s in res["streams"])
+    assert titles == ["4|9|Proszony obiad|Dinner Party|2008-04-10", "old 4 9"]
+
+    # without episode info (old app): unchanged behaviour
+    res = json.loads(runner.find_streams(2316, None, "The Office", "The Office", 2005, "tv", str(pdir),
+                                         str(tmp_path / "providers_config.json"), 4, 9))
+    assert sorted(s["title"] for s in res["streams"]) == ["4|9|None|None|None", "old 4 9"]
+
+
 def test_helper_libraries_install_but_stay_hidden(tmp_path):
     pdir = tmp_path / "providers"
     cfg = str(tmp_path / "providers_config.json")
@@ -330,3 +379,60 @@ def test_resolve_stream_passes_exactly_the_chosen_source_to_the_plugin(tmp_path)
     assert first["source"]["url"] == "https://cdn/Rapidgator/l1"
     assert second["source"]["url"] == "https://cdn/Nitroflare/l2"
     assert second["source"]["needs_resolve"] is False
+
+
+def test_normalize_passes_only_listed_extra_fields():
+    base = {"title": "t", "url": "https://example.test/v", "provider": "p"}
+    out = runner._normalize(dict(base, multi_audio=True, stream_type=" HLS "), "p", "ext:p")
+    assert out["multi_audio"] is True
+    assert out["stream_type"] == "hls"
+    assert runner._normalize(dict(base, stream_type="dash"), "p")["stream_type"] == "dash"
+    assert runner._normalize(dict(base, stream_type="progressive"), "p")["stream_type"] == "progressive"
+    # wrong types / values are dropped, old providers keep the old shape
+    for bad in ({"multi_audio": "yes"}, {"multi_audio": 1}, {"stream_type": "rtmp"}, {"stream_type": ["hls"]},
+                {"stream_type": "x" * 500}):
+        o = runner._normalize(dict(base, **bad), "p")
+        assert "multi_audio" not in o and "stream_type" not in o
+    plain = runner._normalize(base, "p")
+    assert "multi_audio" not in plain and "stream_type" not in plain
+
+
+def test_normalize_reserved_fields_cannot_be_overridden():
+    base = {"title": "t", "url": "https://example.test/v", "provider": "p",
+            "provider_id": "ext:evil", "needs_resolve": "no", "secret_blob": {"a": 1}, "episode_aware": False}
+    out = runner._normalize(base, "p", "ext:p")
+    assert out["provider_id"] == "ext:p"
+    assert out["needs_resolve"] is True  # bool() of the given value, as before
+    assert "secret_blob" not in out and "episode_aware" not in out
+
+
+def test_original_language_only_for_providers_with_the_parameter(tmp_path):
+    def old(tmdb_id, imdb_id, title, original_title, year, media_type):
+        pass
+
+    def kw(tmdb_id, imdb_id, title, original_title, year, media_type, **kwargs):
+        pass
+
+    def new(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None, original_language=None):
+        pass
+
+    assert runner._language_kwargs(old, "pl") == {}
+    assert runner._language_kwargs(kw, "pl") == {}          # only a named parameter, no **kwargs guessing
+    assert runner._language_kwargs(new, "pl") == {"original_language": "pl"}
+    assert runner._language_kwargs(new, None) == {}
+
+    pdir = tmp_path / "providers"
+    cfg = str(tmp_path / "providers_config.json")
+    runner.install_provider_from_text("oldp.py", (
+        "def search(tmdb_id, imdb_id, title, original_title, year, media_type):\n"
+        "    return [{'title': 'old', 'url': 'https://e/old'}]\n"), str(pdir))
+    runner.install_provider_from_text("newp.py", (
+        "def search(tmdb_id, imdb_id, title, original_title, year, media_type, season=None, episode=None,"
+        " original_language=None):\n"
+        "    return [{'title': 'new', 'url': 'https://e/' + str(original_language)}]\n"), str(pdir))
+    res = json.loads(runner.find_streams(1, None, "T", "T", 2000, "movie", str(pdir), cfg, None, None, None, "pl"))
+    assert res["ok"] and res["errors"] == [], res
+    assert sorted(s["url"] for s in res["streams"]) == ["https://e/old", "https://e/pl"]
+    # without the language (older app call): the new provider gets its default
+    res = json.loads(runner.find_streams(1, None, "T", "T", 2000, "movie", str(pdir), cfg))
+    assert sorted(s["url"] for s in res["streams"]) == ["https://e/None", "https://e/old"]

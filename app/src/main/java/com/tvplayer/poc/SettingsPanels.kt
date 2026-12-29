@@ -54,7 +54,7 @@ internal fun CategoryPanel(cat: SettingsCategory, s: SettingsState) {
         SettingsCategory.ACCOUNT -> AccountPanel(s)
         SettingsCategory.PROVIDERS -> ProvidersPanel(s)
         SettingsCategory.TORBOX -> TorBoxPanel(s)
-        SettingsCategory.THEMES -> ThemesPanel(s)
+        SettingsCategory.APPEARANCE -> AppearancePanel(s)
         SettingsCategory.SUBTITLES -> SubtitlesPanel(s)
         SettingsCategory.PLAYER -> PlayerPanel(s)
         SettingsCategory.APP -> AppPanel(s)
@@ -253,16 +253,21 @@ private fun TorBoxPanel(s: SettingsState) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Motywy
+// Wygląd
 // ---------------------------------------------------------------------------------------------------------------
 
 @Composable
-private fun ThemesPanel(s: SettingsState) {
-    PanelBody(SettingsCategory.THEMES, "Jak wygląda Cineo na Twoim ekranie. Zmiana działa od razu.") {
+private fun AppearancePanel(s: SettingsState) {
+    PanelBody(SettingsCategory.APPEARANCE, if (s.compact) "Motyw kolorów" else "Motyw kolorów i układ nawigacji") {
         TileRow { m ->
             AppTheme.entries.forEachIndexed { i, t ->
                 ThemeCard(t, t == ThemeState.theme, { AppSettings.setTheme(t) }, if (i == 0) m.focusRequester(s.panelEntry) else m)
             }
+        }
+        // the top island exists only on TV (the phone has its own bottom bar)
+        if (!s.compact) {
+            SectionLabel("Nawigacja")
+            ChoiceRow("Położenie nawigacji", null, NavPosition.entries, AppSettings.navPosition, { it.label }, AppSettings::setNav)
         }
     }
 }
