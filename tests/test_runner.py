@@ -330,3 +330,28 @@ def test_resolve_stream_passes_exactly_the_chosen_source_to_the_plugin(tmp_path)
     assert first["source"]["url"] == "https://cdn/Rapidgator/l1"
     assert second["source"]["url"] == "https://cdn/Nitroflare/l2"
     assert second["source"]["needs_resolve"] is False
+
+
+def test_normalize_passes_only_listed_extra_fields():
+    base = {"title": "t", "url": "https://example.test/v", "provider": "p"}
+    out = runner._normalize(dict(base, multi_audio=True, stream_type=" HLS "), "p", "ext:p")
+    assert out["multi_audio"] is True
+    assert out["stream_type"] == "hls"
+    assert runner._normalize(dict(base, stream_type="dash"), "p")["stream_type"] == "dash"
+    assert runner._normalize(dict(base, stream_type="progressive"), "p")["stream_type"] == "progressive"
+    # wrong types / values are dropped, old providers keep the old shape
+    for bad in ({"multi_audio": "yes"}, {"multi_audio": 1}, {"stream_type": "rtmp"}, {"stream_type": ["hls"]},
+                {"stream_type": "x" * 500}):
+        o = runner._normalize(dict(base, **bad), "p")
+        assert "multi_audio" not in o and "stream_type" not in o
+    plain = runner._normalize(base, "p")
+    assert "multi_audio" not in plain and "stream_type" not in plain
+
+
+def test_normalize_reserved_fields_cannot_be_overridden():
+    base = {"title": "t", "url": "https://example.test/v", "provider": "p",
+            "provider_id": "ext:evil", "needs_resolve": "no", "secret_blob": {"a": 1}, "episode_aware": False}
+    out = runner._normalize(base, "p", "ext:p")
+    assert out["provider_id"] == "ext:p"
+    assert out["needs_resolve"] is True  # bool() of the given value, as before
+    assert "secret_blob" not in out and "episode_aware" not in out

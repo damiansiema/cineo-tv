@@ -580,6 +580,10 @@ def _normalize_subtitles(raw):
     return out
 
 
+# allowed values of the optional `stream_type` of a source (anything else is dropped)
+_STREAM_TYPES = ("hls", "dash", "progressive")
+
+
 def _normalize(item, provider_name, provider_id=None):
     url = item.get("url")
     if not url:
@@ -603,6 +607,14 @@ def _normalize(item, provider_name, provider_id=None):
     }
     if isinstance(item.get("owned"), bool):
         out["owned"] = item["owned"]
+    # optional extra fields, only these and only of a simple type; the reserved fields above are never taken from
+    # the provider as is (an unknown key is dropped): multi_audio = several audio tracks (MULTi / Dual Audio),
+    # stream_type = how the player should open the URL
+    if isinstance(item.get("multi_audio"), bool):
+        out["multi_audio"] = item["multi_audio"]
+    st = item.get("stream_type")
+    if isinstance(st, str) and st.strip().lower() in _STREAM_TYPES:
+        out["stream_type"] = st.strip().lower()
     return out
 
 
