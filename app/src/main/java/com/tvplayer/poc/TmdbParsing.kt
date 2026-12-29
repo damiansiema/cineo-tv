@@ -202,6 +202,21 @@ internal object TmdbParse {
     private val CREW_DEPARTMENTS = setOf("Directing", "Writing", "Creator")
 
     /**
+     * TMDb's Polish biographies sometimes have the person's name with every word doubled
+     * ("Macaulay Macaulay Culkin Culkin (ur. ...") or the whole name twice ("Jan Kowalski Jan Kowalski"):
+     * a data error on TMDb's side. Only the exact name is fixed; other repeated words stay.
+     */
+    internal fun dedupeName(bio: String, name: String): String {
+        val words = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty() || bio.isEmpty()) return bio
+        val q = words.map { Regex.escape(it) }
+        val perWord = q.joinToString("\\s+") { "$it\\s+$it" }
+        val whole = q.joinToString("\\s+")
+        val rx = Regex("(?<![\\p{L}\\p{N}])(?:$perWord|$whole\\s+$whole)(?![\\p{L}\\p{N}])")
+        return rx.replace(bio, Regex.escapeReplacement(words.joinToString(" ")))
+    }
+
+    /**
      * `person/{id}?language=pl-PL&append_to_response=combined_credits,translations`: the Polish biography, else the
      * English one from the translations, else none.
      */
@@ -215,6 +230,7 @@ internal object TmdbParse {
                 .mapNotNull { it.optJSONObject("data")?.optString("biography").clean()?.trim()?.takeIf { b -> b.isNotEmpty() } }
             bio = english.firstOrNull().orEmpty()
         }
+        bio = dedupeName(bio, o.optString("name"))
         return PersonDetails(
             id = o.optInt("id"),
             name = o.optString("name"),
