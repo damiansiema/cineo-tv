@@ -8,12 +8,19 @@ package com.tvplayer.poc
  *
  * (1) is there a Polish signal, (2) which Polish: Lektor AI -> Dubbing -> Lektor -> Napisy -> "PL", (3) without a Polish
  * signal: RUS for clearly Russian marks, else ENG. Never PL without a signal. A 🇵🇱 flag from a Torrentio description
- * counts as Polish audio ONLY with "Multi/Dual Audio" (in the name or the description): a flag list alone is usually
- * the file's subtitles. Polish audio of an unknown kind is "PL Audio" (older plugins: "PL", treated the same).
+ * counts as Polish audio ONLY with MULTi / "Multi Audio" (in the name or the description), or with DUAL / "Dual Audio"
+ * and a short flag list (≤ 3): a flag list alone is usually the file's subtitles. A separate word "AI" = Lektor AI,
+ * but only with a Polish signal. Polish audio of an unknown kind is "PL Audio" (older plugins: "PL", treated the same).
  */
 object SourceLanguage {
     const val PL_FLAG = "\uD83C\uDDF5\uD83C\uDDF1"
     const val PL_AUDIO = "PL Audio"
+    private const val DUAL_FLAGS_MAX = 3
+    private val AI_WORD = rx("\\bai\\b")
+    private val MULTI_LINE = rx("\\bmulti ?(audio|lang\\w*)\\b")
+    private val DUAL_LINE = rx("\\bdual ?(audio|lang\\w*)\\b")
+    private val MULTI_ONLY = rx("\\bmulti\\b(?! ?(sub|subs|subbed|napisy)\\b)")
+    private val DUAL_ONLY = rx("\\bdual\\b(?! ?(sub|subs|subbed|napisy)\\b)")
     private val FLAG = Regex("[\\x{1F1E6}-\\x{1F1FF}]{2}")
     private val STATS = Regex("[\\x{1F464}\\x{1F4BE}\\x{2699}]")
     private const val FOLDER = "\uD83D\uDCC1"
@@ -74,18 +81,21 @@ object SourceLanguage {
         if (CYRILLIC.containsMatchIn(raw) || P_LEKTOR.containsMatchIn(t)) return "RUS"
         val ru = RU.containsMatchIn(t)
         val ai = AI.containsMatchIn(t)
+        val aiWord = AI_WORD.containsMatchIn(t.substringAfter(' ', ""))  // word "AI" (not the title): only with a Polish signal
         val dubPl = DUB_PL.containsMatchIn(t)
         val lektor = LEKTOR.containsMatchIn(t)
         val subs = SUBS.containsMatchIn(t)
         val audio = AUDIO.containsMatchIn(SUB_PL.replace(t, " "))   // "PL" from subtitles is not Polish audio
         val barePl = BARE_PL.containsMatchIn(t)
-        val multi = MULTI_AUDIO_LINE.containsMatchIn(norm(flags)) || MULTI_TOKEN.containsMatchIn(t)
-        val flagPl = PL_FLAG in flags && multi
+        val fl = norm(flags)
+        val multi = MULTI_LINE.containsMatchIn(fl) || MULTI_ONLY.containsMatchIn(t)
+        val dual = DUAL_LINE.containsMatchIn(fl) || DUAL_ONLY.containsMatchIn(t)
+        val flagPl = PL_FLAG in flags && (multi || (dual && FLAG.findAll(flags).count() <= DUAL_FLAGS_MAX))
         val strong = ai || dubPl || lektor || subs || audio || flagPl
         if (!strong && !barePl) return if (ru) "RUS" else "ENG"
         if (ru && !strong) return "RUS"
         return when {
-            ai -> "Lektor AI"
+            ai || aiWord -> "Lektor AI"
             // bare "dub": not as the first word (title, "Dub.2019") and not after another language ("ENG DUB")
             dubPl || DUB.containsMatchIn(t.substringAfter(' ', "")) -> "PL Dubbing"
             lektor -> "PL Lektor"

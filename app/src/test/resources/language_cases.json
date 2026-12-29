@@ -340,9 +340,9 @@
   {
    "name": "Film.2023.1080p.WEB-DL.mkv",
    "description": "Film 2023 1080p WEB-DL\n👤 25 💾 2.4 GB ⚙️ Tracker\nDual Audio / 🇬🇧 / 🇮🇹 / 🇷🇺 / 🇵🇱",
-   "language": "PL Audio",
+   "language": "ENG",
    "multi_audio": true,
-   "note": "Dual Audio + PL przy długiej liście"
+   "note": "Dual Audio + PL przy długiej liście = ENG (DUAL: tylko ≤ 3 flagi)"
   },
   {
    "name": "Film.2023.PLSUB.1080p.mkv",
@@ -560,6 +560,55 @@
    "language": "PL Napisy",
    "multi_audio": false,
    "note": "ENG Sub PL = napisy PL"
+  },
+  {
+   "name": "Homem-Aranha Um Novo Dia.2026.1080p.FULL.HD.WEB-DL.DUAL.5.1.mkv",
+   "description": "Homem-Aranha Um Novo Dia.2026.1080p.FULL.HD.WEB-DL.DUAL.5.1\n👤 25 💾 2.4 GB ⚙️ Tracker\nDual Audio / 🇬🇧 / 🇯🇵 / 🇮🇹 / 🇵🇹 / 🇪🇸 / 🇨🇳 / 🇫🇷 / 🇩🇪 / 🇳🇱 / 🇵🇱 / 🇨🇿 / 🇭🇺 / 🇧🇬 / 🇷🇸   / 🇭🇷 / 🇩🇰 / 🇸🇪 / 🇳🇴 / 🇹🇷 / 🇮🇩 / 🇹🇭",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "DUAL z długą listą flag (🇵🇱 z napisów) = ENG"
+  },
+  {
+   "name": "Spider.Man.Brand.New.Day.2026.MULTi.Ai.1080p.AMZN.WEB-DL.H.264-XuploaD.mkv",
+   "description": "Spider.Man.Brand.New.Day.2026.MULTi.Ai.1080p.AMZN.WEB-DL.H.264-XuploaD\n👤 25 💾 2.4 GB ⚙️ Tracker\nMulti Audio / 🇬🇧 / 🇵🇱",
+   "language": "Lektor AI",
+   "multi_audio": true,
+   "note": "MULTi.Ai XuploaD: słowo AI przy polskim sygnale"
+  },
+  {
+   "name": "Film.2023.DUAL.1080p.mkv",
+   "description": "Film.2023.DUAL.1080p\n👤 3\nDual Audio / 🇬🇧 / 🇵🇱",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "DUAL z krótką listą flag z 🇵🇱"
+  },
+  {
+   "name": "Film.2023.AI.1080p.WEB-DL.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "samo AI bez polskiego sygnału = ENG"
+  },
+  {
+   "name": "AI.2023.PL.1080p.mkv",
+   "description": "",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "AI jako tytuł to nie Lektor AI"
+  },
+  {
+   "name": "Film.2023.PL.Ai.1080p.mkv",
+   "description": "",
+   "language": "Lektor AI",
+   "multi_audio": false,
+   "note": "PL + Ai = Lektor AI"
+  },
+  {
+   "name": "Film.2023.Detail.PL.1080p.mkv",
+   "description": "",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "ai wewnątrz wyrazu się nie liczy"
   }
  ]
 }
