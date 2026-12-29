@@ -200,6 +200,36 @@ def _expose_libraries(directory):
             sys.modules.pop(f[:-3], None)
 
 
+def _host_filter(directory):
+    """cineresolvers.host_disabled(source) from the providers directory (hosts switched off through the repo), or None:
+    no library on the device, an old one without that function, or one that fails to import = nothing is filtered."""
+    if not directory or not os.path.isfile(os.path.join(directory, "cineresolvers.py")):
+        return None
+    try:
+        import importlib
+        mod = sys.modules.get("cineresolvers") or importlib.import_module("cineresolvers")
+    except Exception as e:
+        _log("find_streams: host filter unavailable (%s)" % type(e).__name__)
+        return None
+    fn = getattr(mod, "host_disabled", None)
+    return fn if callable(fn) else None
+
+
+def _drop_disabled_hosts(items, host_disabled):
+    """(kept, dropped count). A check that raises keeps the source."""
+    if host_disabled is None:
+        return items, 0
+    kept = []
+    for item in items:
+        try:
+            off = bool(host_disabled(item))
+        except Exception:
+            off = False
+        if not off:
+            kept.append(item)
+    return kept, len(items) - len(kept)
+
+
 def _external_names(directory):
     if not directory or not os.path.isdir(directory):
         return []
@@ -782,15 +812,21 @@ def find_streams(tmdb_id, imdb_id, title, original_title, year, media_type, exte
             futures[executor.submit(_timed_search, search, args, kwargs)] = name
 
         done, not_done = wait(list(futures), timeout=PROVIDER_TIMEOUT)
+        host_disabled = _host_filter(external_providers_dir)
         for fut in done:
             name = futures[fut]
             try:
                 items, elapsed = fut.result()
                 items = items or []
+                normalized = []
                 for item in items:
                     norm = _normalize(item, name, name)
                     norm["episode_aware"] = aware.get(name, True)
-                    result["streams"].append(norm)
+                    normalized.append(norm)
+                normalized, dropped = _drop_disabled_hosts(normalized, host_disabled)
+                if dropped:
+                    _log("find_streams: provider %s: %d sources dropped (disabled host)" % (name, dropped))
+                result["streams"].extend(normalized)
                 _log("find_streams: provider %s -> %d sources in %.2fs" % (name, len(items), elapsed))
             except Exception as e:
                 tb = traceback.format_exc()

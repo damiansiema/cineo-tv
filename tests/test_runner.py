@@ -436,3 +436,50 @@ def test_original_language_only_for_providers_with_the_parameter(tmp_path):
     # without the language (older app call): the new provider gets its default
     res = json.loads(runner.find_streams(1, None, "T", "T", 2000, "movie", str(pdir), cfg))
     assert sorted(s["url"] for s in res["streams"]) == ["https://e/None", "https://e/old"]
+
+
+# --- hosts switched off in cineresolvers (DISABLED_HOSTS / host_disabled) ---
+
+_HOSTS_PLUGIN = (
+    "def search(tmdb_id, imdb_id, title, original_title, year, media_type):\n"
+    "    return [{'title': 'p · vidneo', 'url': 'https://e.example/1', 'host': 'Vidneo'},\n"
+    "            {'title': 'p · x', 'url': 'https://cdn.VIDNEO.cc/e/2', 'host': 'x'},\n"
+    "            {'title': 'p · voe', 'url': 'https://voe.sx/e/3', 'host': 'voe.sx'}]\n")
+
+
+def _hosts_lib(hosts):
+    return ("DISABLED_HOSTS = %r\n"
+            "def host_disabled(source):\n"
+            "    names = {h.lower() for h in DISABLED_HOSTS}\n"
+            "    blob = ' '.join(str(source.get(k) or '') for k in ('host', 'title', 'url')).lower()\n"
+            "    return any(n in blob for n in names)\n" % (set(hosts),))
+
+
+def _hosts_run(tmp_path, lib=None):
+    pdir = tmp_path / "providers"
+    runner.install_provider_from_text("hp_provider.py", _HOSTS_PLUGIN, str(pdir))
+    if lib is not None:
+        runner.install_provider_from_text("cineresolvers.py", lib, str(pdir))
+    res = json.loads(runner.find_streams(1, "", "T", "T", 2020, "movie", str(pdir)))
+    assert res["ok"]
+    return sorted(s["url"] for s in res["streams"])
+
+
+def test_disabled_host_sources_are_dropped_others_stay(tmp_path):
+    assert _hosts_run(tmp_path, _hosts_lib({"vidneo"})) == ["https://voe.sx/e/3"]
+
+
+def test_empty_disabled_list_drops_nothing(tmp_path):
+    assert len(_hosts_run(tmp_path, _hosts_lib(set()))) == 3
+
+
+def test_no_library_drops_nothing(tmp_path):
+    assert len(_hosts_run(tmp_path)) == 3
+
+
+def test_old_library_without_host_disabled_drops_nothing(tmp_path):
+    assert len(_hosts_run(tmp_path, "VALUE = 1\n")) == 3
+
+
+def test_failing_host_check_keeps_the_source(tmp_path):
+    assert len(_hosts_run(tmp_path, "def host_disabled(source):\n    raise RuntimeError('x')\n")) == 3
