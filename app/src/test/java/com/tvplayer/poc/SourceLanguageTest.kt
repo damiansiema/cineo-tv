@@ -27,6 +27,10 @@ class SourceLanguageTest {
 
     @Test fun plainPlLabelIsPolishAudio() {
         assertEquals(0, languageRank("PL"))
+        assertEquals(0, languageRank("PL Audio"))
+        assertFalse(wantAutoSubtitles("PL Audio", enabled = true))
+        assertFalse(preferPolishAudio("PL Audio", AudioPref.POLISH))
+        assertTrue(preferPolishAudio("PL Audio", AudioPref.POLISH, multiAudio = true))
         assertFalse(wantAutoSubtitles("PL", enabled = true))
         assertFalse(preferPolishAudio("PL", AudioPref.POLISH))
         // a MULTi file: the "Język dźwięku w plikach MULTi" choice applies

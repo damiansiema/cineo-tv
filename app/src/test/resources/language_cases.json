@@ -4,70 +4,70 @@
   {
    "name": "Film.2023.PL.1080p.WEB-DL.x264-GRP",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": false,
    "note": "lista 37 nazw"
   },
   {
    "name": "Film.2023.PL.WEB-DL.DDP5.1.H264-FOX",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": false,
    "note": "lista 37 nazw"
   },
   {
    "name": "Serial.S01E02.PL.1080p.WEB-DL",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": false,
    "note": "lista 37 nazw"
   },
   {
    "name": "Film.2023.1080p.AC3.PL.x264",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": false,
    "note": "lista 37 nazw"
   },
   {
    "name": "Film.2023.1080p.DD5.1.PL-GRP",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": false,
    "note": "lista 37 nazw"
   },
   {
    "name": "Film.2023.MULTi.PL.1080p.BluRay",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": true,
    "note": "lista 37 nazw"
   },
   {
    "name": "Film.2023.DUAL.PL-EN.1080p",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": true,
    "note": "lista 37 nazw"
   },
   {
    "name": "Film.2023.720p.KiT.PL",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": false,
    "note": "lista 37 nazw"
   },
   {
    "name": "Film.2023.Polish.1080p.WEB-DL",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": false,
    "note": "lista 37 nazw"
   },
   {
    "name": "Film.2023.POLiSH.1080p.WEB-DL",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": false,
    "note": "lista 37 nazw"
   },
@@ -256,7 +256,7 @@
   {
    "name": "Film.2023.MULTi.PL.RUS.1080p",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": true,
    "note": "lista 37 nazw"
   },
@@ -271,8 +271,8 @@
    "name": "Poznaj moich rodziców - Meet the Fockers 2004 [10Bit DV-HDR] [2160p.BluRay.H265.EAC3.5.1-AS76-FT] [ENG-Lektor PL] [Alusia].mkv",
    "description": "Poznaj moich rodziców - Meet the Fockers 2004 [10Bit DV-HDR] [2160p.BluRay.H265.EAC3.5.1-AS76-FT] [ENG-Lektor PL] [Alusia]\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇬🇧 / 🇵🇱",
    "language": "PL Lektor",
-   "multi_audio": false,
-   "note": "Meet the Fockers (Poznaj moich rodziców): Alusia"
+   "multi_audio": true,
+   "note": "Meet the Fockers (Poznaj moich rodziców): Alusia (ENG + Lektor PL = MULTi)"
   },
   {
    "name": "Meet the Fockers 2004 REMASTERED 1080p BluRay HEVC x265 5 1-BONE.mkv",
@@ -291,7 +291,7 @@
   {
    "name": "Meet.the.Fockers.2004.MULTi.1080p.BluRay.x264.DD5.1-DSiTE.mkv",
    "description": "Meet.the.Fockers.2004.MULTi.1080p.BluRay.x264.DD5.1-DSiTE\n👤 25 💾 2.4 GB ⚙️ Tracker\nMulti Audio / 🇬🇧 / 🇵🇱",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": true,
    "note": "Meet the Fockers (Poznaj moich rodziców): DSiTE, MULTi + flaga PL"
   },
@@ -319,16 +319,16 @@
   {
    "name": "Film.2023.1080p.WEB-DL.mkv",
    "description": "Film 2023 1080p WEB-DL\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇵🇱",
-   "language": "PL",
+   "language": "ENG",
    "multi_audio": false,
-   "note": "sama flaga PL"
+   "note": "sama flaga PL bez Multi/Dual = ENG"
   },
   {
    "name": "Film.2023.1080p.WEB-DL.mkv",
    "description": "Film 2023 1080p WEB-DL\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇬🇧 / 🇵🇱 / 🇮🇹",
-   "language": "PL",
+   "language": "ENG",
    "multi_audio": false,
-   "note": "3 flagi z PL"
+   "note": "krótka lista flag bez Multi/Dual = ENG"
   },
   {
    "name": "Film.2023.1080p.WEB-DL.mkv",
@@ -340,14 +340,14 @@
   {
    "name": "Film.2023.1080p.WEB-DL.mkv",
    "description": "Film 2023 1080p WEB-DL\n👤 25 💾 2.4 GB ⚙️ Tracker\nDual Audio / 🇬🇧 / 🇮🇹 / 🇷🇺 / 🇵🇱",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": true,
    "note": "Dual Audio + PL przy długiej liście"
   },
   {
    "name": "Film.2023.PLSUB.1080p.mkv",
    "description": "Film 2023 PLSUB 1080p\n👤 25 💾 2.4 GB ⚙️ Tracker\nMulti Audio / 🇬🇧 / 🇵🇱",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": true,
    "note": "napisy, ale flaga PL z Multi Audio = dźwięk"
   },
@@ -424,7 +424,7 @@
   {
    "name": "Film.2023.1080p.PL.Audio",
    "description": "",
-   "language": "PL",
+   "language": "PL Audio",
    "multi_audio": false,
    "note": "PL Audio"
   },
@@ -434,6 +434,104 @@
    "language": "ENG",
    "multi_audio": false,
    "note": "Hindi + English, MSubs"
+  },
+  {
+   "name": "Spider-Man Brand New Day (2026) [IMAX.UHD.2160p.WEB-DL.HEVC.HDR.DDP.5.1]",
+   "description": "Spider-Man Brand New Day (2026) [IMAX.UHD.2160p.WEB-DL.HEVC.HDR.DDP.5.1]\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇬🇧 / 🇵🇱",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "Spider-Man IMAX: flagi 🇬🇧/🇵🇱 bez Multi/Dual"
+  },
+  {
+   "name": "Film.2023.MULTi.1080p.mkv",
+   "description": "Film.2023.MULTi.1080p\n👤 25 💾 2.4 GB ⚙️ Tracker\n🇬🇧 / 🇵🇱",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "MULTi w nazwie + flaga PL"
+  },
+  {
+   "name": "Film.2023.PL.ENG.1080p.WEB-DL.mkv",
+   "description": "",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "PL + ENG = dwie ścieżki"
+  },
+  {
+   "name": "Film.2023.1080p.Lektor.PL.ENG.mkv",
+   "description": "",
+   "language": "PL Lektor",
+   "multi_audio": true,
+   "note": "Lektor PL + ENG"
+  },
+  {
+   "name": "Film.2023.PL.1080p.WEB-DL.H264.mkv",
+   "description": "",
+   "language": "PL Audio",
+   "multi_audio": false,
+   "note": "tb7: samo PL"
+  },
+  {
+   "name": "Film 2023 Dubbing PL 1080p.mkv",
+   "description": "",
+   "language": "PL Dubbing",
+   "multi_audio": false,
+   "note": "tb7: Dubbing PL"
+  },
+  {
+   "name": "Serial.S02E05.Lektor.PL.720p.WEB-DL.mkv",
+   "description": "",
+   "language": "PL Lektor",
+   "multi_audio": false,
+   "note": "tb7: Lektor PL"
+  },
+  {
+   "name": "Film (2023) [1080p] [Napisy PL].mkv",
+   "description": "",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "tb7: Napisy PL"
+  },
+  {
+   "name": "Film.2023.1080p.Lektor.AI.mkv",
+   "description": "",
+   "language": "Lektor AI",
+   "multi_audio": false,
+   "note": "tb7: Lektor AI"
+  },
+  {
+   "name": "Film.2023.1080p.Lektor.PL.Napisy.PL.mkv",
+   "description": "",
+   "language": "PL Lektor",
+   "multi_audio": false,
+   "note": "tb7: Lektor + Napisy = Lektor"
+  },
+  {
+   "name": "Film.2023.ENG.DUB.1080p.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "tb7: ENG DUB nie jest polskie"
+  },
+  {
+   "name": "Film.2023.MULTi.1080p.WEB-DL.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "tb7: MULTi bez PL (dawniej PL / EN)"
+  },
+  {
+   "name": "Film.2023.DUAL.1080p.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": true,
+   "note": "tb7: DUAL bez PL (dawniej PL / EN)"
+  },
+  {
+   "name": "Film.2023.1080p.ENG.mkv",
+   "description": "",
+   "language": "ENG",
+   "multi_audio": false,
+   "note": "tb7: ENG"
   }
  ]
 }
