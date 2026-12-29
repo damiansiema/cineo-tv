@@ -765,11 +765,16 @@ private fun IslandClock(modifier: Modifier = Modifier) {
     }
     val text = remember(now / 60_000) { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now)) }
     Box(modifier, contentAlignment = Alignment.Center) {
-        // a soft shadow keeps it readable over a bright backdrop
-        Text(text, style = Typo.Label.copy(
-            fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink.TextTertiary,
-            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.7f), blurRadius = 6f),
-        ))
+        // a small dark translucent pill + shadow keep it readable over a bright backdrop
+        Box(
+            Modifier.background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, style = Typo.Label.copy(
+                fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink.TextPrimary,
+                shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 6f),
+            ))
+        }
     }
 }
 
