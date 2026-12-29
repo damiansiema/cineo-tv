@@ -7,6 +7,8 @@ object Links {
     const val PRIVACY = "https://cineo-tv.pages.dev/prywatnosc"
     const val DISCORD = "https://discord.gg/pV8gB32J6y"
     const val SUPPORT = "https://suppi.pl/cineo"
+    /** TorBox sign-up with our referral (the site also has /torbox -> the same link). */
+    const val TORBOX_REFERRAL = "https://torbox.app/subscription?referral=629a49fb-e14b-4d5c-9200-b662b0245a5e"
 }
 
 /** "https://discord.gg/abc/" -> "discord.gg/abc": the readable address printed next to a QR code. */

@@ -345,13 +345,15 @@ fun LinkOrQr(
     caption: String? = null,
     qrSize: androidx.compose.ui.unit.Dp = LocalSettingsDimens.current.qrApp,
     mode: LinkMode = rememberLinkMode(),
+    /** The address printed next to the QR code; null = the short form of [url]. */
+    shownUrl: String? = null,
 ) {
     val d = D
     val context = LocalContext.current
     val texts: @Composable ColumnScope.() -> Unit = {
         if (title != null) Text(title, style = Typo.Headline.copy(fontSize = d.rowText, lineHeight = d.rowText * 1.25f))
         if (caption != null) Text(caption, style = Typo.Caption.copy(fontSize = d.rowCaption, lineHeight = d.rowCaption * 1.3f))
-        if (mode == LinkMode.QR) Text(shortUrl(url), style = Typo.Caption.copy(fontSize = d.rowCaption, lineHeight = d.rowCaption * 1.3f, color = Ink.TextPrimary))
+        if (mode == LinkMode.QR) Text(shownUrl ?: shortUrl(url), style = Typo.Caption.copy(fontSize = d.rowCaption, lineHeight = d.rowCaption * 1.3f, color = Ink.TextPrimary))
     }
     if (mode == LinkMode.QR) {
         Row(modifier.kitTile().padding(d.rowPadH * 0.8f), verticalAlignment = Alignment.CenterVertically) {

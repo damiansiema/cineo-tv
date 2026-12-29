@@ -245,10 +245,14 @@ private fun TorBoxPanel(s: SettingsState) {
             else ActionBar(s, Action("Zaloguj kontem Cineo", { s.onSelect(SettingsCategory.ACCOUNT) }, entry = true))
         },
     ) {
+        // not connected: only the status and the referral tile (the switches and "Zarządzaj plikami" appear once connected)
         SettingRow("Status") { StatusValue("Niepołączony", Ink.TextTertiary) }
-        ToggleRow("Pokazuj pliki TorBox jako źródła", "Dostępne po połączeniu", AppSettings.showTorBoxSources, {}, enabled = false)
-        ToggleRow("Pokazuj źródła 4K", "Dostępne po połączeniu", AppSettings.showTorBox4k, {}, enabled = false)
-        SettingRow("Zarządzaj plikami TorBox", "Dostępne po połączeniu", enabled = false) { SIconView(SIcon.Chevron, Ink.TextTertiary, D.icon * 0.9f) }
+        LinkOrQr(
+            Links.TORBOX_REFERRAL, "Załóż konto TorBox (7 dni gratis)", Modifier.fillMaxWidth(),
+            title = "Nie masz TorBoxa?", caption = "Załóż konto z naszego linku polecającego, dostaniesz 7 dni gratis",
+            shownUrl = "torbox.app (link polecający)",
+            qrSize = LocalSettingsDimens.current.qrApp * 1.6f, // the panel has room left: a bigger code, easier to scan
+        )
     }
 }
 
