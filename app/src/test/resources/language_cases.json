@@ -532,6 +532,34 @@
    "language": "ENG",
    "multi_audio": false,
    "note": "tb7: ENG"
+  },
+  {
+   "name": "Dub.2019.1080p.Napisy.PL.mkv",
+   "description": "",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "tytuł Dub przed rokiem to nie dubbing"
+  },
+  {
+   "name": "Film.2021.PL.ENG.DUB.mkv",
+   "description": "",
+   "language": "PL Audio",
+   "multi_audio": true,
+   "note": "ENG DUB to angielski dubbing, PL + ENG = MULTi"
+  },
+  {
+   "name": "Film.2021.Multi.Napisy.PL.mkv",
+   "description": "",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "Multi + Napisy PL to napisy, nie dźwięk"
+  },
+  {
+   "name": "Film.2021.ENG.Sub.PL.1080p.mkv",
+   "description": "",
+   "language": "PL Napisy",
+   "multi_audio": false,
+   "note": "ENG Sub PL = napisy PL"
   }
  ]
 }

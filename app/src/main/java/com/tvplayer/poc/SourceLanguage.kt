@@ -27,7 +27,8 @@ object SourceLanguage {
     private val RU = rx("\\b(rus|russian|mvo|dvo|avo|hdrezka|kinozal|exkino|nnm|rutracker|rtracker)\\b")
     private val AI = rx("\\blek(tor)? ?(ai|ivo)\\b|\\bpl ai\\b|\\bivo\\b")
     private val DUB_PL = rx("\\bdubbing\\b|\\bpl ?dub(bing|bed)?\\b|\\bdub(bing|bed)? ?pl\\b")
-    private val DUB = rx("\\bdub(bed)?\\b")
+    private val DUB = rx("(?<!eng )(?<!english )\\bdub(bed)?\\b")
+    private val SUB_PL = rx("\\b(napisy|sub(s|bed)?) ?pl\\b|\\bpl ?(napisy|sub(s|bed)?)\\b")
     private val LEKTOR = rx("\\blek(tor)?\\b|\\bplvip\\b")
     private val SUBS = rx("\\bnapisy\\b|\\bpl ?sub(s|bed)?\\b|\\bsub(s|bed)? ?pl\\b")
     private val AUDIO = rx(
@@ -76,7 +77,7 @@ object SourceLanguage {
         val dubPl = DUB_PL.containsMatchIn(t)
         val lektor = LEKTOR.containsMatchIn(t)
         val subs = SUBS.containsMatchIn(t)
-        val audio = AUDIO.containsMatchIn(t)
+        val audio = AUDIO.containsMatchIn(SUB_PL.replace(t, " "))   // "PL" from subtitles is not Polish audio
         val barePl = BARE_PL.containsMatchIn(t)
         val multi = MULTI_AUDIO_LINE.containsMatchIn(norm(flags)) || MULTI_TOKEN.containsMatchIn(t)
         val flagPl = PL_FLAG in flags && multi
@@ -85,7 +86,8 @@ object SourceLanguage {
         if (ru && !strong) return "RUS"
         return when {
             ai -> "Lektor AI"
-            dubPl || DUB.containsMatchIn(t) -> "PL Dubbing"
+            // bare "dub": not as the first word (title, "Dub.2019") and not after another language ("ENG DUB")
+            dubPl || DUB.containsMatchIn(t.substringAfter(' ', "")) -> "PL Dubbing"
             lektor -> "PL Lektor"
             subs && !(audio || flagPl) -> "PL Napisy"
             else -> PL_AUDIO
